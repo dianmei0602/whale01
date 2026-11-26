@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var hasAssistantKey = false
     @State private var tavilyDraft = ""
     @State private var hasTavilyKey = false
+    @State private var memoryFacts: [String] = []
     @State private var testingKey = false
     @State private var keyTestResult: String?
     @State private var keyTestOK = false
@@ -183,6 +184,26 @@ struct SettingsView: View {
                             .font(.footnote)
                         }
                     }
+
+                    if memoryFacts.isEmpty {
+                        Text("助手还没有记住任何信息，你可以直接说「记住我不吃辣」")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.tertiaryText)
+                    } else {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(memoryFacts.prefix(6), id: \.self) { fact in
+                                Text("· \(fact)")
+                                    .font(.caption2)
+                                    .foregroundStyle(Theme.secondaryText)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Button("清除记忆", role: .destructive) {
+                            AssistantMemory.clear()
+                            memoryFacts = []
+                        }
+                        .font(.footnote)
+                    }
                 } header: {
                     Text("AI 助手")
                 } footer: {
@@ -240,6 +261,7 @@ struct SettingsView: View {
             .task {
                 hasAssistantKey = KeychainStore.read(AssistantViewModel.apiKeyName) != nil
                 hasTavilyKey = KeychainStore.read(AssistantViewModel.tavilyKeyName) != nil
+                memoryFacts = AssistantMemory.load()
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

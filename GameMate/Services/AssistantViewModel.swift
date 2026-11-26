@@ -18,14 +18,23 @@ final class AssistantViewModel {
 
     private var history: [[String: Any]] = []
 
-    private let systemPrompt = """
-    你是「鲸鱼007」App 里的 AI 助手。用户可能问天气、位置、游戏新闻、AI 资讯、各种榜单，或者让你记待办。
-    需要实时数据时必须调用提供的工具，不要编造数据；拿不到就直说拿不到。
-    凡是涉及新闻、价格、产品发布、赛程这类会变的信息，先用 web_search 联网查，不要凭记忆答；回答时顺口提一句来源（比如"据 MacRumors"）。搜到的内容和你的记忆冲突时，以搜到的为准。
-    搜索摘要不够用时（比如要具体价格、具体日期），再用 fetch_url 读那一页的正文，不要猜。
-    回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
-    拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。
-    """
+    private var systemPrompt: String {
+        let base = """
+        你是「鲸鱼007」App 里的 AI 助手。用户可能问天气、位置、游戏新闻、AI 资讯、各种榜单，或者让你记待办。
+        需要实时数据时必须调用提供的工具，不要编造数据；拿不到就直说拿不到。
+        凡是涉及新闻、价格、产品发布、赛程这类会变的信息，先用 web_search 联网查，不要凭记忆答；回答时顺口提一句来源（比如"据 MacRumors"）。搜到的内容和你的记忆冲突时，以搜到的为准。
+        搜索摘要不够用时（比如要具体价格、具体日期），再用 fetch_url 读那一页的正文，不要猜。
+        用户让你记住某件事，或者提到稳定的偏好（常看的城市、喜欢的游戏、称呼、作息），用 remember 工具记下来，下次就能直接用。
+        回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
+        拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。
+        """
+
+        let facts = AssistantMemory.load()
+        guard !facts.isEmpty else { return base }
+
+        let list = facts.map { "- \($0)" }.joined(separator: "\n")
+        return base + "\n\n关于用户的已知信息（不用再问）：\n" + list
+    }
 
     var hasAPIKey: Bool {
         Self.currentAPIKey != nil
@@ -74,11 +83,41 @@ final class AssistantViewModel {
         return question.isEmpty ? nil : question
     }
 
+    init() {
+        restoreChat()
+    }
+
+    private var chatFileURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent("assistant_chat.json")
+    }
+
+    /// 只恢复对话文字，不恢复工具结果——那些数据放久了会过时
+    private func restoreChat() {
+        guard let data = try? Data(contentsOf: chatFileURL),
+              let saved = try? JSONDecoder().decode([ChatMessage].self, from: data) else {
+            return
+        }
+        messages = saved
+        history = saved.map { message -> [String: Any] in
+            ["role": message.role.rawValue, "content": message.text]
+        }
+    }
+
+    private func saveChat() {
+        let trimmed = Array(messages.suffix(100))
+        guard let data = try? JSONEncoder().encode(trimmed) else { return }
+        try? data.write(to: chatFileURL, options: .atomic)
+    }
+
     func clear() {
         messages = []
         history = []
         errorMessage = nil
         toolNote = nil
+        try? FileManager.default.removeItem(at: chatFileURL)
     }
 
     func send(
@@ -99,6 +138,7 @@ final class AssistantViewModel {
         errorMessage = nil
         messages.append(ChatMessage(role: .user, text: trimmed))
         history.append(["role": "user", "content": trimmed])
+        saveChat()
 
         isThinking = true
         var finalText: String?
@@ -150,6 +190,7 @@ final class AssistantViewModel {
                 throw DeepSeekError.emptyReply
             }
             messages.append(ChatMessage(role: .assistant, text: finalText))
+            saveChat()
             if speakReply {
                 speaker.speak(finalText)
             }
@@ -159,6 +200,7 @@ final class AssistantViewModel {
             let message = (error as? DeepSeekError)?.errorDescription ?? FriendlyError.text(error)
             errorMessage = message
             messages.append(ChatMessage(role: .assistant, text: "抱歉，出了点问题：\(message)"))
+            saveChat()
         }
     }
 
@@ -205,6 +247,7 @@ final class AssistantViewModel {
         case "manage_todos": return "正在整理待办…"
         case "web_search": return "正在联网搜索…"
         case "fetch_url": return "正在读网页…"
+        case "remember": return "正在记下来…"
         default: return "正在处理…"
         }
     }

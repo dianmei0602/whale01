@@ -60,6 +60,14 @@ enum AssistantToolbox {
                 required: ["url"]
             ),
             function(
+                name: "remember",
+                description: "记住一条关于用户的长期信息：常看的城市、喜欢的游戏、称呼、作息等。下次对话会自动带上。",
+                properties: [
+                    "fact": ["type": "string", "description": "一句话，例如：用户常驻上海"] as [String: Any]
+                ],
+                required: ["fact"]
+            ),
+            function(
                 name: "manage_todos",
                 description: "查看用户的待办列表，或新增一条待办。",
                 properties: [
@@ -87,6 +95,8 @@ enum AssistantToolbox {
             return await webSearch(parsed)
         case "fetch_url":
             return await fetchURL(parsed)
+        case "remember":
+            return remember(parsed)
         case "manage_todos":
             return manageTodos(parsed, todos: todos)
         default:
@@ -346,6 +356,13 @@ enum AssistantToolbox {
             return nil
         }
         return String(text[sub])
+    }
+
+    private static func remember(_ args: [String: Any]) -> String {
+        let fact = ((args["fact"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !fact.isEmpty else { return json(["error": "没有可记住的内容"]) }
+        let stored = AssistantMemory.add(fact)
+        return stored ? json(["remembered": fact]) : json(["error": "记忆写入失败"])
     }
 
     private static func manageTodos(_ args: [String: Any], todos: TodoStore) -> String {

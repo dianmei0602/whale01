@@ -78,9 +78,12 @@ open GameMate.xcodeproj
 | `get_my_location` | 当前经纬度（需要定位权限） |
 | `get_news` | 游戏新闻 / AI Agent 资讯 |
 | `get_rankings` | GitHub、手游免费榜、手游畅销榜、Steam、微博、知乎 |
+| `remember` | 记住用户偏好，下次对话自动带上 |
 | `manage_todos` | 查看待办、新增待办 |
 
 Key 存在 iOS Keychain（`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`），不写进代码、不进 git、不同步 iCloud。语音用系统 Speech 框架，识别和播报都在本机完成，不上传音频。
+
+对话会存到 `Application Support/assistant_chat.json`（保留最近 100 条），重启 App 还在。助手说「记住…」时写进 `assistant_memory.json`，下次请求自动拼进 system prompt；设置页能看到它记住了什么，也能一键清除。注意只恢复对话文字，不恢复当时的工具结果——旧数据放久了会过时。
 
 模型固定为 `deepseek-flash`（`/models` 里列出的显式 id；旧的 `deepseek-chat` 仍可用但会被路由到同一个模型）。可用性已经用真实 key 验证过：工具调用往返、`content: null` 的 assistant 消息、`tool` 结果回传都能正常拿到回答。
 
