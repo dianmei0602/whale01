@@ -14,7 +14,7 @@ final class AssistantViewModel {
     private var history: [[String: Any]] = []
 
     private let systemPrompt = """
-    你是「游戏助手」App 里的 AI 助手。用户可能问天气、位置、游戏新闻、AI 资讯、各种榜单，或者让你记待办。
+    你是「鲸鱼007」App 里的 AI 助手。用户可能问天气、位置、游戏新闻、AI 资讯、各种榜单，或者让你记待办。
     需要实时数据时必须调用提供的工具，不要编造数据；拿不到就直说拿不到。
     回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
     拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。

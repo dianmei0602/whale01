@@ -1,4 +1,4 @@
-# GameMate（游戏助手）
+# 鲸鱼007（GameMate）
 
 一个用 SwiftUI 写的 iOS 单机 App：待办、天气、游戏新闻、AI Agent 资讯、GitHub 热榜、手游免费/畅销榜、Steam 畅销榜、微博与知乎热搜、语音 AI 助手，以及播放手机里的音乐。除 AI 助手需要自备 DeepSeek Key 外，其余数据都来自公开免费接口，不需要注册任何东西。
 
@@ -109,8 +109,7 @@ GameMate/
 
 ## 可以继续加的东西
 
-- App 图标（放一张 1024×1024 PNG 到 `Assets.xcassets/AppIcon.appiconset`）
+- 桌面小组件（WidgetKit）展示天气与今日待办
 - 待办的提醒通知（UserNotifications）
 - 收藏/关注某款游戏或某个仓库
-- 桌面小组件（WidgetKit）展示天气与今日待办
 - 把榜单缓存到本地，离线时也能看上一次的结果
