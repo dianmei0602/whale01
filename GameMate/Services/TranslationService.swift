@@ -42,6 +42,7 @@ enum TranslationService {
 final class TranslationStore {
     private(set) var cache: [String: String] = [:]
     private(set) var inFlight: Set<String> = []
+    private(set) var failed: Set<String> = []
 
     func translation(for id: String) -> String? {
         cache[id]
@@ -51,17 +52,25 @@ final class TranslationStore {
         inFlight.contains(id)
     }
 
+    func didFail(_ id: String) -> Bool {
+        failed.contains(id)
+    }
+
     /// 已经译过就直接返回，否则请求一次并缓存
     func translate(_ item: NewsItem) async {
         guard cache[item.id] == nil, !inFlight.contains(item.id) else { return }
         inFlight.insert(item.id)
+        failed.remove(item.id)
         defer { inFlight.remove(item.id) }
 
         let source = [item.title, item.summary]
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
-        if let translated = try? await TranslationService.translateToChinese(source) {
-            cache[item.id] = translated
+        do {
+            cache[item.id] = try await TranslationService.translateToChinese(source)
+        } catch {
+            // 失败要留痕迹，否则按钮转一圈又变回去，看起来像坏了
+            failed.insert(item.id)
         }
     }
 }

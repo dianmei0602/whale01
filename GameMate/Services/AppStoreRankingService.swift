@@ -137,24 +137,37 @@ final class AppRankViewModel {
     var isLoading = false
     var errorMessage: String?
     private var loadedRegion: String = ""
+    /// 只让最新一次请求的结果落地，避免切区域时旧响应后到覆盖新榜单
+    private var loadToken = 0
 
     init(chart: AppChart) {
         self.chart = chart
     }
 
     func load(region: String, force: Bool = false) async {
-        if isLoading { return }
-        if !items.isEmpty && !force && loadedRegion == region { return }
+        let sameRegion = (loadedRegion == region)
+        if !force && !items.isEmpty && sameRegion { return }
+
+        loadToken += 1
+        let token = loadToken
+
+        // 区域变了先清空，否则会顶着新区域标题显示旧区域的榜
+        if !sameRegion { items = [] }
 
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            if token == loadToken { isLoading = false }
+        }
 
         do {
-            items = try await AppStoreRankingService.fetch(chart: chart, region: region)
+            let loaded = try await AppStoreRankingService.fetch(chart: chart, region: region)
+            guard token == loadToken else { return }
+            items = loaded
             loadedRegion = region
-            if items.isEmpty { errorMessage = "暂时没有拿到榜单数据" }
+            if loaded.isEmpty { errorMessage = "暂时没有拿到榜单数据" }
         } catch {
+            guard token == loadToken else { return }
             errorMessage = "加载失败：\(FriendlyError.text(error))"
         }
     }

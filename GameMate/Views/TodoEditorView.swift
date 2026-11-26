@@ -48,6 +48,12 @@ struct TodoEditorView: View {
                         }
                         .buttonStyle(.plain)
                     }
+
+                    if let error = recognizer.errorMessage {
+                        Text(error)
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                    }
                 }
 
                 Section("备注") {
@@ -106,6 +112,14 @@ struct TodoEditorView: View {
     }
 
     private func save() {
+        // 先收尾语音：否则在点麦克风结束之前保存，这段听写会整个丢掉
+        if recognizer.isRecording || !recognizer.transcript.isEmpty {
+            let spoken = recognizer.stop()
+            if !spoken.isEmpty {
+                title += (title.isEmpty ? "" : " ") + spoken
+            }
+        }
+
         var item = original ?? TodoItem()
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         item.title = trimmed.isEmpty ? "未命名待办" : trimmed

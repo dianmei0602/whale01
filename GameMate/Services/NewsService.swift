@@ -315,13 +315,14 @@ final class NewsFeedViewModel {
     var isLoading = false
     var errorMessage: String?
     private var loadedKeywords: String = ""
+    /// 只让最新一次请求的结果落地，避免快速切换时旧响应后到覆盖新内容
+    private var loadToken = 0
 
     init(kind: Kind) {
         self.kind = kind
     }
 
     func load(keywords: String = "LLM", force: Bool = false) async {
-        if isLoading { return }
         let cacheMatches: Bool
         switch kind {
         case .games, .nvidia:
@@ -329,32 +330,45 @@ final class NewsFeedViewModel {
         case .llm:
             cacheMatches = (loadedKeywords == keywords)
         }
-        if !items.isEmpty && !force && cacheMatches { return }
+        if !force && !items.isEmpty && cacheMatches { return }
+
+        loadToken += 1
+        let token = loadToken
+
+        // 关键词变了先清空，否则会顶着新关键词显示旧结果
+        if !cacheMatches { items = [] }
 
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            if token == loadToken { isLoading = false }
+        }
 
         switch kind {
         case .games:
             let loaded = await NewsService.fetchGameNews()
+            guard token == loadToken else { return }
             items = loaded
             loadedKeywords = keywords
             if loaded.isEmpty { errorMessage = "暂时没有获取到游戏资讯，稍后再试" }
         case .llm:
             do {
                 let loaded = try await NewsService.fetchLLMNews(query: keywords)
+                guard token == loadToken else { return }
                 items = loaded
                 loadedKeywords = keywords
             } catch {
+                guard token == loadToken else { return }
                 errorMessage = "加载失败：\(FriendlyError.text(error))"
             }
         case .nvidia:
             do {
                 let loaded = try await NewsService.fetchNvidiaNews()
+                guard token == loadToken else { return }
                 items = loaded
                 loadedKeywords = "nvidia"
             } catch {
+                guard token == loadToken else { return }
                 errorMessage = "加载失败：\(FriendlyError.text(error))"
             }
         }

@@ -60,6 +60,10 @@ struct DashboardView: View {
         .onChange(of: settings.place) { _, newPlace in
             Task { await weather.load(place: newPlace) }
         }
+        .onChange(of: settings.steamRegion) { _, newRegion in
+            // 在设置里改了区域，首页那条 Steam 速览要跟着换
+            Task { await steam.load(region: newRegion, force: true) }
+        }
         .onChange(of: location.location) { _, newLocation in
             guard let newLocation else { return }
             Task {
@@ -145,6 +149,17 @@ struct DashboardView: View {
                     .foregroundStyle(.white)
                     .frame(width: 32, height: 32)
                     .background(Circle().fill(Theme.accent))
+            }
+            .buttonStyle(.plain)
+
+            // 没有这个按钮的话，音乐库里的歌放完或暂停后就再也关不掉迷你播放器
+            Button {
+                player.stop()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .frame(width: 28, height: 28)
             }
             .buttonStyle(.plain)
         }
@@ -235,7 +250,7 @@ struct DashboardView: View {
                 .padding(.vertical, Space.m)
             }
 
-            if let message = location.errorMessage, weather.snapshot == nil {
+            if let message = location.errorMessage {
                 Text(message)
                     .font(.gmMeta)
                     .foregroundStyle(.white.opacity(0.7))

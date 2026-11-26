@@ -294,6 +294,34 @@ enum AssistantToolbox {
 
     private static let browserUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
+    private static let safeSession: URLSession = {
+        URLSession(configuration: .default, delegate: SafeRedirectDelegate(), delegateQueue: nil)
+    }()
+
+    /// 只放行公网地址：防止模型被网页内容引导去读本机、内网或云元数据地址
+    nonisolated static func isBlockedHost(_ host: String) -> Bool {
+        let lowered = host.lowercased()
+        if lowered.isEmpty { return true }
+        if lowered == "localhost" || lowered.hasSuffix(".local") { return true }
+
+        let parts = lowered.split(separator: ".").compactMap { Int($0) }
+        if parts.count == 4 {
+            let first = parts[0]
+            let second = parts[1]
+            if first == 0 || first == 10 || first == 127 { return true }
+            if first == 192 && second == 168 { return true }
+            if first == 172 && (16...31).contains(second) { return true }
+            if first == 169 && second == 254 { return true }
+        }
+
+        if lowered.contains(":") {
+            if lowered == "::1" || lowered.hasPrefix("fe80") || lowered.hasPrefix("fc") || lowered.hasPrefix("fd") {
+                return true
+            }
+        }
+        return false
+    }
+
     private static func fetchURL(_ args: [String: Any]) async -> String {
         let raw = ((args["url"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return json(["error": "缺少 url"]) }
@@ -303,18 +331,34 @@ enum AssistantToolbox {
             return json(["error": "只支持 http/https 链接"])
         }
 
+        if let host = url.host, isBlockedHost(host) {
+            return json(["error": "不支持读取本机或内网地址"])
+        }
+
         var request = URLRequest(url: url)
         request.timeoutInterval = 25
         request.setValue(browserUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
 
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            // 下载到临时文件再判断大小：直接 data(for:) 会先把整个响应读进内存，
+            // gzip 解压后几百 MB 的页面会直接把 App 撑爆
+            let (fileURL, response) = try await safeSession.download(for: request)
+            defer { try? FileManager.default.removeItem(at: fileURL) }
+
             if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
                 return json(["error": "页面返回 \(http.statusCode)"])
             }
-            guard data.count <= 3_000_000 else {
-                return json(["error": "页面太大（\(data.count / 1024) KB），没有读取"])
+
+            let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path)
+            let size = (attributes?[.size] as? NSNumber)?.intValue ?? 0
+            guard size > 0 else { return json(["error": "页面是空的"]) }
+            guard size <= 3_000_000 else {
+                return json(["error": "页面太大（\(size / 1024) KB），没有读取"])
+            }
+
+            guard let data = try? Data(contentsOf: fileURL) else {
+                return json(["error": "无法读取页面内容"])
             }
             guard let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
                 return json(["error": "无法解码页面内容"])
@@ -438,8 +482,12 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
             case .authorizedWhenInUse, .authorizedAlways:
                 requestLocationWithTimeout()
             case .notDetermined:
-                // 这里不启动超时：授权弹窗可能要等用户很久
+                // 授权弹窗要等用户，给一个宽松上限；
+                // 但绝不能没有上限，否则 continuation 永不返回会把助手永久卡在「思考中」
                 manager.requestWhenInUseAuthorization()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+                    self?.finish(nil)
+                }
             default:
                 finish(nil)
             }
@@ -476,6 +524,23 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
             finish(nil)
         default:
             break
+        }
+    }
+}
+
+/// 拒绝指向内网/本机的重定向，否则一个公网 URL 可以 302 到 127.0.0.1
+private final class SafeRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        if let host = request.url?.host, AssistantToolbox.isBlockedHost(host) {
+            completionHandler(nil)
+        } else {
+            completionHandler(request)
         }
     }
 }

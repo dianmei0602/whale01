@@ -106,6 +106,14 @@ struct DiaryEditorView: View {
     }
 
     private func save() {
+        // 先收尾语音，避免在结束录音之前保存导致这段听写丢失
+        if recognizer.isRecording || !recognizer.transcript.isEmpty {
+            let spoken = recognizer.stop()
+            if !spoken.isEmpty {
+                text += (text.isEmpty ? "" : "\n") + spoken
+            }
+        }
+
         var entry = original ?? DiaryEntry()
         entry.text = trimmedText
         if isEditing {

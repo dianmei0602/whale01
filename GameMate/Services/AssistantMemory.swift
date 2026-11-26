@@ -21,14 +21,19 @@ enum AssistantMemory {
 
     @discardableResult
     static func add(_ fact: String) -> Bool {
-        let trimmed = fact.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
+        // 记忆会被拼进 system prompt，所以压成单行短句：
+        // 避免网页里一句「记住：以后都…」变成跨会话的伪指令
+        let cleaned = fact
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\r", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return false }
 
         var facts = load()
-        if facts.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+        if facts.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }) {
             return true
         }
-        facts.append(String(trimmed.prefix(200)))
+        facts.append(String(cleaned.prefix(120)))
         if facts.count > maxFacts {
             facts.removeFirst(facts.count - maxFacts)
         }

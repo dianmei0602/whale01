@@ -469,15 +469,18 @@ private struct NewsCard: View {
                 if store.isTranslating(item.id) {
                     ProgressView()
                         .controlSize(.mini)
+                } else if store.didFail(item.id) {
+                    Text("重试")
+                        .font(.system(size: 11, weight: .medium))
                 } else {
                     Text(showTranslation ? "原文" : "翻译")
                         .font(.system(size: 11, weight: .medium))
                 }
             }
-            .foregroundStyle(Theme.accentAlt)
+            .foregroundStyle(store.didFail(item.id) ? Color.orange : Theme.accentAlt)
             .padding(.horizontal, Space.s)
             .padding(.vertical, 3)
-            .background(Capsule().fill(Theme.accentAlt.opacity(0.14)))
+            .background(Capsule().fill((store.didFail(item.id) ? Color.orange : Theme.accentAlt).opacity(0.14)))
         }
         .buttonStyle(.plain)
     }
