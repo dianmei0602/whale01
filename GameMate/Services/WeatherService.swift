@@ -84,14 +84,7 @@ enum WeatherService {
 
         guard let url = components?.url else { throw WeatherError.badURL }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw WeatherError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(url, accept: "application/json", timeout: 20)
 
         let decoded = try JSONDecoder().decode(OpenMeteoResponse.self, from: data)
         guard let current = decoded.current else { throw WeatherError.emptyData }
@@ -181,12 +174,7 @@ enum WeatherService {
         ]
         guard let url = components?.url else { return nil }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 8
-
-        guard let result = try? await URLSession.shared.data(for: request) else { return nil }
-        let (data, response) = result
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 { return nil }
+        guard let data = try? await HTTP.get(url, accept: "application/json", timeout: 8) else { return nil }
         guard let decoded = try? JSONDecoder().decode(AirResponse.self, from: data),
               let aqi = decoded.current?.us_aqi else {
             return nil
@@ -205,13 +193,7 @@ enum WeatherService {
 
         guard let url = components?.url else { throw WeatherError.badURL }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw WeatherError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(url, accept: "application/json", timeout: 20)
 
         let decoded = try JSONDecoder().decode(GeocodeResponse.self, from: data)
         let hits = decoded.results ?? []

@@ -26,15 +26,7 @@ enum GitHubService {
         components?.queryItems = [URLQueryItem(name: "since", value: since)]
         guard let url = components?.url else { throw GitHubError.empty }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 25
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("text/html", forHTTPHeaderField: "Accept")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw GitHubError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(url, accept: "text/html", timeout: 25)
 
         guard let html = String(data: data, encoding: .utf8) else {
             throw GitHubError.empty
@@ -63,15 +55,7 @@ enum GitHubService {
         ]
         guard let url = components?.url else { throw GitHubError.empty }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 25
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw GitHubError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(url, accept: "application/vnd.github+json", timeout: 25)
 
         struct SearchResponse: Decodable {
             struct Repo: Decodable {

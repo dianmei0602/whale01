@@ -22,14 +22,7 @@ enum SteamService {
         ]
         guard let url = components?.url else { throw SteamError.empty }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 25
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw SteamError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(url, accept: "application/json", timeout: 25)
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw SteamError.empty

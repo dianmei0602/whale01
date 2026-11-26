@@ -56,26 +56,19 @@ enum DeepSeekService {
             body["tool_choice"] = "auto"
         }
 
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 60
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-
-        if status == 401 { throw DeepSeekError.unauthorized }
-
-        if status >= 400 {
-            var message = "HTTP \(status)"
-            let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            if let error = parsed?["error"] as? [String: Any],
-               let text = error["message"] as? String {
-                message = text
+        let data: Data
+        do {
+            data = try await HTTP.postJSON(
+                url,
+                body: body,
+                headers: ["Authorization": "Bearer \(apiKey)"],
+                timeout: 60
+            )
+        } catch let error as HTTPError {
+            if case .badStatus(let code, _) = error, code == 401 {
+                throw DeepSeekError.unauthorized
             }
-            throw DeepSeekError.badResponse(status, message)
+            throw error
         }
 
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],

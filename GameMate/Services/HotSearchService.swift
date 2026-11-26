@@ -30,16 +30,12 @@ enum HotSearchService {
             throw HotSearchError.empty
         }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        request.setValue(browserUserAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("https://weibo.com/", forHTTPHeaderField: "Referer")
-        request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw HotSearchError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(
+            url,
+            accept: "application/json, text/plain, */*",
+            headers: ["Referer": "https://weibo.com/"],
+            timeout: 20
+        )
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let payload = root["data"] as? [String: Any],
@@ -78,15 +74,7 @@ enum HotSearchService {
             throw HotSearchError.empty
         }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        request.setValue(browserUserAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw HotSearchError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(url, accept: "application/json", timeout: 20)
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = root["data"] as? [[String: Any]] else {

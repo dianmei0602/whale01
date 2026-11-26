@@ -204,15 +204,7 @@ enum NewsService {
 
     static func fetchFeed(urlString: String, source: String) async throws -> [NewsItem] {
         guard let url = URL(string: urlString) else { throw NewsError.badURL }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("application/rss+xml, application/xml, text/xml, */*", forHTTPHeaderField: "Accept")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw NewsError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(url, accept: "application/rss+xml, application/xml, text/xml, */*", timeout: 20)
 
         let entries = RSSParser().parse(data: data)
         return entries.compactMap { entry in
@@ -246,13 +238,7 @@ enum NewsService {
         ]
         guard let url = components?.url else { throw NewsError.badURL }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw NewsError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(url, timeout: 20)
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let hits = root["hits"] as? [[String: Any]] else {

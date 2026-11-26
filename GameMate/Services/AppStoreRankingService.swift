@@ -34,14 +34,7 @@ enum AppStoreRankingService {
         let urlString = "https://itunes.apple.com/\(region)/rss/\(chart.legacyPath)/limit=50/genre=\(gamesGenreId)/json"
         guard let url = URL(string: urlString) else { throw AppStoreError.empty }
 
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw AppStoreError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(url, accept: "application/json", timeout: 20)
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let feed = root["feed"] as? [String: Any] else {
@@ -84,14 +77,7 @@ enum AppStoreRankingService {
         guard let url = URL(string: "https://rss.applemarketingtools.com/api/v2/\(region)/apps/top-free/50/apps.json") else {
             throw AppStoreError.empty
         }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-            throw AppStoreError.badResponse(http.statusCode)
-        }
+        let data = try await HTTP.get(url, accept: "application/json", timeout: 20)
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let feed = root["feed"] as? [String: Any],

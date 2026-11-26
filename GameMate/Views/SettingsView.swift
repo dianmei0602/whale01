@@ -244,6 +244,28 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    if FileManager.default.fileExists(atPath: AppLog.fileURL.path) {
+                        ShareLink(item: AppLog.fileURL) {
+                            Label("导出诊断日志", systemImage: "square.and.arrow.up")
+                                .font(.footnote)
+                        }
+                        Button("清空日志", role: .destructive) {
+                            AppLog.clear()
+                        }
+                        .font(.footnote)
+                    } else {
+                        Text("暂无日志")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.tertiaryText)
+                    }
+                } header: {
+                    Text("诊断")
+                } footer: {
+                    Text("记录请求地址和错误，不含 API Key。出问题时可以把日志发出来。")
+                        .font(.caption2)
+                }
+
+                Section {
                     HStack {
                         Text("版本")
                             .font(.footnote)
