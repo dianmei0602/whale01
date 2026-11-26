@@ -44,10 +44,21 @@ enum AppStoreRankingService {
         }
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let feed = root["feed"] as? [String: Any],
-              let results = feed["results"] as? [[String: Any]] else {
+              let feed = root["feed"] as? [String: Any] else {
             throw AppStoreError.empty
         }
+
+        // 老接口在不同区域返回 feed.results 或 feed.entry，两种都要认
+        var results: [[String: Any]] = []
+        if let array = feed["results"] as? [[String: Any]] {
+            results = array
+        } else if let array = feed["entry"] as? [[String: Any]] {
+            results = array
+        } else if let single = feed["entry"] as? [String: Any] {
+            results = [single]
+        }
+
+        if results.isEmpty { throw AppStoreError.empty }
 
         return results.enumerated().compactMap { index, entry in
             let name = label(entry["im:name"]) ?? ""

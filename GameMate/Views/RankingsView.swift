@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 
 struct RankingsView: View {
     enum RankTab: String, CaseIterable, Identifiable {
@@ -13,11 +14,27 @@ struct RankingsView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.openURL) private var openURL
 
-    @State private var tab: RankTab = .github
+    @State private var tab: RankTab = RankingsView.initialTab
     @State private var github = GitHubViewModel()
     @State private var appFree = AppRankViewModel(chart: .free)
     @State private var appGrossing = AppRankViewModel(chart: .grossing)
     @State private var steam = SteamViewModel()
+
+    // 允许 `-startRank steam` 直接打开某个子榜单，方便截图与调试
+    private static var initialTab: RankTab {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-startRank"),
+              arguments.index(after: index) < arguments.endIndex else {
+            return .github
+        }
+        switch arguments[arguments.index(after: index)] {
+        case "github": return .github
+        case "appFree": return .appFree
+        case "appGrossing": return .appGrossing
+        case "steam": return .steam
+        default: return .github
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -38,7 +55,7 @@ struct RankingsView: View {
                 await loadCurrent(force: true)
             }
             .task {
-                await github.load(since: settings.githubSince)
+                await loadCurrent(force: false)
             }
             .onChange(of: tab) { _, _ in
                 Task { await loadCurrent(force: false) }

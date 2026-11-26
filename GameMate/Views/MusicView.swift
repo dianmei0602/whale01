@@ -48,9 +48,7 @@ struct MusicView: View {
             .navigationTitle("音乐")
             .navigationBarTitleDisplayMode(.large)
             .task {
-                if library.status == .notDetermined {
-                    await library.requestAccess()
-                } else if library.isAuthorized && library.songs.isEmpty {
+                if library.isAuthorized && library.songs.isEmpty {
                     library.loadSongs()
                 }
             }

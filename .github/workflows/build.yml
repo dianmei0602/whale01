@@ -49,6 +49,15 @@ jobs:
             echo "captured $TAB"
           done
 
+          # 榜单的四个子页签各有独立数据源
+          for RANK in appFree appGrossing steam; do
+            xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.example.gamemate -startTab ranks -startRank "$RANK"
+            sleep 18
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-rank-$RANK.png"
+            echo "captured rank/$RANK"
+          done
+
           shopt -s nullglob
           CRASHES=(~/Library/Logs/DiagnosticReports/GameMate*.ips)
           if [ ${#CRASHES[@]} -ne 0 ]; then
