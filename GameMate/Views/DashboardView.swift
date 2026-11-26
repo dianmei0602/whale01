@@ -116,9 +116,6 @@ struct DashboardView: View {
                         Text(WeatherCode.describe(snapshot.current.code))
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.white.opacity(0.92))
-                        Text("体感 \(Int(snapshot.current.apparent.rounded()))° · 湿度 \(Int(snapshot.current.humidity.rounded()))%")
-                            .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.72))
                     }
                     Spacer(minLength: 0)
                     Image(systemName: WeatherCode.symbol(snapshot.current.code, isDay: snapshot.current.isDay))
@@ -127,22 +124,7 @@ struct DashboardView: View {
                         .foregroundStyle(.white)
                 }
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 18) {
-                        ForEach(Array(snapshot.hourly.prefix(8))) { slot in
-                            VStack(spacing: 6) {
-                                Text(Format.hourLabel(slot.time))
-                                    .font(.caption2)
-                                Image(systemName: WeatherCode.symbol(slot.code, isDay: true))
-                                    .font(.system(size: 15))
-                                Text("\(Int(slot.temperature.rounded()))°")
-                                    .font(.caption.weight(.semibold))
-                            }
-                            .foregroundStyle(.white.opacity(0.9))
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
+                statBar(snapshot)
 
                 Rectangle()
                     .fill(Color.white.opacity(0.16))
@@ -207,6 +189,49 @@ struct DashboardView: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
         )
+    }
+
+    private func statBar(_ snapshot: WeatherSnapshot) -> some View {
+        HStack(spacing: 0) {
+            statItem(title: "体感", value: "\(Int(snapshot.current.apparent.rounded()))°")
+            statItem(title: "湿度", value: "\(Int(snapshot.current.humidity.rounded()))%")
+            statItem(title: "风速", value: "\(Int(snapshot.current.wind.rounded())) km/h")
+            if let air = snapshot.airQuality {
+                statItem(
+                    title: "空气",
+                    value: "\(air.aqi) \(air.level)",
+                    tint: aqiColor(air.aqi)
+                )
+            } else {
+                statItem(title: "空气", value: "--")
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func statItem(title: String, value: String, tint: Color = .white) -> some View {
+        VStack(spacing: 3) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.6))
+            Text(value)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func aqiColor(_ aqi: Int) -> Color {
+        switch aqi {
+        case ..<51: return Color(red: 0.45, green: 0.90, blue: 0.55)
+        case 51...100: return Color(red: 0.95, green: 0.87, blue: 0.35)
+        case 101...150: return Color(red: 1.00, green: 0.68, blue: 0.30)
+        case 151...200: return Color(red: 1.00, green: 0.45, blue: 0.40)
+        case 201...300: return Color(red: 0.85, green: 0.45, blue: 0.85)
+        default: return Color(red: 0.90, green: 0.35, blue: 0.45)
+        }
     }
 
     // MARK: - 待办

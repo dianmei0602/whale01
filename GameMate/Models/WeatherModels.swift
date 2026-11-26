@@ -1,6 +1,22 @@
 import Foundation
 
 struct WeatherSnapshot {
+    struct AirQuality {
+        let aqi: Int
+        let pm25: Double?
+
+        var level: String {
+            switch aqi {
+            case ..<51: return "优"
+            case 51...100: return "良"
+            case 101...150: return "轻度污染"
+            case 151...200: return "中度污染"
+            case 201...300: return "重度污染"
+            default: return "严重污染"
+            }
+        }
+    }
+
     struct Current {
         let time: String
         let temperature: Double
@@ -32,6 +48,7 @@ struct WeatherSnapshot {
     let current: Current
     let hourly: [HourSlot]
     let daily: [DaySlot]
+    var airQuality: AirQuality? = nil
 }
 
 enum WeatherCode {

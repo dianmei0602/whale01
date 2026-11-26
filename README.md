@@ -64,6 +64,7 @@ open GameMate.xcodeproj
 
 这些接口都是公开的、无需 Key 的，优点是零配置，缺点是对方随时可能调整：
 
+- **天气**：Open-Meteo 的 `v1/forecast` 和 `air-quality-api`（US AQI），两者都无需 Key；空气质量拿不到时卡片显示 `--`，不影响其他数据。
 - **GitHub Trending**：官方没有 API，这里是解析 `github.com/trending` 的 HTML；如果页面结构变了会自动退化到 GitHub Search API（近 7 天新建的高星仓库）。未登录的 Search API 限速 10 次/分钟。
 - **App Store 榜单**：用的是 `itunes.apple.com/.../rss/.../genre=6014` 这个老接口，部分区域可能已停用；免费榜会退回 Apple Marketing Tools 的 RSS 并按「游戏」分类过滤，畅销榜没有公开替代品，失效时页面会提示错误。
 - **Steam**：`store.steampowered.com/api/featuredcategories`，非官方但长期稳定。

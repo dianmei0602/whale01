@@ -70,6 +70,13 @@ enum WeatherService {
     }
 
     static func fetch(latitude: Double, longitude: Double) async throws -> WeatherSnapshot {
+        async let airQuality = fetchAirQuality(latitude: latitude, longitude: longitude)
+        var snapshot = try await fetchMain(latitude: latitude, longitude: longitude)
+        snapshot.airQuality = await airQuality
+        return snapshot
+    }
+
+    private static func fetchMain(latitude: Double, longitude: Double) async throws -> WeatherSnapshot {
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")
         components?.queryItems = [
             URLQueryItem(name: "latitude", value: String(latitude)),
@@ -158,6 +165,38 @@ enum WeatherService {
             hourly: hourly,
             daily: daily
         )
+    }
+
+    private struct AirResponse: Decodable {
+        struct Current: Decodable {
+            let us_aqi: Int?
+            let pm2_5: Double?
+        }
+
+        let current: Current?
+    }
+
+    private static func fetchAirQuality(latitude: Double, longitude: Double) async -> WeatherSnapshot.AirQuality? {
+        var components = URLComponents(string: "https://air-quality-api.open-meteo.com/v1/air-quality")
+        components?.queryItems = [
+            URLQueryItem(name: "latitude", value: String(latitude)),
+            URLQueryItem(name: "longitude", value: String(longitude)),
+            URLQueryItem(name: "current", value: "us_aqi,pm2_5"),
+            URLQueryItem(name: "timezone", value: "auto")
+        ]
+        guard let url = components?.url else { return nil }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+
+        guard let result = try? await URLSession.shared.data(for: request) else { return nil }
+        let (data, response) = result
+        if let http = response as? HTTPURLResponse, http.statusCode >= 400 { return nil }
+        guard let decoded = try? JSONDecoder().decode(AirResponse.self, from: data),
+              let aqi = decoded.current?.us_aqi else {
+            return nil
+        }
+        return WeatherSnapshot.AirQuality(aqi: aqi, pm25: decoded.current?.pm2_5)
     }
 
     static func geocode(query: String) async throws -> [GeocodeSuggestion] {
