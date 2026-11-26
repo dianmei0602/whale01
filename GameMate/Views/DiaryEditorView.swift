@@ -78,7 +78,7 @@ struct DiaryEditorView: View {
                     .disabled(trimmedText.isEmpty)
                 }
             }
-            }
+        }
         .sheet(isPresented: $showVoice) {
             VoiceInputSheet(hint: "说说今天发生了什么，说完自动写进日记") { spoken in
                 text += (text.isEmpty ? "" : "\n") + spoken

@@ -81,7 +81,7 @@ git push -u gitlab main
 3. Codemagic 会自动识别仓库根目录的 `codemagic.yaml`，工作流列表里出现 `ios-ipa` 和 `preview`。
 4. 点 `ios-ipa` 的 **Start new build**，约 5 分钟出包，在构建页面的 **Artifacts** 里下载 `GameMate.ipa`。
 
-免费额度是**每月 500 分钟**（macOS M2 机器），一次完整构建大约 5 分钟、截图工作流约 7 分钟，够用几十次。
+免费额度大约是**每月 500 分钟**（macOS M2 机器，具体以 Codemagic 官网当时的价格页为准），一次完整构建约 5 分钟、截图工作流约 7 分钟，够用几十次。
 
 ### 3. 想顺带跑 AI 助手端到端测试
 
