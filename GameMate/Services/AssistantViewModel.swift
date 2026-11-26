@@ -25,7 +25,7 @@ final class AssistantViewModel {
     """
 
     var hasAPIKey: Bool {
-        KeychainStore.read(Self.apiKeyName) != nil
+        Self.currentAPIKey != nil
     }
 
     /// 仅调试用：CI 通过 SIMCTL_CHILD_DEEPSEEK_KEY 注入 Key，
@@ -33,7 +33,16 @@ final class AssistantViewModel {
     static func seedKeyFromEnvironmentIfNeeded() {
         guard ProcessInfo.processInfo.arguments.contains("-seedAPIKey") else { return }
         guard let key = ProcessInfo.processInfo.environment["DEEPSEEK_KEY"], !key.isEmpty else { return }
+        // CI 的构建没有签名，Keychain 写入会失败，所以先留在内存里；
+        // 真机上是签过名的，正常走 Keychain 就行
+        injectedKey = key
         KeychainStore.save(key, for: apiKeyName)
+    }
+
+    private static var injectedKey: String?
+
+    static var currentAPIKey: String? {
+        injectedKey ?? KeychainStore.read(apiKeyName)
     }
 
     /// 仅调试用：CI 里自动发一条消息，用来截图验证端到端对话
@@ -64,7 +73,7 @@ final class AssistantViewModel {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isThinking else { return }
 
-        guard let apiKey = KeychainStore.read(Self.apiKeyName) else {
+        guard let apiKey = Self.currentAPIKey else {
             errorMessage = DeepSeekError.missingKey.errorDescription
             return
         }
