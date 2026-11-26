@@ -19,7 +19,6 @@ struct GameMateApp: App {
                 .environment(todos)
                 .environment(diary)
                 .environment(player)
-                .preferredColorScheme(.dark)
                 .tint(Theme.accent)
         }
     }
