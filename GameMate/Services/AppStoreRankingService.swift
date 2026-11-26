@@ -65,7 +65,7 @@ enum AppStoreRankingService {
             guard !name.isEmpty else { return nil }
             let developer = label(entry["im:artist"]) ?? ""
             let images = entry["im:image"] as? [[String: Any]] ?? []
-            let imageURL = images.last.flatMap { label($0["label"]) }.flatMap { URL(string: $0) }
+            let imageURL = images.last.flatMap { label($0) }.flatMap { URL(string: $0) }
             let appId = (entry["id"] as? [String: Any])?["attributes"] as? [String: Any]
             let idString = (appId?["im:id"] as? String) ?? label(entry["id"]) ?? "\(index)"
             let link = URL(string: "https://apps.apple.com/\(region)/app/id\(idString)")
