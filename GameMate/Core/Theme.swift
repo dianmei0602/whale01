@@ -11,12 +11,12 @@ enum Space {
 }
 
 extension Font {
-    static let gmHero = Font.system(size: 46, weight: .bold, design: .rounded)
-    static let gmDisplay = Font.system(size: 30, weight: .bold, design: .rounded)
-    static let gmTitle = Font.system(size: 20, weight: .semibold)
-    static let gmSection = Font.system(size: 14, weight: .semibold)
-    static let gmBody = Font.system(size: 14)
-    static let gmMeta = Font.system(size: 12)
+    static let gmHero = Font.system(size: 52, weight: .bold, design: .rounded)
+    static let gmDisplay = Font.system(size: 34, weight: .bold)
+    static let gmTitle = Font.system(size: 22, weight: .semibold)
+    static let gmSection = Font.system(size: 17, weight: .semibold)
+    static let gmBody = Font.system(size: 17)
+    static let gmMeta = Font.system(size: 13)
 }
 
 /// 全部使用系统语义色，浅色/深色随系统切换；强调色是系统蓝，不用紫。

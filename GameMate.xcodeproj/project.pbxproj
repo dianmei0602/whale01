@@ -258,7 +258,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Support/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "鲸鱼007";
+				INFOPLIST_KEY_CFBundleDisplayName = "鲸";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "需要读取音乐资料库，才能播放手机里已下载的歌曲。";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用于获取当前所在地的天气。";
@@ -296,7 +296,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Support/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "鲸鱼007";
+				INFOPLIST_KEY_CFBundleDisplayName = "鲸";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "需要读取音乐资料库，才能播放手机里已下载的歌曲。";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用于获取当前所在地的天气。";

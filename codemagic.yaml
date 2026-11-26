@@ -6,7 +6,7 @@
 # 写死 `name=iPhone 16 Pro` 会在只装了 iPad 的镜像上直接找不到 destination。
 workflows:
   ios-ipa:
-    name: 鲸鱼007 · 免签名 IPA
+    name: 鲸 · 免签名 IPA
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
