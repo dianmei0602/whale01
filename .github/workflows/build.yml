@@ -105,6 +105,16 @@ jobs:
             sleep 45
             xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-assistant-e2e.png"
             echo "captured assistant e2e"
+
+            # 第二段：验证 fetch_url 读网页，同时因为对话已落盘，
+            # 这一屏应该能看到上一轮的聊天记录被恢复出来
+            xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
+            SIMCTL_CHILD_DEEPSEEK_KEY="$DEEPSEEK_KEY" SIMCTL_CHILD_TAVILY_KEY="$TAVILY_KEY" \
+              xcrun simctl launch "$UDID" com.example.gamemate \
+              -startTab assistant -seedAPIKey -askAssistant "Read https://store.steampowered.com/app/730 and tell me the game name in one sentence."
+            sleep 40
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-assistant-fetch.png"
+            echo "captured assistant fetch"
           else
             echo "DEEPSEEK_KEY not configured, skipping assistant e2e"
           fi
