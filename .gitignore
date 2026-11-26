@@ -11,3 +11,6 @@ xcuserdata/
 
 # Swift Package Manager
 .swiftpm/
+
+# 从 CI 下载到本地的安装包
+*.ipa
