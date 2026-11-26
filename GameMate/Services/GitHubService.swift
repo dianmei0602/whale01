@@ -16,6 +16,11 @@ enum GitHubError: LocalizedError {
 enum GitHubService {
     private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
+    private static let reservedOwners: Set<String> = [
+        "sponsors", "orgs", "topics", "settings", "login", "features",
+        "about", "explore", "apps", "site", "collections", "trending"
+    ]
+
     static func fetchTrending(since: String) async throws -> [TrendingRepo] {
         var components = URLComponents(string: "https://github.com/trending")
         components?.queryItems = [URLQueryItem(name: "since", value: since)]
@@ -104,9 +109,13 @@ enum GitHubService {
         var seen = Set<String>()
 
         for chunk in chunks {
-            guard let full = firstMatch(chunk, pattern: "href=\"/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\"") else {
+            // 仓库名只从 <h2> 里取，否则会抓到卡片上的「赞助」等链接
+            let headingHTML = firstMatch(chunk, pattern: "<h2[^>]*>([\\s\\S]*?)</h2>") ?? chunk
+            guard let full = firstMatch(headingHTML, pattern: "href=\"/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\"") else {
                 continue
             }
+            let ownerKey = String(full.split(separator: "/").first ?? "").lowercased()
+            if Self.reservedOwners.contains(ownerKey) { continue }
             if seen.contains(full) { continue }
             seen.insert(full)
 
