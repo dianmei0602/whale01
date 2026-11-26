@@ -26,7 +26,7 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $selection) {
             DashboardView()
-                .tabItem { Label("首页", systemImage: "sparkles") }
+                .tabItem { Label("首页", systemImage: "house.fill") }
                 .tag(Tab.home)
 
             TodoListView()
@@ -47,5 +47,7 @@ struct RootView: View {
         }
         .toolbarBackground(Theme.card, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
+        .tint(Theme.accent)
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }

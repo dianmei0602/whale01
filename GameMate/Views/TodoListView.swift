@@ -20,7 +20,7 @@ struct TodoListView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: 10) {
+                LazyVStack(spacing: Space.m) {
                     summaryCard
 
                     if todos.active.isEmpty && todos.completed.isEmpty {
@@ -32,46 +32,15 @@ struct TodoListView: View {
                         .card()
                     }
 
-                    ForEach(todos.active) { item in
-                        row(item)
+                    if !todos.active.isEmpty {
+                        activeSection
                     }
 
                     if !todos.completed.isEmpty {
-                        Button {
-                            withAnimation(.snappy) {
-                                showCompleted.toggle()
-                            }
-                        } label: {
-                            HStack {
-                                Text("已完成 \(todos.completed.count)")
-                                    .font(.footnote.weight(.medium))
-                                    .foregroundStyle(Theme.secondaryText)
-                                Spacer()
-                                Image(systemName: showCompleted ? "chevron.up" : "chevron.down")
-                                    .font(.caption)
-                                    .foregroundStyle(Theme.tertiaryText)
-                            }
-                            .padding(.horizontal, 4)
-                            .padding(.top, 6)
-                        }
-                        .buttonStyle(.plain)
-
-                        if showCompleted {
-                            ForEach(todos.completed) { item in
-                                row(item)
-                            }
-                            Button("清除已完成") {
-                                withAnimation(.snappy) {
-                                    todos.clearCompleted()
-                                }
-                            }
-                            .font(.footnote)
-                            .foregroundStyle(Theme.tertiaryText)
-                            .padding(.top, 4)
-                        }
+                        completedSection
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Space.l)
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
@@ -99,22 +68,24 @@ struct TodoListView: View {
         }
     }
 
+    // MARK: - 概览
+
     private var summaryCard: some View {
         let total = todos.active.count + todos.completed.count
         let done = todos.completed.count
         let progress = total == 0 ? 0.0 : Double(done) / Double(total)
 
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+        return VStack(alignment: .leading, spacing: Space.m) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Text("\(todos.active.count)")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.gmDisplay)
                     .foregroundStyle(.white)
                 Text("件待办进行中")
-                    .font(.footnote)
+                    .font(.gmBody)
                     .foregroundStyle(Theme.secondaryText)
                 Spacer()
                 if !todos.todayItems.isEmpty {
-                    TagPill(text: "\(todos.todayItems.count) 件今天到期", color: Color.orange)
+                    TagPill(text: "\(todos.todayItems.count) 件今天到期", color: .orange)
                 }
             }
 
@@ -130,15 +101,72 @@ struct TodoListView: View {
             .frame(height: 6)
 
             Text("完成 \(done) / \(total)")
-                .font(.caption2)
+                .font(.gmMeta)
                 .foregroundStyle(Theme.tertiaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
 
-    private func row(_ item: TodoItem) -> some View {
-        HStack(spacing: 12) {
+    // MARK: - 列表
+
+    private var activeSection: some View {
+        let items = todos.active
+
+        return GroupCard {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                GroupRow(showDivider: index < items.count - 1) {
+                    rowContent(item)
+                }
+            }
+        }
+    }
+
+    private var completedSection: some View {
+        let items = todos.completed
+
+        return VStack(alignment: .leading, spacing: Space.s) {
+            Button {
+                withAnimation(.snappy) {
+                    showCompleted.toggle()
+                }
+            } label: {
+                HStack {
+                    Text("已完成 \(items.count)")
+                        .font(.gmSection)
+                        .foregroundStyle(Theme.secondaryText)
+                    Spacer()
+                    Image(systemName: showCompleted ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+                .padding(.horizontal, Space.xs)
+            }
+            .buttonStyle(.plain)
+
+            if showCompleted {
+                GroupCard {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        GroupRow(showDivider: index < items.count - 1) {
+                            rowContent(item)
+                        }
+                    }
+                }
+
+                Button("清除已完成") {
+                    withAnimation(.snappy) {
+                        todos.clearCompleted()
+                    }
+                }
+                .font(.gmMeta)
+                .foregroundStyle(Theme.tertiaryText)
+                .padding(.leading, Space.xs)
+            }
+        }
+    }
+
+    private func rowContent(_ item: TodoItem) -> some View {
+        HStack(spacing: Space.m) {
             Button {
                 withAnimation(.snappy) {
                     todos.toggle(item)
@@ -152,15 +180,15 @@ struct TodoListView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title)
-                    .font(.subheadline.weight(.medium))
+                    .font(.gmBody)
                     .foregroundStyle(item.isDone ? Theme.tertiaryText : .white)
                     .strikethrough(item.isDone, color: Theme.tertiaryText)
                     .lineLimit(2)
 
-                HStack(spacing: 6) {
+                HStack(spacing: Space.xs) {
                     if let due = item.dueDate {
                         Text(dueText(due, isOverdue: item.isOverdue))
-                            .font(.caption2)
+                            .font(.gmMeta)
                             .foregroundStyle(item.isOverdue ? Color.orange : Theme.tertiaryText)
                     }
                     if !item.notes.isEmpty {
@@ -171,7 +199,7 @@ struct TodoListView: View {
                 }
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: Space.xs)
 
             Button {
                 editor = .edit(item)
@@ -183,7 +211,6 @@ struct TodoListView: View {
             }
             .buttonStyle(.plain)
         }
-        .card(padding: 14)
         .contextMenu {
             Button("编辑") { editor = .edit(item) }
             Button("删除", role: .destructive) {

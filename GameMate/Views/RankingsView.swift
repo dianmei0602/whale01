@@ -45,12 +45,12 @@ struct RankingsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
-                    chipBar
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ChipBar(items: RankTab.allCases, title: { $0.rawValue }, selection: $tab)
                     extraControls
                     content
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Space.l)
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
@@ -66,31 +66,6 @@ struct RankingsView: View {
             .onChange(of: tab) { _, _ in
                 Task { await loadCurrent(force: false) }
             }
-        }
-    }
-
-    private var chipBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(RankTab.allCases) { item in
-                    Button {
-                        withAnimation(.snappy) {
-                            tab = item
-                        }
-                    } label: {
-                        Text(item.rawValue)
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(
-                                Capsule().fill(tab == item ? Theme.accent : Theme.cardHigh)
-                            )
-                            .foregroundStyle(tab == item ? Color.white : Theme.secondaryText)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.vertical, 2)
         }
     }
 
@@ -173,12 +148,15 @@ struct RankingsView: View {
             ErrorCard(message: error) {
                 Task { await github.load(since: settings.githubSince, force: true) }
             }
+        } else if github.repos.isEmpty {
+            EmptyStateView(icon: "chevron.left.forwardslash.chevron.right", title: "暂时没有热门仓库")
+                .card()
         } else {
             ForEach(Array(github.repos.enumerated()), id: \.element.id) { index, repo in
                 Button {
                     if let url = repo.url { openURL(url) }
                 } label: {
-                    HStack(alignment: .top, spacing: 10) {
+                    HStack(alignment: .top, spacing: Space.m) {
                         RankBadge(rank: index + 1)
                         VStack(alignment: .leading, spacing: 5) {
                             Text(repo.fullName)
@@ -212,7 +190,7 @@ struct RankingsView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .card(padding: 14)
+                    .card(padding: Space.m)
                 }
                 .buttonStyle(.plain)
             }
@@ -227,12 +205,15 @@ struct RankingsView: View {
             ErrorCard(message: error) {
                 Task { await vm.load(region: settings.appStoreRegion, force: true) }
             }
+        } else if vm.items.isEmpty {
+            EmptyStateView(icon: "app.badge", title: "暂时没有榜单数据")
+                .card()
         } else {
             ForEach(vm.items) { item in
                 Button {
                     if let link = item.link { openURL(link) }
                 } label: {
-                    HStack(spacing: 12) {
+                    HStack(spacing: Space.m) {
                         RankBadge(rank: item.rank)
                         RemoteImage(url: item.artworkURL, size: 52, corner: 12)
                         VStack(alignment: .leading, spacing: 3) {
@@ -272,7 +253,7 @@ struct RankingsView: View {
                         openURL(url)
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: Space.m) {
                         RemoteWideImage(url: item.imageURL, height: 100)
                         HStack(spacing: 8) {
                             RankBadge(rank: item.rank)
@@ -307,7 +288,7 @@ struct RankingsView: View {
                 Button {
                     if let link = topic.link { openURL(link) }
                 } label: {
-                    HStack(alignment: .top, spacing: 10) {
+                    HStack(alignment: .top, spacing: Space.m) {
                         RankBadge(rank: topic.rank)
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .top, spacing: 6) {
@@ -328,7 +309,7 @@ struct RankingsView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .card(padding: 14)
+                    .card(padding: Space.m)
                 }
                 .buttonStyle(.plain)
             }

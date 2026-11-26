@@ -1,5 +1,23 @@
 import SwiftUI
 
+enum Space {
+    static let xs: CGFloat = 4
+    static let s: CGFloat = 8
+    static let m: CGFloat = 12
+    static let l: CGFloat = 16
+    static let xl: CGFloat = 24
+    static let xxl: CGFloat = 32
+}
+
+extension Font {
+    static let gmHero = Font.system(size: 46, weight: .bold, design: .rounded)
+    static let gmDisplay = Font.system(size: 30, weight: .bold, design: .rounded)
+    static let gmTitle = Font.system(size: 20, weight: .semibold)
+    static let gmSection = Font.system(size: 14, weight: .semibold)
+    static let gmBody = Font.system(size: 14)
+    static let gmMeta = Font.system(size: 12)
+}
+
 enum Theme {
     static let accent = Color(red: 0.451, green: 0.361, blue: 1.0)
     static let accentAlt = Color(red: 0.153, green: 0.804, blue: 0.863)

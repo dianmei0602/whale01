@@ -24,13 +24,8 @@ struct NewsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
-                    Picker("栏目", selection: $mode) {
-                        ForEach(Mode.allCases) { item in
-                            Text(item.rawValue).tag(item)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ChipBar(items: Mode.allCases, title: { $0.rawValue }, selection: $mode)
 
                     if mode == .ai {
                         aiKeywordBar
@@ -38,7 +33,7 @@ struct NewsView: View {
 
                     content(for: current)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Space.l)
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
@@ -73,7 +68,7 @@ struct NewsView: View {
     }
 
     private var aiKeywordBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.tertiaryText)
@@ -103,6 +98,9 @@ struct NewsView: View {
                     await vm.load(keywords: settings.aiKeywords, force: true)
                 }
             }
+        } else if vm.items.isEmpty {
+            EmptyStateView(icon: "newspaper", title: "暂时没有内容", message: "下拉可以重新加载")
+                .card()
         } else {
             ForEach(vm.items) { item in
                 newsRow(item)
@@ -126,14 +124,14 @@ struct NewsView: View {
                     }
 
                     Text(item.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.gmBody.weight(.semibold))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
 
                     if !item.summary.isEmpty {
                         Text(item.summary)
-                            .font(.caption)
+                            .font(.gmMeta)
                             .foregroundStyle(Theme.secondaryText)
                             .multilineTextAlignment(.leading)
                             .lineLimit(2)
@@ -146,15 +144,7 @@ struct NewsView: View {
                     RemoteImage(url: imageURL, size: 76, corner: 10)
                 }
             }
-            .padding(14)
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Theme.card)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Theme.stroke, lineWidth: 1)
-            )
+            .card()
         }
         .buttonStyle(.plain)
     }

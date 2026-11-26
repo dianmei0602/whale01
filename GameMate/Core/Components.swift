@@ -74,7 +74,6 @@ struct RemoteImage: View {
 struct RemoteWideImage: View {
     let url: URL?
     var height: CGFloat = 92
-    var aspect: CGFloat = 460.0 / 215.0
 
     var body: some View {
         Group {
@@ -120,12 +119,15 @@ struct ErrorCard: View {
                 .foregroundStyle(Theme.secondaryText)
                 .multilineTextAlignment(.center)
             Button("重试", action: retry)
-                .font(.footnote.weight(.semibold))
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
+                .font(.gmSection)
+                .foregroundStyle(.white)
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.s)
+                .background(Capsule().fill(Theme.accent))
+                .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 22)
+        .padding(.vertical, Space.xl)
         .card()
     }
 }
@@ -178,15 +180,113 @@ struct RankBadge: View {
 
 struct LoadingView: View {
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s) {
             ProgressView()
                 .controlSize(.small)
                 .tint(Theme.accentAlt)
             Text("加载中…")
-                .font(.caption)
+                .font(.gmMeta)
                 .foregroundStyle(Theme.tertiaryText)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 22)
+        .padding(.vertical, Space.xl)
+    }
+}
+
+struct ChipBar<Item: Hashable>: View {
+    let items: [Item]
+    let title: (Item) -> String
+    @Binding var selection: Item
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Space.s) {
+                ForEach(items, id: \.self) { item in
+                    Button {
+                        withAnimation(.snappy) {
+                            selection = item
+                        }
+                    } label: {
+                        Text(title(item))
+                            .font(.gmSection)
+                            .padding(.horizontal, Space.m)
+                            .padding(.vertical, Space.s)
+                            .background(
+                                Capsule().fill(selection == item ? Theme.accent : Theme.cardHigh)
+                            )
+                            .foregroundStyle(selection == item ? Color.white : Theme.secondaryText)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+}
+
+struct GroupCard<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Theme.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Theme.stroke, lineWidth: 1)
+        )
+    }
+}
+
+struct GroupRow<Content: View>: View {
+    private let showDivider: Bool
+    private let content: Content
+
+    init(showDivider: Bool = true, @ViewBuilder content: () -> Content) {
+        self.showDivider = showDivider
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if showDivider {
+                Rectangle()
+                    .fill(Theme.stroke)
+                    .frame(height: 1)
+                    .padding(.leading, Space.l)
+            }
+        }
+    }
+}
+
+struct InlineMeta: View {
+    let parts: [(String, Color)]
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+                if index > 0 {
+                    Text("·")
+                        .foregroundStyle(Color.white.opacity(0.35))
+                }
+                Text(part.0)
+                    .foregroundStyle(part.1)
+            }
+        }
+        .font(.gmMeta)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
     }
 }

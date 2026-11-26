@@ -21,17 +21,12 @@ struct MusicView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: Space.m) {
                     if player.source != .none {
                         nowPlayingCard
                     }
 
-                    Picker("来源", selection: $mode) {
-                        ForEach(Mode.allCases) { item in
-                            Text(item.rawValue).tag(item)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    ChipBar(items: Mode.allCases, title: { $0.rawValue }, selection: $mode)
 
                     switch mode {
                     case .library:
@@ -40,7 +35,7 @@ struct MusicView: View {
                         filesContent
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Space.l)
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
@@ -72,8 +67,8 @@ struct MusicView: View {
     // MARK: - 正在播放
 
     private var nowPlayingCard: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(spacing: Space.m) {
+            HStack(spacing: Space.m) {
                 Image(systemName: player.isPlaying ? "waveform" : "pause.circle")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.accentAlt)
@@ -151,8 +146,8 @@ struct MusicView: View {
             if !library.songs.isEmpty {
                 TextField("搜索歌曲或歌手", text: $searchText)
                     .font(.footnote)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, Space.m)
+                    .padding(.vertical, Space.s)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.cardHigh))
                     .autocorrectionDisabled()
 
@@ -170,17 +165,22 @@ struct MusicView: View {
                 )
                 .card()
             } else {
-                ForEach(Array(filteredSongs.enumerated()), id: \.element.persistentID) { index, item in
-                    Button {
-                        player.playLibrary(filteredSongs, startIndex: index)
-                    } label: {
-                        libraryRow(item)
+                let songs = filteredSongs
+                GroupCard {
+                    ForEach(Array(songs.enumerated()), id: \.element.persistentID) { index, item in
+                        GroupRow(showDivider: index < songs.count - 1) {
+                            Button {
+                                player.playLibrary(songs, startIndex: index)
+                            } label: {
+                                libraryRow(item)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
             }
         } else {
-            VStack(spacing: 12) {
+            VStack(spacing: Space.m) {
                 Image(systemName: "lock.shield")
                     .font(.system(size: 28))
                     .foregroundStyle(Theme.tertiaryText)
@@ -193,8 +193,8 @@ struct MusicView: View {
                 } label: {
                     Text("授权访问")
                         .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, Space.l)
+                        .padding(.vertical, Space.s)
                         .background(Capsule().fill(Theme.accent))
                         .foregroundStyle(.white)
                 }
@@ -207,7 +207,7 @@ struct MusicView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 24)
+            .padding(.vertical, Space.xl)
             .card()
         }
     }
@@ -222,24 +222,23 @@ struct MusicView: View {
     }
 
     private func libraryRow(_ item: MPMediaItem) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Space.m) {
             artworkView(item)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title ?? "未知歌曲")
-                    .font(.footnote.weight(.medium))
+                    .font(.gmBody.weight(.medium))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Text(item.artist ?? "未知艺人")
-                    .font(.caption2)
+                    .font(.gmMeta)
                     .foregroundStyle(Theme.tertiaryText)
                     .lineLimit(1)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: Space.xs)
             Text(timeString(item.playbackDuration))
-                .font(.caption2)
+                .font(.gmMeta)
                 .foregroundStyle(Theme.tertiaryText)
         }
-        .card(padding: 10)
     }
 
     @ViewBuilder
@@ -265,21 +264,21 @@ struct MusicView: View {
     // MARK: - 导入的文件
 
     private var filesContent: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Button {
                 showImporter = true
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s) {
                     Image(systemName: "square.and.arrow.down")
                     Text("从「文件」导入音频")
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.caption)
+                        .font(.gmMeta)
                         .foregroundStyle(Theme.tertiaryText)
                 }
-                .font(.footnote.weight(.medium))
+                .font(.gmSection)
                 .foregroundStyle(.white)
-                .card(padding: 14)
+                .card(padding: Space.m)
             }
             .buttonStyle(.plain)
 
@@ -291,44 +290,52 @@ struct MusicView: View {
                 )
                 .card()
             } else {
-                ForEach(Array(imports.tracks.enumerated()), id: \.element) { index, url in
-                    Button {
-                        player.playFiles(imports.tracks, startIndex: index)
-                    } label: {
-                        HStack(spacing: 12) {
-                            ZStack {
-                                Theme.cardHigh
-                                Image(systemName: "waveform")
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(Theme.accentAlt)
+                let tracks = imports.tracks
+                GroupCard {
+                    ForEach(Array(tracks.enumerated()), id: \.element) { index, url in
+                        GroupRow(showDivider: index < tracks.count - 1) {
+                            Button {
+                                player.playFiles(tracks, startIndex: index)
+                            } label: {
+                                fileRow(url)
                             }
-                            .frame(width: 44, height: 44)
-                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(ImportedMusicStore.displayName(url))
-                                    .font(.footnote.weight(.medium))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
-                                Text(ImportedMusicStore.fileSize(url))
-                                    .font(.caption2)
-                                    .foregroundStyle(Theme.tertiaryText)
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("删除", role: .destructive) {
+                                    imports.delete(url)
+                                }
                             }
-                            Spacer(minLength: 4)
-                            Image(systemName: "play.circle.fill")
-                                .font(.system(size: 22))
-                                .foregroundStyle(Theme.accentAlt)
-                        }
-                        .card(padding: 10)
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("删除", role: .destructive) {
-                            imports.delete(url)
                         }
                     }
                 }
             }
+        }
+    }
+
+    private func fileRow(_ url: URL) -> some View {
+        HStack(spacing: Space.m) {
+            ZStack {
+                Theme.cardHigh
+                Image(systemName: "waveform")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.accentAlt)
+            }
+            .frame(width: 44, height: 44)
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(ImportedMusicStore.displayName(url))
+                    .font(.gmBody.weight(.medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(ImportedMusicStore.fileSize(url))
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.tertiaryText)
+            }
+            Spacer(minLength: Space.xs)
+            Image(systemName: "play.circle.fill")
+                .font(.system(size: 22))
+                .foregroundStyle(Theme.accentAlt)
         }
     }
 
