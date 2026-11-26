@@ -53,7 +53,7 @@ jobs:
           APP="build/Build/Products/Debug-iphonesimulator/GameMate.app"
           xcrun simctl install "$UDID" "$APP"
 
-          for TAB in home todos news ranks music; do
+          for TAB in home todos discover assistant music; do
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
             if [ "$TAB" = "home" ]; then
               # Open-Meteo 在 runner 上不可达，首页用固定天气数据验证排版
@@ -66,13 +66,13 @@ jobs:
             echo "captured $TAB"
           done
 
-          # 榜单的四个子页签各有独立数据源
-          for RANK in appFree appGrossing steam weibo zhihu; do
+          # 发现页每个来源各有独立数据源
+          for SRC in ai github appFree appGrossing steam weibo zhihu; do
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.example.gamemate -startTab ranks -startRank "$RANK"
+            xcrun simctl launch "$UDID" com.example.gamemate -startTab discover -startSource "$SRC"
             sleep 18
-            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-rank-$RANK.png"
-            echo "captured rank/$RANK"
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-discover-$SRC.png"
+            echo "captured discover/$SRC"
           done
 
           shopt -s nullglob

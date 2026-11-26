@@ -45,6 +45,7 @@ final class SettingsStore {
         static let steamRegion = "gm.steamRegion.v1"
         static let aiKeywords = "gm.aiKeywords.v1"
         static let githubSince = "gm.githubSince.v1"
+        static let speakReplies = "gm.speakReplies.v1"
     }
 
     var place: Place
@@ -53,6 +54,7 @@ final class SettingsStore {
     var steamRegion: String
     var aiKeywords: String
     var githubSince: String
+    var speakReplies: Bool
 
     init() {
         let defaults = UserDefaults.standard
@@ -67,6 +69,7 @@ final class SettingsStore {
         steamRegion = defaults.string(forKey: Keys.steamRegion) ?? "cn"
         aiKeywords = defaults.string(forKey: Keys.aiKeywords) ?? "AI agent"
         githubSince = defaults.string(forKey: Keys.githubSince) ?? "daily"
+        speakReplies = defaults.object(forKey: Keys.speakReplies) as? Bool ?? true
     }
 
     func save() {
@@ -77,6 +80,7 @@ final class SettingsStore {
         defaults.set(steamRegion, forKey: Keys.steamRegion)
         defaults.set(aiKeywords, forKey: Keys.aiKeywords)
         defaults.set(githubSince, forKey: Keys.githubSince)
+        defaults.set(speakReplies, forKey: Keys.speakReplies)
     }
 
     func binding<T>(_ keyPath: ReferenceWritableKeyPath<SettingsStore, T>) -> Binding<T> {

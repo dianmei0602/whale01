@@ -1,0 +1,153 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class AssistantViewModel {
+    static let apiKeyName = "deepseek.apiKey"
+
+    var messages: [ChatMessage] = []
+    var isThinking = false
+    var errorMessage: String?
+    var toolNote: String?
+
+    private var history: [[String: Any]] = []
+
+    private let systemPrompt = """
+    你是「游戏助手」App 里的 AI 助手。用户可能问天气、位置、游戏新闻、AI 资讯、各种榜单，或者让你记待办。
+    需要实时数据时必须调用提供的工具，不要编造数据；拿不到就直说拿不到。
+    回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
+    拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。
+    """
+
+    var hasAPIKey: Bool {
+        KeychainStore.read(Self.apiKeyName) != nil
+    }
+
+    func clear() {
+        messages = []
+        history = []
+        errorMessage = nil
+        toolNote = nil
+    }
+
+    func send(
+        _ text: String,
+        settings: SettingsStore,
+        todos: TodoStore,
+        speakReply: Bool,
+        speaker: SpeechSpeaker
+    ) async {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !isThinking else { return }
+
+        guard let apiKey = KeychainStore.read(Self.apiKeyName) else {
+            errorMessage = DeepSeekError.missingKey.errorDescription
+            return
+        }
+
+        errorMessage = nil
+        messages.append(ChatMessage(role: .user, text: trimmed))
+        history.append(["role": "user", "content": trimmed])
+
+        isThinking = true
+        var finalText: String?
+
+        do {
+            for _ in 0..<3 {
+                let reply = try await DeepSeekService.complete(
+                    apiKey: apiKey,
+                    messages: requestMessages,
+                    tools: AssistantToolbox.specs
+                )
+
+                if reply.toolCalls.isEmpty {
+                    finalText = reply.text
+                    if let finalText {
+                        history.append(["role": "assistant", "content": finalText])
+                    }
+                    break
+                }
+
+                history.append(toolCallMessage(reply.toolCalls))
+                for call in reply.toolCalls {
+                    toolNote = note(for: call.name)
+                    let result = await AssistantToolbox.execute(
+                        name: call.name,
+                        arguments: call.arguments,
+                        settings: settings,
+                        todos: todos
+                    )
+                    history.append([
+                        "role": "tool",
+                        "tool_call_id": call.id,
+                        "content": result
+                    ])
+                }
+                toolNote = nil
+            }
+
+            toolNote = nil
+            isThinking = false
+
+            guard let finalText, !finalText.isEmpty else {
+                throw DeepSeekError.emptyReply
+            }
+            messages.append(ChatMessage(role: .assistant, text: finalText))
+            if speakReply {
+                speaker.speak(finalText)
+            }
+        } catch {
+            toolNote = nil
+            isThinking = false
+            let message = (error as? DeepSeekError)?.errorDescription ?? FriendlyError.text(error)
+            errorMessage = message
+            messages.append(ChatMessage(role: .assistant, text: "抱歉，出了点问题：\(message)"))
+        }
+    }
+
+    // MARK: - 内部
+
+    private var requestMessages: [[String: Any]] {
+        var trimmed = history
+        if trimmed.count > 20 {
+            trimmed = Array(trimmed.suffix(20))
+        }
+        // 截断后如果开头是工具结果，去掉它，避免出现没有对应 tool_calls 的孤立消息
+        while let first = trimmed.first, (first["role"] as? String) == "tool" {
+            trimmed.removeFirst()
+        }
+        let system: [String: Any] = ["role": "system", "content": systemPrompt]
+        return [system] + trimmed
+    }
+
+    private func toolCallMessage(_ calls: [DeepSeekReply.ToolCall]) -> [String: Any] {
+        let encoded: [[String: Any]] = calls.map { call -> [String: Any] in
+            let function: [String: Any] = [
+                "name": call.name,
+                "arguments": call.arguments
+            ]
+            return [
+                "id": call.id,
+                "type": "function",
+                "function": function
+            ]
+        }
+        return [
+            "role": "assistant",
+            "content": "",
+            "tool_calls": encoded
+        ]
+    }
+
+    private func note(for tool: String) -> String {
+        switch tool {
+        case "get_weather": return "正在查天气…"
+        case "get_my_location": return "正在定位…"
+        case "get_news": return "正在看资讯…"
+        case "get_rankings": return "正在拉榜单…"
+        case "manage_todos": return "正在整理待办…"
+        default: return "正在处理…"
+        }
+    }
+}

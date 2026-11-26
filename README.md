@@ -1,6 +1,6 @@
 # GameMate（游戏助手）
 
-一个用 SwiftUI 写的 iOS 单机 App：待办、天气、游戏新闻、AI Agent 资讯、GitHub 热榜、手游免费/畅销榜、Steam 畅销榜、微博与知乎热搜，以及播放手机里的音乐。全部数据来自公开免费接口，不需要注册任何 API Key。
+一个用 SwiftUI 写的 iOS 单机 App：待办、天气、游戏新闻、AI Agent 资讯、GitHub 热榜、手游免费/畅销榜、Steam 畅销榜、微博与知乎热搜、语音 AI 助手，以及播放手机里的音乐。除 AI 助手需要自备 DeepSeek Key 外，其余数据都来自公开免费接口，不需要注册任何东西。
 
 ## 功能一览
 
@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | 首页 | 今日天气 + 未来 8 小时 / 5 天、今日待办、新闻/仓库/游戏速览、正在播放 | 汇总自下面各接口 |
 | 待办 | 新增、编辑、优先级、截止时间、完成/删除、本地持久化 | 本地 JSON（Application Support） |
-| 资讯 | 游戏新闻；AI Agent 资讯（关键词可改） | GameSpot / PC Gamer / RPS 的 RSS；Hacker News 搜索 API + Hugging Face 博客 |
-| 榜单 | GitHub Trending（今日/本周/本月）、App Store 手游免费榜/畅销榜、Steam 畅销/新品/特惠、微博热搜、知乎热榜 | github.com/trending 页面、iTunes RSS（genre 6014）、Steam `featuredcategories`、微博 `ajax/side/hotSearch`、知乎 `api.zhihu.com/topstory/hot-lists` |
+| 发现 | 游戏新闻、AI Agent 资讯、GitHub Trending、手游免费/畅销榜、Steam 畅销榜、微博与知乎热搜（一条 chip 栏切换 8 个来源） | GameSpot / PC Gamer / RPS 的 RSS；Hacker News 搜索 API + Hugging Face 博客；github.com/trending 页面；iTunes RSS（genre 6014）；Steam `featuredcategories`；微博 `ajax/side/hotSearch`；知乎 `api.zhihu.com/topstory/hot-lists` |
+| 助手 | 仿微信的语音/文字对话，能查天气、定位、资讯、榜单，也能记待办 | DeepSeek `chat/completions` + 本地工具调用（function calling） |
 | 音乐 | 播放音乐资料库里已下载的歌曲；从「文件」导入 mp3/flac 等音频后播放，带进度条与上一首/下一首 | MediaPlayer 框架 + AVAudioPlayer |
 
 天气用 Open-Meteo，支持按城市名搜索（中文亦可），也可点天气卡上的定位按钮用当前坐标。
@@ -59,6 +59,24 @@ open GameMate.xcodeproj
 | App Store 榜单区域 | App 内「设置 › 榜单区域」 |
 | 配色 | `GameMate/Core/Theme.swift` |
 | 待办存储位置 | `GameMate/Services/TodoStore.swift` |
+
+## AI 助手怎么用
+
+1. 去 platform.deepseek.com 注册并创建一个 API Key
+2. App 内「设置 › AI 助手」粘贴 Key → 保存 → 点「测试连接」确认可用
+3. 回到「助手」页签，直接打字，或者点输入框左边的麦克风说话
+
+助手可调用的本地工具：
+
+| 工具 | 能干什么 |
+| --- | --- |
+| `get_weather` | 任意城市或默认城市的天气、体感、空气质量和三天预报 |
+| `get_my_location` | 当前经纬度（需要定位权限） |
+| `get_news` | 游戏新闻 / AI Agent 资讯 |
+| `get_rankings` | GitHub、手游免费榜、手游畅销榜、Steam、微博、知乎 |
+| `manage_todos` | 查看待办、新增待办 |
+
+Key 存在 iOS Keychain（`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`），不写进代码、不进 git、不同步 iCloud。语音用系统 Speech 框架，识别和播报都在本机完成，不上传音频。
 
 ## 数据接口说明与失效风险
 

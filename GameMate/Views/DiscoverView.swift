@@ -1,22 +1,30 @@
 import SwiftUI
 import Foundation
 
-struct RankingsView: View {
-    enum RankTab: String, CaseIterable, Identifiable {
-        case github = "GitHub"
-        case appFree = "手游免费"
-        case appGrossing = "手游畅销"
-        case steam = "Steam"
-        case weibo = "微博热搜"
-        case zhihu = "知乎热榜"
+enum DiscoverSource: String, CaseIterable, Identifiable {
+    case games = "游戏"
+    case ai = "AI Agent"
+    case github = "GitHub"
+    case appFree = "手游免费"
+    case appGrossing = "手游畅销"
+    case steam = "Steam"
+    case weibo = "微博"
+    case zhihu = "知乎"
 
-        var id: String { rawValue }
+    var id: String { rawValue }
+
+    var isNews: Bool {
+        self == .games || self == .ai
     }
+}
 
+struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.openURL) private var openURL
 
-    @State private var tab: RankTab = RankingsView.initialTab
+    @State private var source: DiscoverSource = DiscoverView.initialSource
+    @State private var games = NewsFeedViewModel(kind: .games)
+    @State private var ai = NewsFeedViewModel(kind: .ai)
     @State private var github = GitHubViewModel()
     @State private var appFree = AppRankViewModel(chart: .free)
     @State private var appGrossing = AppRankViewModel(chart: .grossing)
@@ -24,21 +32,27 @@ struct RankingsView: View {
     @State private var hotWeibo = HotListViewModel(source: .weibo)
     @State private var hotZhihu = HotListViewModel(source: .zhihu)
 
-    // 允许 `-startRank steam` 直接打开某个子榜单，方便截图与调试
-    private static var initialTab: RankTab {
+    @State private var keywordDraft = ""
+    @State private var showKeywordEditor = false
+
+    // 允许 `-startSource steam` 直接打开某个来源，方便截图与调试
+    private static var initialSource: DiscoverSource {
         let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "-startRank"),
+        guard let index = arguments.firstIndex(of: "-startSource"),
               arguments.index(after: index) < arguments.endIndex else {
-            return .github
+            return .games
         }
-        switch arguments[arguments.index(after: index)] {
+        let raw = arguments[arguments.index(after: index)]
+        switch raw {
+        case "games": return .games
+        case "ai": return .ai
         case "github": return .github
         case "appFree": return .appFree
         case "appGrossing": return .appGrossing
         case "steam": return .steam
         case "weibo": return .weibo
         case "zhihu": return .zhihu
-        default: return .github
+        default: return .games
         }
     }
 
@@ -46,8 +60,8 @@ struct RankingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.m) {
-                    ChipBar(items: RankTab.allCases, title: { $0.rawValue }, selection: $tab)
-                    extraControls
+                    ChipBar(items: DiscoverSource.allCases, title: { $0.rawValue }, selection: $source)
+                    controls
                     content
                 }
                 .padding(.horizontal, Space.l)
@@ -55,7 +69,7 @@ struct RankingsView: View {
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())
-            .navigationTitle("榜单")
+            .navigationTitle("发现")
             .navigationBarTitleDisplayMode(.large)
             .refreshable {
                 await loadCurrent(force: true)
@@ -63,15 +77,51 @@ struct RankingsView: View {
             .task {
                 await loadCurrent(force: false)
             }
-            .onChange(of: tab) { _, _ in
+            .onChange(of: source) { _, _ in
                 Task { await loadCurrent(force: false) }
+            }
+            .alert("AI 新闻关键词", isPresented: $showKeywordEditor) {
+                TextField("例如 AI agent, MCP, agent skill", text: $keywordDraft)
+                Button("取消", role: .cancel) {}
+                Button("保存") {
+                    settings.aiKeywords = keywordDraft
+                    settings.save()
+                    Task { await ai.load(keywords: keywordDraft, force: true) }
+                }
+            } message: {
+                Text("会拿去搜索 Hacker News 的相关讨论")
             }
         }
     }
 
+    // MARK: - 每个来源的附加控件
+
     @ViewBuilder
-    private var extraControls: some View {
-        switch tab {
+    private var controls: some View {
+        switch source {
+        case .games:
+            EmptyView()
+
+        case .ai:
+            HStack(spacing: Space.s) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiaryText)
+                Text(settings.aiKeywords)
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+                Spacer()
+                Button("修改") {
+                    keywordDraft = settings.aiKeywords
+                    showKeywordEditor = true
+                }
+                .font(.gmSection)
+                .foregroundStyle(Theme.accentAlt)
+                .buttonStyle(.plain)
+            }
+            .card(padding: Space.m)
+
         case .github:
             Picker("时间范围", selection: Binding(
                 get: { settings.githubSince },
@@ -99,32 +149,37 @@ struct RankingsView: View {
             .pickerStyle(.segmented)
 
         case .appFree, .appGrossing:
-            HStack(spacing: 6) {
-                Image(systemName: "globe.asia.australia.fill")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiaryText)
-                Text("App Store \(regionName) · 游戏类")
-                    .font(.caption)
-                    .foregroundStyle(Theme.tertiaryText)
-                Spacer()
-            }
+            infoLine(icon: "globe.asia.australia.fill", text: "App Store \(regionName) · 游戏类")
 
-        case .weibo, .zhihu:
-            HStack(spacing: 6) {
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiaryText)
-                Text(tab == .weibo ? "微博实时热搜榜" : "知乎热榜 · 每小时更新")
-                    .font(.caption)
-                    .foregroundStyle(Theme.tertiaryText)
-                Spacer()
-            }
+        case .weibo:
+            infoLine(icon: "flame.fill", text: "微博实时热搜榜")
+
+        case .zhihu:
+            infoLine(icon: "flame.fill", text: "知乎热榜 · 每小时更新")
         }
     }
 
+    private func infoLine(icon: String, text: String) -> some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: icon)
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.tertiaryText)
+            Text(text)
+                .font(.gmMeta)
+                .foregroundStyle(Theme.tertiaryText)
+            Spacer()
+        }
+    }
+
+    // MARK: - 内容
+
     @ViewBuilder
     private var content: some View {
-        switch tab {
+        switch source {
+        case .games:
+            newsContent(games)
+        case .ai:
+            newsContent(ai)
         case .github:
             githubContent
         case .appFree:
@@ -138,6 +193,63 @@ struct RankingsView: View {
         case .zhihu:
             hotContent(hotZhihu)
         }
+    }
+
+    @ViewBuilder
+    private func newsContent(_ vm: NewsFeedViewModel) -> some View {
+        if vm.isLoading && vm.items.isEmpty {
+            LoadingView().card()
+        } else if let error = vm.errorMessage, vm.items.isEmpty {
+            ErrorCard(message: error) {
+                Task { await vm.load(keywords: settings.aiKeywords, force: true) }
+            }
+        } else if vm.items.isEmpty {
+            EmptyStateView(icon: "newspaper", title: "暂时没有内容", message: "下拉可以重新加载")
+                .card()
+        } else {
+            ForEach(vm.items) { item in
+                newsRow(item)
+            }
+        }
+    }
+
+    private func newsRow(_ item: NewsItem) -> some View {
+        Button {
+            if let link = item.link { openURL(link) }
+        } label: {
+            HStack(alignment: .top, spacing: Space.m) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        TagPill(text: item.source, color: Theme.accentAlt)
+                        Text(Format.relative(item.publishedAt))
+                            .font(.gmMeta)
+                            .foregroundStyle(Theme.tertiaryText)
+                    }
+
+                    Text(item.title)
+                        .font(.gmBody.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(3)
+
+                    if !item.summary.isEmpty {
+                        Text(item.summary)
+                            .font(.gmMeta)
+                            .foregroundStyle(Theme.secondaryText)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                if let imageURL = item.imageURL {
+                    RemoteImage(url: imageURL, size: 76, corner: 10)
+                }
+            }
+            .card()
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -160,17 +272,17 @@ struct RankingsView: View {
                         RankBadge(rank: index + 1)
                         VStack(alignment: .leading, spacing: 5) {
                             Text(repo.fullName)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.gmBody.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
                             if !repo.description.isEmpty {
                                 Text(repo.description)
-                                    .font(.caption)
+                                    .font(.gmMeta)
                                     .foregroundStyle(Theme.secondaryText)
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
                             }
-                            HStack(spacing: 8) {
+                            HStack(spacing: Space.s) {
                                 if let language = repo.language {
                                     TagPill(text: language, color: Theme.accentAlt)
                                 }
@@ -178,12 +290,12 @@ struct RankingsView: View {
                                     Image(systemName: "star.fill")
                                         .font(.system(size: 9))
                                     Text(repo.stars)
-                                        .font(.caption2)
+                                        .font(.gmMeta)
                                 }
                                 .foregroundStyle(Theme.tertiaryText)
                                 if let today = repo.todayStars {
                                     Text("+\(today)")
-                                        .font(.caption2.weight(.semibold))
+                                        .font(.gmMeta.weight(.semibold))
                                         .foregroundStyle(Color(red: 0.45, green: 0.85, blue: 0.5))
                                 }
                             }
@@ -218,17 +330,17 @@ struct RankingsView: View {
                         RemoteImage(url: item.artworkURL, size: 52, corner: 12)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.name)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.gmBody.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
                             Text(item.developer)
-                                .font(.caption2)
+                                .font(.gmMeta)
                                 .foregroundStyle(Theme.tertiaryText)
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 0)
                     }
-                    .card(padding: 12)
+                    .card(padding: Space.m)
                 }
                 .buttonStyle(.plain)
             }
@@ -253,22 +365,42 @@ struct RankingsView: View {
                         openURL(url)
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: Space.m) {
+                    VStack(alignment: .leading, spacing: Space.s) {
                         RemoteWideImage(url: item.imageURL, height: 100)
-                        HStack(spacing: 8) {
+                        HStack(spacing: Space.s) {
                             RankBadge(rank: item.rank)
                             Text(item.name)
-                                .font(.footnote.weight(.semibold))
+                                .font(.gmBody.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
-                            Spacer(minLength: 4)
+                            Spacer(minLength: Space.xs)
                             steamPrice(item)
                         }
                     }
-                    .card(padding: 12)
+                    .card(padding: Space.m)
                 }
                 .buttonStyle(.plain)
             }
+        }
+    }
+
+    private func steamPrice(_ item: SteamItem) -> some View {
+        HStack(spacing: 6) {
+            if let discount = item.discount, discount > 0 {
+                Text("-\(discount)%")
+                    .font(.gmMeta.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(Color(red: 0.30, green: 0.62, blue: 0.20)))
+                Text(Format.price(item.originalPrice, currency: item.currency))
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.tertiaryText)
+                    .strikethrough()
+            }
+            Text(Format.price(item.finalPrice, currency: item.currency))
+                .font(.gmMeta.weight(.semibold))
+                .foregroundStyle(Theme.accentAlt)
         }
     }
 
@@ -290,10 +422,10 @@ struct RankingsView: View {
                 } label: {
                     HStack(alignment: .top, spacing: Space.m) {
                         RankBadge(rank: topic.rank)
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             HStack(alignment: .top, spacing: 6) {
                                 Text(topic.title)
-                                    .font(.subheadline.weight(.medium))
+                                    .font(.gmBody.weight(.medium))
                                     .foregroundStyle(.white)
                                     .multilineTextAlignment(.leading)
                                     .lineLimit(2)
@@ -303,7 +435,7 @@ struct RankingsView: View {
                             }
                             if !topic.detail.isEmpty {
                                 Text(topic.detail)
-                                    .font(.caption2)
+                                    .font(.gmMeta)
                                     .foregroundStyle(Theme.tertiaryText)
                             }
                         }
@@ -325,32 +457,18 @@ struct RankingsView: View {
         }
     }
 
-    private func steamPrice(_ item: SteamItem) -> some View {
-        HStack(spacing: 6) {
-            if let discount = item.discount, discount > 0 {
-                Text("-\(discount)%")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(Color(red: 0.30, green: 0.62, blue: 0.20)))
-                Text(Format.price(item.originalPrice, currency: item.currency))
-                    .font(.caption2)
-                    .foregroundStyle(Theme.tertiaryText)
-                    .strikethrough()
-            }
-            Text(Format.price(item.finalPrice, currency: item.currency))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.accentAlt)
-        }
-    }
-
     private var regionName: String {
         RegionOption.appStore.first(where: { $0.code == settings.appStoreRegion })?.name ?? settings.appStoreRegion
     }
 
+    // MARK: - 数据
+
     private func loadCurrent(force: Bool) async {
-        switch tab {
+        switch source {
+        case .games:
+            await games.load(force: force)
+        case .ai:
+            await ai.load(keywords: settings.aiKeywords, force: force)
         case .github:
             await github.load(since: settings.githubSince, force: force)
         case .appFree:

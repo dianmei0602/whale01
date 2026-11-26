@@ -9,6 +9,12 @@ struct SettingsView: View {
     @State private var searching = false
     @State private var searchError: String?
 
+    @State private var apiKeyDraft = ""
+    @State private var hasAssistantKey = false
+    @State private var testingKey = false
+    @State private var keyTestResult: String?
+    @State private var keyTestOK = false
+
     var body: some View {
         NavigationStack {
             Form {
@@ -104,6 +110,56 @@ struct SettingsView: View {
                         .font(.caption2)
                 }
 
+                Section {
+                    HStack {
+                        Text("API Key")
+                            .font(.footnote)
+                        Spacer()
+                        SecureField(hasAssistantKey ? "已保存，可填新的覆盖" : "sk-...", text: $apiKeyDraft)
+                            .font(.footnote)
+                            .multilineTextAlignment(.trailing)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                    }
+
+                    HStack(spacing: Space.m) {
+                        Button("保存") {
+                            saveAssistantKey()
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .disabled(apiKeyDraft.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                        Button(testingKey ? "测试中…" : "测试连接") {
+                            Task { await testAssistantKey() }
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .disabled(testingKey || (!hasAssistantKey && apiKeyDraft.trimmingCharacters(in: .whitespaces).isEmpty))
+
+                        Spacer()
+
+                        if hasAssistantKey {
+                            Button("清除", role: .destructive) {
+                                clearAssistantKey()
+                            }
+                            .font(.footnote)
+                        }
+                    }
+
+                    if let keyTestResult {
+                        Text(keyTestResult)
+                            .font(.caption2)
+                            .foregroundStyle(keyTestOK ? Theme.accentAlt : Color.orange)
+                    }
+
+                    Toggle("朗读助手回复", isOn: settings.binding(\.speakReplies))
+                        .font(.footnote)
+                } header: {
+                    Text("AI 助手")
+                } footer: {
+                    Text("Key 只存在这台设备的 Keychain 里，不写进代码也不同步。可以在 platform.deepseek.com 申请。")
+                        .font(.caption2)
+                }
+
                 Section("榜单区域") {
                     Picker("App Store", selection: settings.binding(\.appStoreRegion)) {
                         ForEach(RegionOption.appStore) { region in
@@ -151,6 +207,9 @@ struct SettingsView: View {
             .background(AppBackground())
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
+            .task {
+                hasAssistantKey = KeychainStore.read(AssistantViewModel.apiKeyName) != nil
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
@@ -170,6 +229,41 @@ struct SettingsView: View {
                 .foregroundStyle(Theme.tertiaryText)
         }
         .padding(.vertical, 1)
+    }
+
+    private func saveAssistantKey() {
+        let trimmed = apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        KeychainStore.save(trimmed, for: AssistantViewModel.apiKeyName)
+        apiKeyDraft = ""
+        hasAssistantKey = true
+        keyTestOK = true
+        keyTestResult = "已保存"
+    }
+
+    private func clearAssistantKey() {
+        KeychainStore.delete(AssistantViewModel.apiKeyName)
+        hasAssistantKey = false
+        apiKeyDraft = ""
+        keyTestResult = nil
+    }
+
+    private func testAssistantKey() async {
+        let typed = apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidate = typed.isEmpty ? (KeychainStore.read(AssistantViewModel.apiKeyName) ?? "") : typed
+        guard !candidate.isEmpty else { return }
+
+        testingKey = true
+        keyTestResult = nil
+        do {
+            let reply = try await DeepSeekService.test(apiKey: candidate)
+            keyTestOK = true
+            keyTestResult = "连接正常：\(reply)"
+        } catch {
+            keyTestOK = false
+            keyTestResult = (error as? DeepSeekError)?.errorDescription ?? FriendlyError.text(error)
+        }
+        testingKey = false
     }
 
     private func searchCity() async {

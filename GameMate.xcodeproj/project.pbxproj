@@ -192,6 +192,8 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "需要读取音乐资料库，才能播放手机里已下载的歌曲。";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用于获取当前所在地的天气。";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "用于语音输入，把你说的话转成文字发给助手。";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "用于把语音转换成文字。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIBackgroundModes = audio;
@@ -228,6 +230,8 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "需要读取音乐资料库，才能播放手机里已下载的歌曲。";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用于获取当前所在地的天气。";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "用于语音输入，把你说的话转成文字发给助手。";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "用于把语音转换成文字。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIBackgroundModes = audio;

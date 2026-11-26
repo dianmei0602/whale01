@@ -1,0 +1,317 @@
+import Foundation
+import CoreLocation
+
+@MainActor
+enum AssistantToolbox {
+    static var specs: [[String: Any]] {
+        [
+            function(
+                name: "get_weather",
+                description: "查询某个城市的实时天气、温度和空气质量。不传城市时使用用户设置里的默认城市。",
+                properties: [
+                    "city": ["type": "string", "description": "城市名，例如 上海、Tokyo"] as [String: Any]
+                ]
+            ),
+            function(
+                name: "get_my_location",
+                description: "获取用户当前所在的经纬度，需要用户授权定位。",
+                properties: [:]
+            ),
+            function(
+                name: "get_news",
+                description: "获取游戏新闻或 AI Agent 相关资讯的标题列表。",
+                properties: [
+                    "kind": [
+                        "type": "string",
+                        "enum": ["games", "ai"],
+                        "description": "games 是游戏新闻，ai 是 AI Agent 资讯"
+                    ] as [String: Any],
+                    "limit": ["type": "integer", "description": "条数，默认 8"] as [String: Any]
+                ],
+                required: ["kind"]
+            ),
+            function(
+                name: "get_rankings",
+                description: "获取排行榜：GitHub 热门仓库、App Store 手游免费榜/畅销榜、Steam 畅销榜、微博热搜、知乎热榜。",
+                properties: [
+                    "kind": [
+                        "type": "string",
+                        "enum": ["github", "appFree", "appGrossing", "steam", "weibo", "zhihu"],
+                        "description": "要查哪个榜"
+                    ] as [String: Any],
+                    "limit": ["type": "integer", "description": "条数，默认 10"] as [String: Any]
+                ],
+                required: ["kind"]
+            ),
+            function(
+                name: "manage_todos",
+                description: "查看用户的待办列表，或新增一条待办。",
+                properties: [
+                    "action": ["type": "string", "enum": ["list", "add"]] as [String: Any],
+                    "title": ["type": "string", "description": "新增时必填，待办内容"] as [String: Any]
+                ],
+                required: ["action"]
+            )
+        ]
+    }
+
+    static func execute(name: String, arguments: String, settings: SettingsStore, todos: TodoStore) async -> String {
+        let parsed = (try? JSONSerialization.jsonObject(with: Data(arguments.utf8))) as? [String: Any] ?? [:]
+
+        switch name {
+        case "get_weather":
+            return await weather(parsed, settings: settings)
+        case "get_my_location":
+            return await location()
+        case "get_news":
+            return await news(parsed, settings: settings)
+        case "get_rankings":
+            return await rankings(parsed, settings: settings)
+        case "manage_todos":
+            return manageTodos(parsed, todos: todos)
+        default:
+            return json(["error": "未知工具 \(name)"])
+        }
+    }
+
+    // MARK: - 工具实现
+
+    private static func weather(_ args: [String: Any], settings: SettingsStore) async -> String {
+        var place = settings.place
+        if let city = (args["city"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty {
+            if let results = try? await WeatherService.geocode(query: city), let first = results.first {
+                place = first.place
+            } else {
+                return json(["error": "没有找到城市 \(city)"])
+            }
+        }
+
+        do {
+            let snapshot = try await WeatherService.fetchMain(latitude: place.latitude, longitude: place.longitude)
+
+            let forecast: [[String: Any]] = snapshot.daily.prefix(3).map { day -> [String: Any] in
+                [
+                    "date": day.day,
+                    "condition": WeatherCode.describe(day.code),
+                    "high_c": Int(day.high.rounded()),
+                    "low_c": Int(day.low.rounded())
+                ]
+            }
+
+            var payload: [String: Any] = [
+                "city": place.name,
+                "temperature_c": Int(snapshot.current.temperature.rounded()),
+                "feels_like_c": Int(snapshot.current.apparent.rounded()),
+                "condition": WeatherCode.describe(snapshot.current.code),
+                "humidity_percent": Int(snapshot.current.humidity.rounded()),
+                "wind_kmh": Int(snapshot.current.wind.rounded()),
+                "forecast": forecast
+            ]
+
+            if let direction = snapshot.current.windDirection {
+                payload["wind"] = "\(WindScale.direction(direction)) \(WindScale.force(snapshot.current.wind))级"
+            }
+            if let air = await WeatherService.fetchAirQuality(latitude: place.latitude, longitude: place.longitude) {
+                payload["aqi"] = air.aqi
+                payload["aqi_level"] = air.level
+            }
+            return json(payload)
+        } catch {
+            return json(["error": "天气查询失败：\(FriendlyError.text(error))"])
+        }
+    }
+
+    private static func location() async -> String {
+        guard let coordinate = await OneShotLocation().request() else {
+            return json(["error": "拿不到定位，可能是没有授权"])
+        }
+        let payload: [String: Any] = [
+            "latitude": coordinate.coordinate.latitude,
+            "longitude": coordinate.coordinate.longitude
+        ]
+        return json(payload)
+    }
+
+    private static func news(_ args: [String: Any], settings: SettingsStore) async -> String {
+        let kind = (args["kind"] as? String) ?? "games"
+        let limit = max(1, min((args["limit"] as? Int) ?? 8, 20))
+
+        var items: [NewsItem] = []
+        if kind == "ai" {
+            items = (try? await NewsService.fetchAINews(query: settings.aiKeywords)) ?? []
+        } else {
+            items = await NewsService.fetchGameNews()
+        }
+        if items.isEmpty { return json(["error": "暂时没有拿到资讯"]) }
+
+        let payload: [[String: Any]] = items.prefix(limit).map { item -> [String: Any] in
+            [
+                "title": item.title,
+                "source": item.source,
+                "summary": String(item.summary.prefix(80))
+            ]
+        }
+        return json(["kind": kind, "items": payload])
+    }
+
+    private static func rankings(_ args: [String: Any], settings: SettingsStore) async -> String {
+        let kind = (args["kind"] as? String) ?? "github"
+        let limit = max(1, min((args["limit"] as? Int) ?? 10, 20))
+
+        do {
+            switch kind {
+            case "github":
+                let repos = try await GitHubService.fetchTrending(since: settings.githubSince)
+                let items: [[String: Any]] = repos.prefix(limit).map { repo -> [String: Any] in
+                    [
+                        "name": repo.fullName,
+                        "description": repo.description,
+                        "stars": repo.stars,
+                        "language": repo.language ?? ""
+                    ]
+                }
+                return json(["kind": "GitHub Trending", "items": items])
+
+            case "appFree", "appGrossing":
+                let chart: AppChart = (kind == "appFree") ? .free : .grossing
+                let charts = try await AppStoreRankingService.fetch(chart: chart, region: settings.appStoreRegion)
+                let items: [[String: Any]] = charts.prefix(limit).map { item -> [String: Any] in
+                    ["rank": item.rank, "name": item.name, "developer": item.developer]
+                }
+                return json(["kind": kind, "items": items])
+
+            case "steam":
+                let sections = try await SteamService.fetchAll(region: settings.steamRegion)
+                let top = sections[.topSellers] ?? []
+                let items: [[String: Any]] = top.prefix(limit).map { item -> [String: Any] in
+                    [
+                        "rank": item.rank,
+                        "name": item.name,
+                        "price": Format.price(item.finalPrice, currency: item.currency)
+                    ]
+                }
+                return json(["kind": "Steam 畅销榜", "items": items])
+
+            case "weibo", "zhihu":
+                let source: HotSource = (kind == "weibo") ? .weibo : .zhihu
+                let topics = try await HotSearchService.fetch(source)
+                let items: [[String: Any]] = topics.prefix(limit).map { topic -> [String: Any] in
+                    ["rank": topic.rank, "title": topic.title, "detail": topic.detail]
+                }
+                return json(["kind": source.rawValue, "items": items])
+
+            default:
+                return json(["error": "未知榜单 \(kind)"])
+            }
+        } catch {
+            return json(["error": "榜单获取失败：\(FriendlyError.text(error))"])
+        }
+    }
+
+    private static func manageTodos(_ args: [String: Any], todos: TodoStore) -> String {
+        let action = (args["action"] as? String) ?? "list"
+
+        if action == "add" {
+            let title = ((args["title"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty else { return json(["error": "缺少待办内容"]) }
+            var item = TodoItem()
+            item.title = title
+            todos.add(item)
+            return json(["added": title, "active_count": todos.active.count])
+        }
+
+        let items: [[String: Any]] = todos.active.prefix(10).map { item -> [String: Any] in
+            [
+                "title": item.title,
+                "priority": item.priority.label,
+                "due": item.dueDate.map { Format.relative($0) } ?? ""
+            ]
+        }
+        return json(["active_count": todos.active.count, "items": items])
+    }
+
+    // MARK: - 工具描述与编码
+
+    private static func function(
+        name: String,
+        description: String,
+        properties: [String: [String: Any]],
+        required: [String] = []
+    ) -> [String: Any] {
+        let parameters: [String: Any] = [
+            "type": "object",
+            "properties": properties,
+            "required": required
+        ]
+        let body: [String: Any] = [
+            "name": name,
+            "description": description,
+            "parameters": parameters
+        ]
+        return [
+            "type": "function",
+            "function": body
+        ]
+    }
+
+    private static func json(_ object: [String: Any]) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: object),
+              let text = String(data: data, encoding: .utf8) else {
+            return "{}"
+        }
+        return text
+    }
+}
+
+@MainActor
+final class OneShotLocation: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var continuation: CheckedContinuation<CLLocation?, Never>?
+
+    func request(timeout: TimeInterval = 5) async -> CLLocation? {
+        await withCheckedContinuation { continuation in
+            self.continuation = continuation
+            manager.delegate = self
+            manager.desiredAccuracy = kCLLocationAccuracyKilometer
+
+            switch manager.authorizationStatus {
+            case .authorizedWhenInUse, .authorizedAlways:
+                manager.requestLocation()
+            case .notDetermined:
+                manager.requestWhenInUseAuthorization()
+            default:
+                finish(nil)
+                return
+            }
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
+                self?.finish(nil)
+            }
+        }
+    }
+
+    private func finish(_ location: CLLocation?) {
+        guard let continuation else { return }
+        self.continuation = nil
+        continuation.resume(returning: location)
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        finish(locations.last)
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        finish(nil)
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            manager.requestLocation()
+        case .denied, .restricted:
+            finish(nil)
+        default:
+            break
+        }
+    }
+}
