@@ -322,7 +322,7 @@ final class NewsFeedViewModel {
                 let loaded = try await NewsService.fetchAINews(query: keywords)
                 items = loaded
             } catch {
-                errorMessage = "加载失败：\(error.localizedDescription)"
+                errorMessage = "加载失败：\(FriendlyError.text(error))"
             }
         }
     }

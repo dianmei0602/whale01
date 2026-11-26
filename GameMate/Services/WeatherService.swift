@@ -247,6 +247,14 @@ final class WeatherViewModel {
         isLoading = true
         errorMessage = nil
 
+        // CI 截图用：`-mockWeather` 时不发请求，直接给一份固定数据
+        if Self.usesMockData {
+            snapshot = Self.mockSnapshot
+            self.placeName = placeName
+            isLoading = false
+            return
+        }
+
         do {
             snapshot = try await WeatherService.fetchMain(latitude: latitude, longitude: longitude)
             self.placeName = placeName
@@ -257,7 +265,7 @@ final class WeatherViewModel {
                 snapshot?.airQuality = air
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = FriendlyError.text(error)
             isLoading = false
         }
     }
@@ -266,5 +274,46 @@ final class WeatherViewModel {
         if let lastPlace {
             await load(place: lastPlace)
         }
+    }
+
+    private static var usesMockData: Bool {
+        ProcessInfo.processInfo.arguments.contains("-mockWeather")
+    }
+
+    private static var mockSnapshot: WeatherSnapshot {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+
+        let codes = [0, 2, 3, 61, 1]
+        let highs = [18.0, 19.0, 16.0, 14.0, 21.0]
+        let lows = [9.0, 8.0, 6.0, 2.0, 8.0]
+        let days: [WeatherSnapshot.DaySlot] = (0..<5).map { offset in
+            let date = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+            return WeatherSnapshot.DaySlot(
+                day: formatter.string(from: date),
+                code: codes[offset],
+                high: highs[offset],
+                low: lows[offset],
+                precipitation: 0
+            )
+        }
+
+        return WeatherSnapshot(
+            timezone: "Asia/Shanghai",
+            current: WeatherSnapshot.Current(
+                time: "",
+                temperature: 17,
+                apparent: 15,
+                humidity: 51,
+                wind: 12,
+                windDirection: 135,
+                code: 0,
+                isDay: true
+            ),
+            hourly: [],
+            daily: days,
+            airQuality: WeatherSnapshot.AirQuality(aqi: 152, pm25: 31)
+        )
     }
 }

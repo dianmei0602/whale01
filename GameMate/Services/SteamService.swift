@@ -94,7 +94,7 @@ final class SteamViewModel {
                 selected = first
             }
         } catch {
-            errorMessage = "加载失败：\(error.localizedDescription)"
+            errorMessage = "加载失败：\(FriendlyError.text(error))"
         }
     }
 }

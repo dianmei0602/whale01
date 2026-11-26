@@ -206,7 +206,7 @@ final class GitHubViewModel {
             repos = try await GitHubService.fetchTrending(since: since)
             if repos.isEmpty { errorMessage = "暂时没有拿到热门仓库" }
         } catch {
-            errorMessage = "加载失败：\(error.localizedDescription)"
+            errorMessage = "加载失败：\(FriendlyError.text(error))"
         }
     }
 }

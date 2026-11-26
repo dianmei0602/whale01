@@ -55,8 +55,13 @@ jobs:
 
           for TAB in home todos news ranks music; do
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.example.gamemate -startTab "$TAB"
-            if [ "$TAB" = "home" ]; then sleep 40; else sleep 18; fi
+            if [ "$TAB" = "home" ]; then
+              # Open-Meteo 在 runner 上不可达，首页用固定天气数据验证排版
+              xcrun simctl launch "$UDID" com.example.gamemate -startTab "$TAB" -mockWeather
+            else
+              xcrun simctl launch "$UDID" com.example.gamemate -startTab "$TAB"
+            fi
+            sleep 18
             xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-$TAB.png"
             echo "captured $TAB"
           done

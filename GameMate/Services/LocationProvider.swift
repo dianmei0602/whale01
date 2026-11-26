@@ -44,6 +44,6 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        errorMessage = "定位失败：\(error.localizedDescription)"
+        errorMessage = "定位失败：\(FriendlyError.text(error))"
     }
 }

@@ -176,7 +176,7 @@ final class HotListViewModel {
             topics = try await HotSearchService.fetch(source)
             if topics.isEmpty { errorMessage = "暂时没有拿到热搜数据" }
         } catch {
-            errorMessage = "加载失败：\(error.localizedDescription)"
+            errorMessage = "加载失败：\(FriendlyError.text(error))"
         }
     }
 }

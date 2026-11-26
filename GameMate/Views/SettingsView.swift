@@ -181,7 +181,7 @@ struct SettingsView: View {
             results = try await WeatherService.geocode(query: text)
         } catch {
             results = []
-            searchError = error.localizedDescription
+            searchError = FriendlyError.text(error)
         }
         searching = false
     }
