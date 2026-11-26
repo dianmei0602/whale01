@@ -19,7 +19,24 @@ struct GameMateApp: App {
                 .environment(todos)
                 .environment(diary)
                 .environment(player)
+                .preferredColorScheme(AppearanceOverride.forced)
                 .tint(Theme.accent)
+        }
+    }
+}
+
+/// 默认跟随系统；只有截图流程会传 `-appearance light|dark` 把外观钉死
+enum AppearanceOverride {
+    static var forced: ColorScheme? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-appearance"),
+              arguments.index(after: index) < arguments.endIndex else {
+            return nil
+        }
+        switch arguments[arguments.index(after: index)] {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
         }
     }
 }

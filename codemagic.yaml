@@ -116,11 +116,11 @@ workflows:
             echo "captured $2"
           }
 
-          # 浅色、深色各拍一遍四个页签：配色是跟随系统的，两边都得看
+          # 浅色、深色各拍一遍四个页签。simctl 的 appearance 在这台机器上不生效，
+          # 所以用 App 自己的 -appearance 参数把外观钉死
           for MODE in light dark; do
-            xcrun simctl ui "$UDID" appearance "$MODE"
             for TAB in home notes discover assistant; do
-              shot "-startTab $TAB -mockWeather" "$MODE-$TAB"
+              shot "-startTab $TAB -mockWeather -appearance $MODE" "$MODE-$TAB"
             done
           done
 
