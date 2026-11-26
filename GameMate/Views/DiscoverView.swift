@@ -81,13 +81,13 @@ struct DiscoverView: View {
             .onChange(of: source) { _, _ in
                 Task { await loadCurrent(force: false) }
             }
-            .alert("AI 新闻关键词", isPresented: $showKeywordEditor) {
+            .alert("大模型关键词", isPresented: $showKeywordEditor) {
                 TextField("例如 LLM, GPT, Gemini", text: $keywordDraft)
                 Button("取消", role: .cancel) {}
                 Button("保存") {
                     settings.aiKeywords = keywordDraft
                     settings.save()
-                    Task { await ai.load(keywords: keywordDraft, force: true) }
+                    Task { await llm.load(keywords: keywordDraft, force: true) }
                 }
             } message: {
                 Text("会拿去搜索 Hacker News 的相关讨论")
