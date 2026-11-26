@@ -33,6 +33,7 @@ enum WeatherService {
             let apparent_temperature: Double?
             let weather_code: Int?
             let wind_speed_10m: Double?
+            let wind_direction_10m: Double?
             let is_day: Int?
         }
 
@@ -81,7 +82,7 @@ enum WeatherService {
         components?.queryItems = [
             URLQueryItem(name: "latitude", value: String(latitude)),
             URLQueryItem(name: "longitude", value: String(longitude)),
-            URLQueryItem(name: "current", value: "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day"),
+            URLQueryItem(name: "current", value: "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,is_day"),
             URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,precipitation_probability"),
             URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
             URLQueryItem(name: "timezone", value: "auto"),
@@ -109,6 +110,7 @@ enum WeatherService {
             apparent: current.apparent_temperature ?? current.temperature_2m ?? 0,
             humidity: current.relative_humidity_2m ?? 0,
             wind: current.wind_speed_10m ?? 0,
+            windDirection: current.wind_direction_10m,
             code: current.weather_code ?? 0,
             isDay: (current.is_day ?? 1) == 1
         )

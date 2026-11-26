@@ -15,6 +15,17 @@ struct WeatherSnapshot {
             default: return "严重污染"
             }
         }
+
+        var shortLevel: String {
+            switch aqi {
+            case ..<51: return "优"
+            case 51...100: return "良"
+            case 101...150: return "轻度"
+            case 151...200: return "中度"
+            case 201...300: return "重度"
+            default: return "严重"
+            }
+        }
     }
 
     struct Current {
@@ -23,6 +34,7 @@ struct WeatherSnapshot {
         let apparent: Double
         let humidity: Double
         let wind: Double
+        let windDirection: Double?
         let code: Int
         let isDay: Bool
     }
@@ -92,5 +104,27 @@ enum WeatherCode {
         case 95, 96, 99: return "cloud.bolt.rain.fill"
         default: return "cloud.fill"
         }
+    }
+}
+
+enum WindScale {
+    private static let directions = ["北风", "东北风", "东风", "东南风", "南风", "西南风", "西风", "西北风"]
+
+    /// 风向角表示风的来向，0°/360° 为北风
+    static func direction(_ degrees: Double) -> String {
+        let normalized = ((degrees.truncatingRemainder(dividingBy: 360)) + 360).truncatingRemainder(dividingBy: 360)
+        let index = Int(((normalized + 22.5) / 45).rounded(.down)) % 8
+        return directions[index]
+    }
+
+    /// 蒲福风级，入参为 km/h
+    static func force(_ speedKmh: Double) -> Int {
+        let metersPerSecond = speedKmh / 3.6
+        let thresholds: [Double] = [0.3, 1.6, 3.4, 5.5, 8.0, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7]
+        var level = 0
+        for (index, threshold) in thresholds.enumerated() where metersPerSecond >= threshold {
+            level = index + 1
+        }
+        return level
     }
 }

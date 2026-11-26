@@ -195,11 +195,18 @@ struct DashboardView: View {
         HStack(spacing: 0) {
             statItem(title: "体感", value: "\(Int(snapshot.current.apparent.rounded()))°")
             statItem(title: "湿度", value: "\(Int(snapshot.current.humidity.rounded()))%")
-            statItem(title: "风速", value: "\(Int(snapshot.current.wind.rounded())) km/h")
+            if let direction = snapshot.current.windDirection {
+                statItem(
+                    title: "风向",
+                    value: "\(WindScale.direction(direction)) \(WindScale.force(snapshot.current.wind))级"
+                )
+            } else {
+                statItem(title: "风速", value: "\(Int(snapshot.current.wind.rounded())) km/h")
+            }
             if let air = snapshot.airQuality {
                 statItem(
                     title: "空气",
-                    value: "\(air.aqi) \(air.level)",
+                    value: "\(air.aqi) \(air.shortLevel)",
                     tint: aqiColor(air.aqi)
                 )
             } else {
