@@ -30,6 +30,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      - name: Probe weather API
+        run: |
+          curl -s -o /dev/null -w "open-meteo http=%{http_code} time=%{time_total}s\n" -m 40 \
+            "https://api.open-meteo.com/v1/forecast?latitude=31.23&longitude=121.47&current=temperature_2m,wind_direction_10m"
+
       - name: Launch in simulator
         run: |
           # 固定用 iPhone 16 Pro（402x874pt）作为验收画布
@@ -49,7 +54,7 @@ jobs:
           for TAB in home todos news ranks music; do
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
             xcrun simctl launch "$UDID" com.example.gamemate -startTab "$TAB"
-            sleep 18
+            if [ "$TAB" = "home" ]; then sleep 40; else sleep 18; fi
             xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-$TAB.png"
             echo "captured $TAB"
           done
