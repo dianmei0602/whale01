@@ -84,7 +84,7 @@ jobs:
           echo "captured music"
 
           # 发现页每个来源各有独立数据源
-          for SRC in ai appFree appGrossing steam weibo zhihu; do
+          for SRC in llm nvidia appFree appGrossing steam weibo zhihu; do
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
             xcrun simctl launch "$UDID" com.example.gamemate -startTab discover -startSource "$SRC"
             sleep 18

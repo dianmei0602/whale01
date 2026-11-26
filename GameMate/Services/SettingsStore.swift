@@ -67,7 +67,7 @@ final class SettingsStore {
         useCurrentLocation = defaults.bool(forKey: Keys.useLocation)
         appStoreRegion = defaults.string(forKey: Keys.appStoreRegion) ?? "cn"
         steamRegion = defaults.string(forKey: Keys.steamRegion) ?? "cn"
-        aiKeywords = defaults.string(forKey: Keys.aiKeywords) ?? "AI agent"
+        aiKeywords = defaults.string(forKey: Keys.aiKeywords) ?? "LLM"
         githubSince = defaults.string(forKey: Keys.githubSince) ?? "daily"
         speakReplies = defaults.object(forKey: Keys.speakReplies) as? Bool ?? true
     }

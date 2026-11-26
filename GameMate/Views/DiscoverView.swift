@@ -3,7 +3,8 @@ import Foundation
 
 enum DiscoverSource: String, CaseIterable, Identifiable {
     case games = "游戏"
-    case ai = "AI Agent"
+    case llm = "大模型"
+    case nvidia = "Nvidia"
     case appFree = "手游免费"
     case appGrossing = "手游畅销"
     case steam = "Steam"
@@ -13,7 +14,7 @@ enum DiscoverSource: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var isNews: Bool {
-        self == .games || self == .ai
+        self == .games || self == .llm || self == .nvidia
     }
 }
 
@@ -23,7 +24,9 @@ struct DiscoverView: View {
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
     @State private var games = NewsFeedViewModel(kind: .games)
-    @State private var ai = NewsFeedViewModel(kind: .ai)
+    @State private var llm = NewsFeedViewModel(kind: .llm)
+    @State private var nvidia = NewsFeedViewModel(kind: .nvidia)
+    @State private var translations = TranslationStore()
     @State private var appFree = AppRankViewModel(chart: .free)
     @State private var appGrossing = AppRankViewModel(chart: .grossing)
     @State private var steam = SteamViewModel()
@@ -43,7 +46,8 @@ struct DiscoverView: View {
         let raw = arguments[arguments.index(after: index)]
         switch raw {
         case "games": return .games
-        case "ai": return .ai
+        case "llm": return .llm
+        case "nvidia": return .nvidia
         case "appFree": return .appFree
         case "appGrossing": return .appGrossing
         case "steam": return .steam
@@ -78,7 +82,7 @@ struct DiscoverView: View {
                 Task { await loadCurrent(force: false) }
             }
             .alert("AI 新闻关键词", isPresented: $showKeywordEditor) {
-                TextField("例如 AI agent, MCP, agent skill", text: $keywordDraft)
+                TextField("例如 LLM, GPT, Gemini", text: $keywordDraft)
                 Button("取消", role: .cancel) {}
                 Button("保存") {
                     settings.aiKeywords = keywordDraft
@@ -99,7 +103,7 @@ struct DiscoverView: View {
         case .games:
             EmptyView()
 
-        case .ai:
+        case .llm:
             HStack(spacing: Space.s) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 11))
@@ -118,6 +122,9 @@ struct DiscoverView: View {
                 .buttonStyle(.plain)
             }
             .card(padding: Space.m)
+
+        case .nvidia:
+            infoLine(icon: "cpu", text: "英伟达相关新闻 · Hacker News")
 
         case .steam:
             Picker("分类", selection: Binding(
@@ -160,8 +167,10 @@ struct DiscoverView: View {
         switch source {
         case .games:
             newsContent(games)
-        case .ai:
-            newsContent(ai)
+        case .llm:
+            newsContent(llm)
+        case .nvidia:
+            newsContent(nvidia)
         case .appFree:
             appContent(appFree)
         case .appGrossing:
@@ -188,48 +197,11 @@ struct DiscoverView: View {
                 .card()
         } else {
             ForEach(vm.items) { item in
-                newsRow(item)
-            }
-        }
-    }
-
-    private func newsRow(_ item: NewsItem) -> some View {
-        Button {
-            if let link = item.link { openURL(link) }
-        } label: {
-            HStack(alignment: .top, spacing: Space.m) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        TagPill(text: item.source, color: Theme.accentAlt)
-                        Text(Format.relative(item.publishedAt))
-                            .font(.gmMeta)
-                            .foregroundStyle(Theme.tertiaryText)
-                    }
-
-                    Text(item.title)
-                        .font(.gmBody.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(3)
-
-                    if !item.summary.isEmpty {
-                        Text(item.summary)
-                            .font(.gmMeta)
-                            .foregroundStyle(Theme.secondaryText)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(2)
-                    }
-                }
-
-                Spacer(minLength: 0)
-
-                if let imageURL = item.imageURL {
-                    RemoteImage(url: imageURL, size: 76, corner: 10)
+                NewsCard(item: item, store: translations) { url in
+                    openURL(url)
                 }
             }
-            .card()
         }
-        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -390,8 +362,10 @@ struct DiscoverView: View {
         switch source {
         case .games:
             await games.load(force: force)
-        case .ai:
-            await ai.load(keywords: settings.aiKeywords, force: force)
+        case .llm:
+            await llm.load(keywords: settings.aiKeywords, force: force)
+        case .nvidia:
+            await nvidia.load(force: force)
         case .appFree:
             await appFree.load(region: settings.appStoreRegion, force: force)
         case .appGrossing:
@@ -403,5 +377,108 @@ struct DiscoverView: View {
         case .zhihu:
             await hotZhihu.load(force: force)
         }
+    }
+}
+
+private struct NewsCard: View {
+    let item: NewsItem
+    let store: TranslationStore
+    let open: (URL) -> Void
+
+    @State private var showTranslation = false
+
+    private var isEnglish: Bool {
+        item.title.range(of: "\\p{Han}", options: .regularExpression) == nil
+    }
+
+    private var translated: String? {
+        store.translation(for: item.id)
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    TagPill(text: item.source, color: Theme.accentAlt)
+                    Text(Format.relative(item.publishedAt))
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.tertiaryText)
+                    Spacer(minLength: Space.xs)
+                    if isEnglish {
+                        translateButton
+                    }
+                }
+
+                if showTranslation, let translated {
+                    Text(translated)
+                        .font(.gmBody.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(8)
+                    Text("由 DeepSeek 翻译")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.tertiaryText)
+                } else {
+                    Text(item.title)
+                        .font(.gmBody.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(3)
+
+                    if !item.summary.isEmpty {
+                        Text(item.summary)
+                            .font(.gmMeta)
+                            .foregroundStyle(Theme.secondaryText)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                    }
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            if let imageURL = item.imageURL {
+                RemoteImage(url: imageURL, size: 76, corner: 10)
+            }
+        }
+        .card()
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if let link = item.link {
+                open(link)
+            }
+        }
+    }
+
+    private var translateButton: some View {
+        Button {
+            if showTranslation {
+                showTranslation = false
+            } else if translated != nil {
+                showTranslation = true
+            } else {
+                Task {
+                    await store.translate(item)
+                    if translated != nil {
+                        showTranslation = true
+                    }
+                }
+            }
+        } label: {
+            Group {
+                if store.isTranslating(item.id) {
+                    ProgressView()
+                        .controlSize(.mini)
+                } else {
+                    Text(showTranslation ? "原文" : "翻译")
+                        .font(.system(size: 11, weight: .medium))
+                }
+            }
+            .foregroundStyle(Theme.accentAlt)
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Theme.accentAlt.opacity(0.14)))
+        }
+        .buttonStyle(.plain)
     }
 }

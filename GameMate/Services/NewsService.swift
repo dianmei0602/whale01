@@ -176,16 +176,30 @@ enum NewsService {
         }
     }
 
-    static func fetchAINews(query: String) async throws -> [NewsItem] {
+    /// 某个关键词的资讯：Hacker News 搜索，可选再挂一个 RSS 源
+    static func fetchTopicNews(query: String, extraFeed: (url: String, source: String)? = nil) async throws -> [NewsItem] {
         async let hackerNews = fetchHackerNews(query: query)
-        async let huggingFace = fetchFeed(urlString: "https://huggingface.co/blog/feed.xml", source: "Hugging Face")
-
         let hn = (try? await hackerNews) ?? []
-        let hf = (try? await huggingFace) ?? []
 
-        let merged = dedupeAndSort(hn + hf, limit: 60)
+        var items = hn
+        if let extraFeed {
+            items += (try? await fetchFeed(urlString: extraFeed.url, source: extraFeed.source)) ?? []
+        }
+
+        let merged = dedupeAndSort(items, limit: 60)
         if merged.isEmpty { throw NewsError.empty }
         return merged
+    }
+
+    static func fetchLLMNews(query: String) async throws -> [NewsItem] {
+        try await fetchTopicNews(
+            query: query,
+            extraFeed: ("https://huggingface.co/blog/feed.xml", "Hugging Face")
+        )
+    }
+
+    static func fetchNvidiaNews() async throws -> [NewsItem] {
+        try await fetchTopicNews(query: "Nvidia")
     }
 
     static func fetchFeed(urlString: String, source: String) async throws -> [NewsItem] {
@@ -292,7 +306,8 @@ enum NewsService {
 final class NewsFeedViewModel {
     enum Kind {
         case games
-        case ai
+        case llm
+        case nvidia
     }
 
     let kind: Kind
@@ -305,9 +320,15 @@ final class NewsFeedViewModel {
         self.kind = kind
     }
 
-    func load(keywords: String = "AI agent", force: Bool = false) async {
+    func load(keywords: String = "LLM", force: Bool = false) async {
         if isLoading { return }
-        let cacheMatches = (kind == .games) || (loadedKeywords == keywords)
+        let cacheMatches: Bool
+        switch kind {
+        case .games, .nvidia:
+            cacheMatches = true
+        case .llm:
+            cacheMatches = (loadedKeywords == keywords)
+        }
         if !items.isEmpty && !force && cacheMatches { return }
 
         isLoading = true
@@ -320,11 +341,19 @@ final class NewsFeedViewModel {
             items = loaded
             loadedKeywords = keywords
             if loaded.isEmpty { errorMessage = "暂时没有获取到游戏资讯，稍后再试" }
-        case .ai:
+        case .llm:
             do {
-                let loaded = try await NewsService.fetchAINews(query: keywords)
+                let loaded = try await NewsService.fetchLLMNews(query: keywords)
                 items = loaded
                 loadedKeywords = keywords
+            } catch {
+                errorMessage = "加载失败：\(FriendlyError.text(error))"
+            }
+        case .nvidia:
+            do {
+                let loaded = try await NewsService.fetchNvidiaNews()
+                items = loaded
+                loadedKeywords = "nvidia"
             } catch {
                 errorMessage = "加载失败：\(FriendlyError.text(error))"
             }

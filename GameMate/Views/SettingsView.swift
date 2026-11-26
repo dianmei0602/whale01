@@ -101,7 +101,7 @@ struct SettingsView: View {
                         Text("新闻关键词")
                             .font(.footnote)
                         Spacer()
-                        TextField("AI agent", text: settings.binding(\.aiKeywords))
+                        TextField("LLM", text: settings.binding(\.aiKeywords))
                             .font(.footnote)
                             .multilineTextAlignment(.trailing)
                             .autocorrectionDisabled()

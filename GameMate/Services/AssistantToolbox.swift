@@ -19,12 +19,12 @@ enum AssistantToolbox {
             ),
             function(
                 name: "get_news",
-                description: "获取游戏新闻或 AI Agent 相关资讯的标题列表。",
+                description: "获取游戏新闻、大模型（LLM）资讯或 Nvidia 新闻的标题列表。",
                 properties: [
                     "kind": [
                         "type": "string",
-                        "enum": ["games", "ai"],
-                        "description": "games 是游戏新闻，ai 是 AI Agent 资讯"
+                        "enum": ["games", "llm", "nvidia"],
+                        "description": "games 游戏新闻，llm 大模型动态，nvidia 英伟达新闻"
                     ] as [String: Any],
                     "limit": ["type": "integer", "description": "条数，默认 8"] as [String: Any]
                 ],
@@ -167,9 +167,12 @@ enum AssistantToolbox {
         let limit = max(1, min((args["limit"] as? Int) ?? 8, 20))
 
         var items: [NewsItem] = []
-        if kind == "ai" {
-            items = (try? await NewsService.fetchAINews(query: settings.aiKeywords)) ?? []
-        } else {
+        switch kind {
+        case "llm":
+            items = (try? await NewsService.fetchLLMNews(query: settings.aiKeywords)) ?? []
+        case "nvidia":
+            items = (try? await NewsService.fetchNvidiaNews()) ?? []
+        default:
             items = await NewsService.fetchGameNews()
         }
         if items.isEmpty { return json(["error": "暂时没有拿到资讯"]) }
