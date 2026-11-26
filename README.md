@@ -79,6 +79,8 @@ open GameMate.xcodeproj
 
 Key 存在 iOS Keychain（`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`），不写进代码、不进 git、不同步 iCloud。语音用系统 Speech 框架，识别和播报都在本机完成，不上传音频。
 
+模型固定为 `deepseek-flash`（`/models` 里列出的显式 id；旧的 `deepseek-chat` 仍可用但会被路由到同一个模型）。可用性已经用真实 key 验证过：工具调用往返、`content: null` 的 assistant 消息、`tool` 结果回传都能正常拿到回答。
+
 ## 数据接口说明与失效风险
 
 这些接口都是公开的、无需 Key 的，优点是零配置，缺点是对方随时可能调整：

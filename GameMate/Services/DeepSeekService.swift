@@ -35,7 +35,9 @@ struct DeepSeekReply {
 }
 
 enum DeepSeekService {
-    static let modelName = "deepseek-chat"
+    // /models 现在列出的是 deepseek-flash 和 deepseek-v4-pro；
+    // deepseek-chat 作为旧别名仍然可用但会被路由到 flash，这里直接用显式 id
+    static let modelName = "deepseek-flash"
 
     static func complete(apiKey: String, messages: [[String: Any]], tools: [[String: Any]]) async throws -> DeepSeekReply {
         guard !apiKey.isEmpty else { throw DeepSeekError.missingKey }
