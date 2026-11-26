@@ -24,6 +24,8 @@ enum Format {
 
     static func relative(_ date: Date?) -> String {
         guard let date else { return "" }
+        // 刚拉回来的数据会被格式化成「0秒后」，读起来别扭
+        if Date().timeIntervalSince(date) < 60 { return "刚刚" }
         return relativeFormatter.localizedString(for: date, relativeTo: Date())
     }
 

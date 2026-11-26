@@ -72,9 +72,10 @@ struct NotesView: View {
                                 headline: "还没有待办",
                                 detail: "点右上角的麦克风，直接说「晚上八点打副本」，说完就是一条待办"
                             )
-                        }
-                        TodoSectionView { item in
-                            editor = .editTodo(item)
+                        } else {
+                            TodoSectionView { item in
+                                editor = .editTodo(item)
+                            }
                         }
                     case .diary:
                         if isCurrentSegmentEmpty {
@@ -82,9 +83,10 @@ struct NotesView: View {
                                 headline: "今天还没写",
                                 detail: "点右上角的麦克风，说一段话，自动记成今天的日记"
                             )
-                        }
-                        DiarySectionView { entry in
-                            editor = .editDiary(entry)
+                        } else {
+                            DiarySectionView { entry in
+                                editor = .editDiary(entry)
+                            }
                         }
                     }
                 }

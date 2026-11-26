@@ -108,31 +108,28 @@ workflows:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/GameMate.app
 
-          for TAB in home notes discover assistant; do
+          shot() {   # $1 = 启动参数，$2 = 文件名（不含后缀）
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.example.gamemate -startTab "$TAB" -mockWeather
-            sleep 18
-            xcrun simctl io "$UDID" screenshot "preview/$TAB.png"
-            echo "captured $TAB"
+            xcrun simctl launch "$UDID" com.example.gamemate $1 >/dev/null
+            sleep 15
+            xcrun simctl io "$UDID" screenshot "preview/$2.png"
+            echo "captured $2"
+          }
+
+          # 浅色、深色各拍一遍四个页签：配色是跟随系统的，两边都得看
+          for MODE in light dark; do
+            xcrun simctl ui "$UDID" appearance "$MODE"
+            for TAB in home notes discover assistant; do
+              shot "-startTab $TAB -mockWeather" "$MODE-$TAB"
+            done
           done
 
           for SRC in games nvidia appFree steam weibo zhihu; do
-            xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.example.gamemate -startTab discover -startSource "$SRC"
-            sleep 15
-            xcrun simctl io "$UDID" screenshot "preview/discover-$SRC.png"
-            echo "captured discover/$SRC"
+            shot "-startTab discover -startSource $SRC" "discover-$SRC"
           done
 
-          xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
-          xcrun simctl launch "$UDID" com.example.gamemate -startTab home -openPlayer
-          sleep 15
-          xcrun simctl io "$UDID" screenshot "preview/player.png"
-
-          xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
-          xcrun simctl launch "$UDID" com.example.gamemate -startTab notes -startSegment diary
-          sleep 15
-          xcrun simctl io "$UDID" screenshot "preview/notes-diary.png"
+          shot "-startTab home -openPlayer" "player"
+          shot "-startTab notes -startSegment diary" "notes-diary"
 
           ls -l preview
     artifacts:
