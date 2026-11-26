@@ -95,7 +95,7 @@ jobs:
           # 助手端到端：配了 DEEPSEEK_KEY 才跑，真发一条消息并截图
           if [ -n "$DEEPSEEK_KEY" ]; then
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
-            QUESTION="What is the top seller on Steam right now?"
+            QUESTION="Read https://store.steampowered.com/app/730 and tell me the game name in one sentence."
             if [ -n "$TAVILY_KEY" ]; then
               QUESTION="Search the web for the latest OpenAI news and summarize it in one sentence."
             fi

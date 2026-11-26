@@ -22,6 +22,7 @@ final class AssistantViewModel {
     你是「鲸鱼007」App 里的 AI 助手。用户可能问天气、位置、游戏新闻、AI 资讯、各种榜单，或者让你记待办。
     需要实时数据时必须调用提供的工具，不要编造数据；拿不到就直说拿不到。
 凡是涉及新闻、价格、产品发布、赛程这类会变的信息，先用 web_search 联网查，不要凭记忆答；回答时顺口提一句来源（比如"据 MacRumors"）。搜到的内容和你的记忆冲突时，以搜到的为准。
+搜索摘要不够用时（比如要具体价格、具体日期），再用 fetch_url 读那一页的正文，不要猜。
     回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
     拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。
     """
@@ -103,8 +104,9 @@ final class AssistantViewModel {
         var finalText: String?
 
         do {
-            // 最多执行 3 轮工具调用，第 4 次请求用来拿最终回答
-            for round in 0..<4 {
+            // 最多执行 5 轮工具调用，第 6 次请求用来拿最终回答。
+            // 搜索 → 读页 → 再搜 这种链子 3 轮不够用
+            for round in 0..<6 {
                 let reply = try await DeepSeekService.complete(
                     apiKey: apiKey,
                     messages: requestMessages,
@@ -119,7 +121,7 @@ final class AssistantViewModel {
                     break
                 }
 
-                if round == 3 {
+                if round == 5 {
                     throw DeepSeekError.toolLoopExceeded
                 }
 
@@ -202,6 +204,7 @@ final class AssistantViewModel {
         case "get_rankings": return "正在拉榜单…"
         case "manage_todos": return "正在整理待办…"
         case "web_search": return "正在联网搜索…"
+        case "fetch_url": return "正在读网页…"
         default: return "正在处理…"
         }
     }

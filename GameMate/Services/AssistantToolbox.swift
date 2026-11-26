@@ -52,6 +52,14 @@ enum AssistantToolbox {
                 required: ["query"]
             ),
             function(
+                name: "fetch_url",
+                description: "读取一个网页的正文（纯文本）。搜索结果里某一条值得细看时用它，能拿到页面上的具体内容、价格、日期等。",
+                properties: [
+                    "url": ["type": "string", "description": "完整的 http/https 链接"] as [String: Any]
+                ],
+                required: ["url"]
+            ),
+            function(
                 name: "manage_todos",
                 description: "查看用户的待办列表，或新增一条待办。",
                 properties: [
@@ -77,6 +85,8 @@ enum AssistantToolbox {
             return await rankings(parsed, settings: settings)
         case "web_search":
             return await webSearch(parsed)
+        case "fetch_url":
+            return await fetchURL(parsed)
         case "manage_todos":
             return manageTodos(parsed, todos: todos)
         default:
@@ -267,6 +277,75 @@ enum AssistantToolbox {
         } catch {
             return json(["error": "搜索失败：\(FriendlyError.text(error))"])
         }
+    }
+
+    private static let browserUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    private static func fetchURL(_ args: [String: Any]) async -> String {
+        let raw = ((args["url"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return json(["error": "缺少 url"]) }
+        guard let url = URL(string: raw),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return json(["error": "只支持 http/https 链接"])
+        }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 25
+        request.setValue(browserUserAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                return json(["error": "页面返回 \(http.statusCode)"])
+            }
+            guard data.count <= 3_000_000 else {
+                return json(["error": "页面太大（\(data.count / 1024) KB），没有读取"])
+            }
+            guard let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
+                return json(["error": "无法解码页面内容"])
+            }
+
+            let title = firstMatch(html, pattern: "<title[^>]*>([\\s\\S]*?)</title>")
+                .map { HTMLText.plain($0) } ?? (url.host ?? url.absoluteString)
+
+            // 先去掉导航、页眉页脚这类结构性噪声，否则前几千字全是菜单
+            var cleaned = html
+            for tag in ["nav", "header", "footer", "aside", "noscript", "svg", "form"] {
+                cleaned = cleaned.replacingOccurrences(
+                    of: "<\(tag)[\\s\\S]*?</\(tag)>",
+                    with: " ",
+                    options: [.regularExpression, .caseInsensitive]
+                )
+            }
+
+            let text = HTMLText.plain(cleaned)
+            guard text.count > 40 else {
+                return json(["error": "页面没有可读文本，可能是纯 JS 渲染的"])
+            }
+
+            return json([
+                "url": url.absoluteString,
+                "title": title,
+                "text": String(text.prefix(4000))
+            ])
+        } catch {
+            return json(["error": "读取失败：\(FriendlyError.text(error))"])
+        }
+    }
+
+    private static func firstMatch(_ text: String, pattern: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return nil
+        }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        guard let match = regex.firstMatch(in: text, options: [], range: range),
+              match.numberOfRanges > 1,
+              let sub = Range(match.range(at: 1), in: text) else {
+            return nil
+        }
+        return String(text[sub])
     }
 
     private static func manageTodos(_ args: [String: Any], todos: TodoStore) -> String {

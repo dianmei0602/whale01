@@ -73,6 +73,7 @@ open GameMate.xcodeproj
 | 工具 | 能干什么 |
 | --- | --- |
 | `web_search` | 联网搜索（Tavily）。新闻、价格、产品发布这类问题都走这里 |
+| `fetch_url` | 读网页正文，搜索摘要不够细时用 |
 | `get_weather` | 任意城市或默认城市的天气、体感、空气质量和三天预报 |
 | `get_my_location` | 当前经纬度（需要定位权限） |
 | `get_news` | 游戏新闻 / AI Agent 资讯 |
