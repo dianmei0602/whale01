@@ -1,7 +1,7 @@
 import Foundation
 
-struct WeatherSnapshot {
-    struct AirQuality {
+struct WeatherSnapshot: Codable {
+    struct AirQuality: Codable {
         let aqi: Int
         let pm25: Double?
 
@@ -28,7 +28,7 @@ struct WeatherSnapshot {
         }
     }
 
-    struct Current {
+    struct Current: Codable {
         let time: String
         let temperature: Double
         let apparent: Double
@@ -39,7 +39,7 @@ struct WeatherSnapshot {
         let isDay: Bool
     }
 
-    struct HourSlot: Identifiable {
+    struct HourSlot: Identifiable, Codable {
         let time: String
         let temperature: Double
         let code: Int
@@ -47,7 +47,7 @@ struct WeatherSnapshot {
         var id: String { time }
     }
 
-    struct DaySlot: Identifiable {
+    struct DaySlot: Identifiable, Codable {
         let day: String
         let code: Int
         let high: Double

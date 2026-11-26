@@ -1,6 +1,6 @@
 import Foundation
 
-struct HotTopic: Identifiable, Hashable {
+struct HotTopic: Identifiable, Hashable, Codable {
     let id: String
     let rank: Int
     let title: String

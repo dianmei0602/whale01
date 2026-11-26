@@ -1,6 +1,6 @@
 import Foundation
 
-struct NewsItem: Identifiable, Hashable {
+struct NewsItem: Identifiable, Hashable, Codable {
     let id: String
     let title: String
     let summary: String

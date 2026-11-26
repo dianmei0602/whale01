@@ -217,6 +217,7 @@ final class WeatherViewModel {
     var placeName: String = ""
     var isLoading = true
     var errorMessage: String?
+    var lastUpdated: Date?
 
     private var lastPlace: Place?
 
@@ -228,8 +229,6 @@ final class WeatherViewModel {
     func load(latitude: Double, longitude: Double, placeName: String) async {
         // 记住这次的坐标，刷新按钮才会刷新当前显示的这份数据（比如定位结果）
         lastPlace = Place(name: placeName, latitude: latitude, longitude: longitude)
-        isLoading = true
-        errorMessage = nil
 
         // CI 截图用：`-mockWeather` 时不发请求，直接给一份固定数据
         if Self.usesMockData {
@@ -239,10 +238,22 @@ final class WeatherViewModel {
             return
         }
 
+        let key = "weather.\(latitude),\(longitude)"
+        if snapshot == nil, let cached = FeedCache.load(WeatherSnapshot.self, key: key) {
+            snapshot = cached.value
+            lastUpdated = cached.savedAt
+        }
+
+        isLoading = snapshot == nil
+        errorMessage = nil
+
         do {
-            snapshot = try await WeatherService.fetchMain(latitude: latitude, longitude: longitude)
+            let fetched = try await WeatherService.fetchMain(latitude: latitude, longitude: longitude)
+            snapshot = fetched
             self.placeName = placeName
             isLoading = false
+            lastUpdated = Date()
+            FeedCache.save(fetched, key: key)
 
             // 空气质量单独补一次：慢或失败都不该拖住整张卡
             if let air = await WeatherService.fetchAirQuality(latitude: latitude, longitude: longitude) {

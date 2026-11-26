@@ -300,6 +300,8 @@ final class NewsFeedViewModel {
     var items: [NewsItem] = []
     var isLoading = false
     var errorMessage: String?
+    var lastUpdated: Date?
+    private var hasLoadedFromNetwork = false
     private var loadedKeywords: String = ""
     /// 只让最新一次请求的结果落地，避免快速切换时旧响应后到覆盖新内容
     private var loadToken = 0
@@ -316,13 +318,18 @@ final class NewsFeedViewModel {
         case .llm:
             cacheMatches = (loadedKeywords == keywords)
         }
-        if !force && !items.isEmpty && cacheMatches { return }
+        if !force && hasLoadedFromNetwork && !items.isEmpty && cacheMatches { return }
+
+        if !cacheMatches { items = [] }
+
+        // 冷启动先用磁盘上的上一份顶着，别让用户对着空屏等网络
+        if items.isEmpty, let cached = FeedCache.load([NewsItem].self, key: cacheKey(for: keywords)) {
+            items = cached.value
+            lastUpdated = cached.savedAt
+        }
 
         loadToken += 1
         let token = loadToken
-
-        // 关键词变了先清空，否则会顶着新关键词显示旧结果
-        if !cacheMatches { items = [] }
 
         isLoading = true
         errorMessage = nil
@@ -330,33 +337,46 @@ final class NewsFeedViewModel {
             if token == loadToken { isLoading = false }
         }
 
+        var loaded: [NewsItem] = []
+        var failure: String?
+
         switch kind {
         case .games:
-            let loaded = await NewsService.fetchGameNews()
-            guard token == loadToken else { return }
-            items = loaded
-            loadedKeywords = keywords
-            if loaded.isEmpty { errorMessage = "暂时没有获取到游戏资讯，稍后再试" }
+            loaded = await NewsService.fetchGameNews()
+            if loaded.isEmpty { failure = "暂时没有获取到游戏资讯，稍后再试" }
         case .llm:
             do {
-                let loaded = try await NewsService.fetchLLMNews(query: keywords)
-                guard token == loadToken else { return }
-                items = loaded
-                loadedKeywords = keywords
+                loaded = try await NewsService.fetchLLMNews(query: keywords)
             } catch {
-                guard token == loadToken else { return }
-                errorMessage = "加载失败：\(FriendlyError.text(error))"
+                failure = "加载失败：\(FriendlyError.text(error))"
             }
         case .nvidia:
             do {
-                let loaded = try await NewsService.fetchNvidiaNews()
-                guard token == loadToken else { return }
-                items = loaded
-                loadedKeywords = "nvidia"
+                loaded = try await NewsService.fetchNvidiaNews()
             } catch {
-                guard token == loadToken else { return }
-                errorMessage = "加载失败：\(FriendlyError.text(error))"
+                failure = "加载失败：\(FriendlyError.text(error))"
             }
+        }
+
+        guard token == loadToken else { return }
+
+        if let failure {
+            errorMessage = failure
+            return
+        }
+
+        items = loaded
+        loadedKeywords = keywords
+        hasLoadedFromNetwork = true
+        lastUpdated = Date()
+        FeedCache.save(loaded, key: cacheKey(for: keywords))
+    }
+
+    private func cacheKey(for keywords: String) -> String {
+        switch kind {
+        case .games: return "news.games"
+        case .nvidia: return "news.nvidia"
+        case .llm: return "news.llm.\(keywords.lowercased())"
         }
     }
 }

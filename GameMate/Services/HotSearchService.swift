@@ -147,14 +147,23 @@ final class HotListViewModel {
     var topics: [HotTopic] = []
     var isLoading = false
     var errorMessage: String?
+    var lastUpdated: Date?
+    private var hasLoadedFromNetwork = false
 
     init(source: HotSource) {
         self.source = source
     }
 
     func load(force: Bool = false) async {
+        if !force && hasLoadedFromNetwork && !topics.isEmpty { return }
+
+        let key = "hot.\(source.rawValue)"
+        if topics.isEmpty, let cached = FeedCache.load([HotTopic].self, key: key) {
+            topics = cached.value
+            lastUpdated = cached.savedAt
+        }
+
         if isLoading { return }
-        if !topics.isEmpty && !force { return }
 
         isLoading = true
         errorMessage = nil
@@ -162,6 +171,9 @@ final class HotListViewModel {
 
         do {
             topics = try await HotSearchService.fetch(source)
+            hasLoadedFromNetwork = true
+            lastUpdated = Date()
+            FeedCache.save(topics, key: key)
             if topics.isEmpty { errorMessage = "暂时没有拿到热搜数据" }
         } catch {
             errorMessage = "加载失败：\(FriendlyError.text(error))"

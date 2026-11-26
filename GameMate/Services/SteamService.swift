@@ -66,6 +66,8 @@ final class SteamViewModel {
     var selected: SteamCategory = .topSellers
     var isLoading = false
     var errorMessage: String?
+    var lastUpdated: Date?
+    private var hasLoadedFromNetwork = false
     private var loadedRegion: String = ""
 
     var items: [SteamItem] {
@@ -73,8 +75,22 @@ final class SteamViewModel {
     }
 
     func load(region: String, force: Bool = false) async {
+        let sameRegion = (loadedRegion == region)
+        if !force && hasLoadedFromNetwork && !sections.isEmpty && sameRegion { return }
+
+        if !sameRegion { sections = [:] }
+
+        let key = "steam.\(region)"
+        if sections.isEmpty, let cached = FeedCache.load([SteamCategory: [SteamItem]].self, key: key) {
+            sections = cached.value
+            lastUpdated = cached.savedAt
+            if !sections.keys.contains(selected),
+               let first = SteamCategory.allCases.first(where: { sections[$0] != nil }) {
+                selected = first
+            }
+        }
+
         if isLoading { return }
-        if !sections.isEmpty && !force && loadedRegion == region { return }
 
         isLoading = true
         errorMessage = nil
@@ -83,7 +99,11 @@ final class SteamViewModel {
         do {
             sections = try await SteamService.fetchAll(region: region)
             loadedRegion = region
-            if !sections.keys.contains(selected), let first = SteamCategory.allCases.first(where: { sections[$0] != nil }) {
+            hasLoadedFromNetwork = true
+            lastUpdated = Date()
+            FeedCache.save(sections, key: key)
+            if !sections.keys.contains(selected),
+               let first = SteamCategory.allCases.first(where: { sections[$0] != nil }) {
                 selected = first
             }
         } catch {

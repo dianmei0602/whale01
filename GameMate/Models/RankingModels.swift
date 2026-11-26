@@ -1,6 +1,6 @@
 import Foundation
 
-struct TrendingRepo: Identifiable, Hashable {
+struct TrendingRepo: Identifiable, Hashable, Codable {
     let owner: String
     let name: String
     let description: String
@@ -13,7 +13,7 @@ struct TrendingRepo: Identifiable, Hashable {
     var fullName: String { "\(owner)/\(name)" }
 }
 
-struct AppRankItem: Identifiable, Hashable {
+struct AppRankItem: Identifiable, Hashable, Codable {
     let id: String
     let rank: Int
     let name: String
@@ -36,7 +36,7 @@ enum AppChart: String, CaseIterable, Identifiable {
     }
 }
 
-struct SteamItem: Identifiable, Hashable {
+struct SteamItem: Identifiable, Hashable, Codable {
     let id: Int
     let rank: Int
     let name: String
@@ -47,7 +47,7 @@ struct SteamItem: Identifiable, Hashable {
     let currency: String?
 }
 
-enum SteamCategory: String, CaseIterable, Identifiable {
+enum SteamCategory: String, CaseIterable, Identifiable, Codable {
     case topSellers = "畅销"
     case newReleases = "新品"
     case specials = "特惠"

@@ -122,6 +122,8 @@ final class AppRankViewModel {
     var items: [AppRankItem] = []
     var isLoading = false
     var errorMessage: String?
+    var lastUpdated: Date?
+    private var hasLoadedFromNetwork = false
     private var loadedRegion: String = ""
     /// 只让最新一次请求的结果落地，避免切区域时旧响应后到覆盖新榜单
     private var loadToken = 0
@@ -132,13 +134,18 @@ final class AppRankViewModel {
 
     func load(region: String, force: Bool = false) async {
         let sameRegion = (loadedRegion == region)
-        if !force && !items.isEmpty && sameRegion { return }
+        if !force && hasLoadedFromNetwork && !items.isEmpty && sameRegion { return }
+
+        if !sameRegion { items = [] }
+
+        let key = "apprank.\(chart.rawValue).\(region)"
+        if items.isEmpty, let cached = FeedCache.load([AppRankItem].self, key: key) {
+            items = cached.value
+            lastUpdated = cached.savedAt
+        }
 
         loadToken += 1
         let token = loadToken
-
-        // 区域变了先清空，否则会顶着新区域标题显示旧区域的榜
-        if !sameRegion { items = [] }
 
         isLoading = true
         errorMessage = nil
@@ -151,7 +158,13 @@ final class AppRankViewModel {
             guard token == loadToken else { return }
             items = loaded
             loadedRegion = region
-            if loaded.isEmpty { errorMessage = "暂时没有拿到榜单数据" }
+            if loaded.isEmpty {
+                errorMessage = "暂时没有拿到榜单数据"
+                return
+            }
+            hasLoadedFromNetwork = true
+            lastUpdated = Date()
+            FeedCache.save(loaded, key: key)
         } catch {
             guard token == loadToken else { return }
             errorMessage = "加载失败：\(FriendlyError.text(error))"

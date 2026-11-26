@@ -63,6 +63,7 @@ struct DiscoverView: View {
                 VStack(alignment: .leading, spacing: Space.m) {
                     ChipBar(items: DiscoverSource.allCases, title: { $0.rawValue }, selection: $source)
                     controls
+                    lastUpdatedLine
                     content
                 }
                 .padding(.horizontal, Space.l)
@@ -145,6 +146,29 @@ struct DiscoverView: View {
 
         case .zhihu:
             infoLine(icon: "flame.fill", text: "知乎热榜 · 每小时更新")
+        }
+    }
+
+    @ViewBuilder
+    private var lastUpdatedLine: some View {
+        if let updated = activeLastUpdated {
+            Text("更新于 \(Format.relative(updated))")
+                .font(.system(size: 10))
+                .foregroundStyle(Theme.tertiaryText)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    private var activeLastUpdated: Date? {
+        switch source {
+        case .games: return games.lastUpdated
+        case .llm: return llm.lastUpdated
+        case .nvidia: return nvidia.lastUpdated
+        case .appFree: return appFree.lastUpdated
+        case .appGrossing: return appGrossing.lastUpdated
+        case .steam: return steam.lastUpdated
+        case .weibo: return hotWeibo.lastUpdated
+        case .zhihu: return hotZhihu.lastUpdated
         }
     }
 
