@@ -40,24 +40,27 @@ jobs:
 
           APP="build/Build/Products/Debug-iphonesimulator/GameMate.app"
           xcrun simctl install "$UDID" "$APP"
-          xcrun simctl launch "$UDID" com.example.gamemate
-          sleep 20
+
+          for TAB in home todos news ranks music; do
+            xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.example.gamemate -startTab "$TAB"
+            sleep 18
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-$TAB.png"
+            echo "captured $TAB"
+          done
 
           shopt -s nullglob
           CRASHES=(~/Library/Logs/DiagnosticReports/GameMate*.ips)
           if [ ${#CRASHES[@]} -ne 0 ]; then
-            echo "::error::App crashed after launch"
+            echo "::error::App crashed during the run"
             cat "${CRASHES[0]}"
             exit 1
           fi
 
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/screenshot.png"
-          echo "screenshot written"
-
-      - name: Upload screenshot
+      - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-screenshot
-          path: ${{ runner.temp }}/screenshot.png
+          name: simulator-screenshots
+          path: ${{ runner.temp }}/shot-*.png
           if-no-files-found: ignore

@@ -1,7 +1,8 @@
 import SwiftUI
+import Foundation
 
 struct RootView: View {
-    enum Tab: Hashable {
+    enum Tab: String, Hashable {
         case home
         case todos
         case news
@@ -9,7 +10,18 @@ struct RootView: View {
         case music
     }
 
-    @State private var selection: Tab = .home
+    @State private var selection: Tab = RootView.initialTab
+
+    // 允许 `-startTab news` 直接打开指定页签，方便截图与调试
+    private static var initialTab: Tab {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-startTab"),
+           arguments.index(after: index) < arguments.endIndex,
+           let tab = Tab(rawValue: arguments[arguments.index(after: index)]) {
+            return tab
+        }
+        return .home
+    }
 
     var body: some View {
         TabView(selection: $selection) {
