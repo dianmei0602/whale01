@@ -36,6 +36,11 @@ enum AppStoreRankingService {
 
         let data = try await HTTP.get(url, accept: "application/json", timeout: 20)
 
+        return try parseLegacy(data, chart: chart, region: region)
+    }
+
+    /// 解析单独抽出来，好脱离网络做单元测试
+    static func parseLegacy(_ data: Data, chart: AppChart, region: String) throws -> [AppRankItem] {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let feed = root["feed"] as? [String: Any] else {
             throw AppStoreError.empty

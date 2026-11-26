@@ -24,6 +24,11 @@ enum SteamService {
 
         let data = try await HTTP.get(url, accept: "application/json", timeout: 25)
 
+        return try parse(data)
+    }
+
+    /// 解析单独抽出来，好脱离网络做单元测试
+    static func parse(_ data: Data) throws -> [SteamCategory: [SteamItem]] {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw SteamError.empty
         }

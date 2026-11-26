@@ -33,6 +33,16 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project GameMate.xcodeproj \
+            -scheme GameMate \
+            -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
       - name: Probe weather API (diagnostic)
         continue-on-error: true
         run: |

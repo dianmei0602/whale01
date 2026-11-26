@@ -36,3 +36,17 @@ targets:
         SWIFT_STRICT_CONCURRENCY: minimal
         SWIFT_VERSION: 5.0
         TARGETED_DEVICE_FAMILY: "1,2"
+  GameMateTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: GameMateTests
+    dependencies:
+      - target: GameMate
+    settings:
+      base:
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.gamemate.tests
+        SWIFT_VERSION: 5.0
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/GameMate.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GameMate"

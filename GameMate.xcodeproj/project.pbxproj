@@ -8,7 +8,26 @@
 
 /* Begin PBXFileReference section */
 		AB0000000000000000000004 /* GameMate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GameMate.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB0000000000000000000061 /* GameMateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GameMateTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXContainerItemProxy section */
+		AB0000000000000000000063 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AB0000000000000000000005 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AB0000000000000000000020;
+			remoteInfo = GameMate;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		AB0000000000000000000064 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AB0000000000000000000020 /* GameMate */;
+			targetProxy = AB0000000000000000000063 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		AB0000000000000000000001 /* GameMate */ = {
@@ -16,10 +35,22 @@
 			path = GameMate;
 			sourceTree = "<group>";
 		};
+		AB0000000000000000000062 /* GameMateTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = GameMateTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		AB0000000000000000000010 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AB0000000000000000000066 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +64,7 @@
 			isa = PBXGroup;
 			children = (
 				AB0000000000000000000001 /* GameMate */,
+				AB0000000000000000000062 /* GameMateTests */,
 				AB0000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +73,7 @@
 			isa = PBXGroup;
 			children = (
 				AB0000000000000000000004 /* GameMate.app */,
+				AB0000000000000000000061 /* GameMateTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -67,6 +100,27 @@
 			productName = GameMate;
 			productReference = AB0000000000000000000004 /* GameMate.app */;
 			productType = "com.apple.product-type.application";
+		};
+		AB0000000000000000000060 /* GameMateTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AB0000000000000000000070 /* Build configuration list for PBXNativeTarget "GameMateTests" */;
+			buildPhases = (
+				AB0000000000000000000065 /* Sources */,
+				AB0000000000000000000066 /* Frameworks */,
+				AB0000000000000000000067 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AB0000000000000000000064 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AB0000000000000000000062 /* GameMateTests */,
+			);
+			name = GameMateTests;
+			productName = GameMateTests;
+			productReference = AB0000000000000000000061 /* GameMateTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -99,6 +153,7 @@
 			projectRoot = "";
 			targets = (
 				AB0000000000000000000020 /* GameMate */,
+				AB0000000000000000000060 /* GameMateTests */,
 			);
 		};
 /* End PBXProject section */
@@ -111,10 +166,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AB0000000000000000000067 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		AB0000000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AB0000000000000000000065 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -255,6 +324,36 @@
 			};
 			name = Release;
 		};
+		AB0000000000000000000071 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.gamemate.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GameMate.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GameMate";
+			};
+			name = Debug;
+		};
+		AB0000000000000000000072 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.gamemate.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GameMate.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GameMate";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -272,6 +371,15 @@
 			buildConfigurations = (
 				AB0000000000000000000040 /* Debug */,
 				AB0000000000000000000041 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AB0000000000000000000070 /* Build configuration list for PBXNativeTarget "GameMateTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AB0000000000000000000071 /* Debug */,
+				AB0000000000000000000072 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

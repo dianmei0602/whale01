@@ -85,7 +85,7 @@ enum GitHubService {
         }
     }
 
-    private static func parseTrending(_ html: String) -> [TrendingRepo] {
+    static func parseTrending(_ html: String) -> [TrendingRepo] {
         let articlePattern = "<article[^>]*class=\"[^\"]*Box-row[^\"]*\"[^>]*>([\\s\\S]*?)</article>"
         let chunks = allMatches(html, pattern: articlePattern)
 
