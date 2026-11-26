@@ -55,7 +55,7 @@ jobs:
           done
 
           # 榜单的四个子页签各有独立数据源
-          for RANK in appFree appGrossing steam; do
+          for RANK in appFree appGrossing steam weibo zhihu; do
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
             xcrun simctl launch "$UDID" com.example.gamemate -startTab ranks -startRank "$RANK"
             sleep 18

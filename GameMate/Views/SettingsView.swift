@@ -127,6 +127,7 @@ struct SettingsView: View {
                     sourceRow("GitHub", "github.com/trending 页面解析")
                     sourceRow("手游榜", "iTunes RSS（游戏分类 6014）")
                     sourceRow("Steam", "Steam 商店 featuredcategories 接口")
+                    sourceRow("热搜", "微博实时热搜 + 知乎热榜接口")
                     sourceRow("音乐", "本机媒体库 + 文件导入")
                 } header: {
                     Text("数据来源")

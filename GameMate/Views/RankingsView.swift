@@ -7,6 +7,8 @@ struct RankingsView: View {
         case appFree = "手游免费"
         case appGrossing = "手游畅销"
         case steam = "Steam"
+        case weibo = "微博热搜"
+        case zhihu = "知乎热榜"
 
         var id: String { rawValue }
     }
@@ -19,6 +21,8 @@ struct RankingsView: View {
     @State private var appFree = AppRankViewModel(chart: .free)
     @State private var appGrossing = AppRankViewModel(chart: .grossing)
     @State private var steam = SteamViewModel()
+    @State private var hotWeibo = HotListViewModel(source: .weibo)
+    @State private var hotZhihu = HotListViewModel(source: .zhihu)
 
     // 允许 `-startRank steam` 直接打开某个子榜单，方便截图与调试
     private static var initialTab: RankTab {
@@ -32,6 +36,8 @@ struct RankingsView: View {
         case "appFree": return .appFree
         case "appGrossing": return .appGrossing
         case "steam": return .steam
+        case "weibo": return .weibo
+        case "zhihu": return .zhihu
         default: return .github
         }
     }
@@ -127,6 +133,17 @@ struct RankingsView: View {
                     .foregroundStyle(Theme.tertiaryText)
                 Spacer()
             }
+
+        case .weibo, .zhihu:
+            HStack(spacing: 6) {
+                Image(systemName: "flame.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiaryText)
+                Text(tab == .weibo ? "微博实时热搜榜" : "知乎热榜 · 每小时更新")
+                    .font(.caption)
+                    .foregroundStyle(Theme.tertiaryText)
+                Spacer()
+            }
         }
     }
 
@@ -141,6 +158,10 @@ struct RankingsView: View {
             appContent(appGrossing)
         case .steam:
             steamContent
+        case .weibo:
+            hotContent(hotWeibo)
+        case .zhihu:
+            hotContent(hotZhihu)
         }
     }
 
@@ -270,6 +291,59 @@ struct RankingsView: View {
         }
     }
 
+    @ViewBuilder
+    private func hotContent(_ vm: HotListViewModel) -> some View {
+        if vm.isLoading && vm.topics.isEmpty {
+            LoadingView().card()
+        } else if let error = vm.errorMessage, vm.topics.isEmpty {
+            ErrorCard(message: error) {
+                Task { await vm.load(force: true) }
+            }
+        } else if vm.topics.isEmpty {
+            EmptyStateView(icon: "flame", title: "暂时没有热搜")
+                .card()
+        } else {
+            ForEach(vm.topics) { topic in
+                Button {
+                    if let link = topic.link { openURL(link) }
+                } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        RankBadge(rank: topic.rank)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .top, spacing: 6) {
+                                Text(topic.title)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.white)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(2)
+                                if let badge = topic.badge {
+                                    TagPill(text: badge, color: badgeColor(badge))
+                                }
+                            }
+                            if !topic.detail.isEmpty {
+                                Text(topic.detail)
+                                    .font(.caption2)
+                                    .foregroundStyle(Theme.tertiaryText)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .card(padding: 14)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func badgeColor(_ badge: String) -> Color {
+        switch badge {
+        case "沸", "热": return Color(red: 1.0, green: 0.42, blue: 0.35)
+        case "新": return Color(red: 0.36, green: 0.72, blue: 1.0)
+        case "升": return Color(red: 0.45, green: 0.85, blue: 0.5)
+        default: return Theme.accent
+        }
+    }
+
     private func steamPrice(_ item: SteamItem) -> some View {
         HStack(spacing: 6) {
             if let discount = item.discount, discount > 0 {
@@ -304,6 +378,10 @@ struct RankingsView: View {
             await appGrossing.load(region: settings.appStoreRegion, force: force)
         case .steam:
             await steam.load(region: settings.steamRegion, force: force)
+        case .weibo:
+            await hotWeibo.load(force: force)
+        case .zhihu:
+            await hotZhihu.load(force: force)
         }
     }
 }

@@ -1,6 +1,6 @@
 # GameMate（游戏助手）
 
-一个用 SwiftUI 写的 iOS 单机 App：待办、天气、游戏新闻、AI Agent 资讯、GitHub 热榜、手游免费/畅销榜、Steam 畅销榜，以及播放手机里的音乐。全部数据来自公开免费接口，不需要注册任何 API Key。
+一个用 SwiftUI 写的 iOS 单机 App：待办、天气、游戏新闻、AI Agent 资讯、GitHub 热榜、手游免费/畅销榜、Steam 畅销榜、微博与知乎热搜，以及播放手机里的音乐。全部数据来自公开免费接口，不需要注册任何 API Key。
 
 ## 功能一览
 
@@ -9,7 +9,7 @@
 | 首页 | 今日天气 + 未来 8 小时 / 5 天、今日待办、新闻/仓库/游戏速览、正在播放 | 汇总自下面各接口 |
 | 待办 | 新增、编辑、优先级、截止时间、完成/删除、本地持久化 | 本地 JSON（Application Support） |
 | 资讯 | 游戏新闻；AI Agent 资讯（关键词可改） | GameSpot / PC Gamer / RPS 的 RSS；Hacker News 搜索 API + Hugging Face 博客 |
-| 榜单 | GitHub Trending（今日/本周/本月）、App Store 手游免费榜/畅销榜、Steam 畅销/新品/特惠 | github.com/trending 页面、iTunes RSS（genre 6014）、Steam `featuredcategories` |
+| 榜单 | GitHub Trending（今日/本周/本月）、App Store 手游免费榜/畅销榜、Steam 畅销/新品/特惠、微博热搜、知乎热榜 | github.com/trending 页面、iTunes RSS（genre 6014）、Steam `featuredcategories`、微博 `ajax/side/hotSearch`、知乎 `api.zhihu.com/topstory/hot-lists` |
 | 音乐 | 播放音乐资料库里已下载的歌曲；从「文件」导入 mp3/flac 等音频后播放，带进度条与上一首/下一首 | MediaPlayer 框架 + AVAudioPlayer |
 
 天气用 Open-Meteo，支持按城市名搜索（中文亦可），也可点天气卡上的定位按钮用当前坐标。
@@ -67,6 +67,7 @@ open GameMate.xcodeproj
 - **GitHub Trending**：官方没有 API，这里是解析 `github.com/trending` 的 HTML；如果页面结构变了会自动退化到 GitHub Search API（近 7 天新建的高星仓库）。未登录的 Search API 限速 10 次/分钟。
 - **App Store 榜单**：用的是 `itunes.apple.com/.../rss/.../genre=6014` 这个老接口，部分区域可能已停用；免费榜会退回 Apple Marketing Tools 的 RSS 并按「游戏」分类过滤，畅销榜没有公开替代品，失效时页面会提示错误。
 - **Steam**：`store.steampowered.com/api/featuredcategories`，非官方但长期稳定。
+- **微博 / 知乎热搜**：都是非公开接口，需要浏览器 UA 和 Referer。知乎要注意域名——`www.zhihu.com/api/v3/...` 会返回 401，只有移动端的 `api.zhihu.com/topstory/hot-lists` 不需要登录。
 - **Hacker News**：Algolia 搜索 API，公开无限量（有软限速）。
 - **音乐资料库**：只能播放用户**已下载**到本机的歌曲（Apple Music 在线串流不在权限范围内），需要用户同意媒体库权限。
 
