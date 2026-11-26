@@ -49,9 +49,11 @@ open GameMate.xcodeproj
 
 仓库里已经带了等价的 `project.yml`。
 
-## 没有 Mac：GitLab + Codemagic 出 IPA
+## 没有 Mac：Codemagic 出 IPA
 
-GitHub Actions 的 macOS 分钟数用完后会卡在「账户有未付款项」，换一条路：**代码放 GitLab 私有仓库，构建交给 Codemagic 提供的 Mac 机器**。`codemagic.yaml` 已经写好，分两个工作流：
+GitHub Actions 的 macOS 分钟数用完后会卡在「账户有未付款项」——注意这卡的是 **Actions 的构建额度**，不是仓库本身。所以最省事的路线是：**代码继续留在 GitHub，只把编译这一步换给 Codemagic 的 Mac 机器**，一行 git 都不用敲。
+
+`codemagic.yaml` 已经写好，分两个工作流：
 
 | 工作流 | 干什么 | 触发 |
 | --- | --- | --- |
@@ -60,30 +62,40 @@ GitHub Actions 的 macOS 分钟数用完后会卡在「账户有未付款项」�
 
 不签名是故意的：装到真机上由 Sideloadly 用你自己的 Apple ID 重签。
 
-### 1. 建 GitLab 私有仓库并推代码
+### 路线 A（推荐）：直接用现有的 GitHub 仓库
 
-在 https://gitlab.com 新建一个 **Empty project**（Visibility 选 **Private**，不要勾「Initialize repository with a README」），然后把地址填进来：
+1. 打开 https://codemagic.io，用 **GitHub** 账号登录并授权（只要求读仓库 + 注册 webhook 的权限）。
+2. **Add application** → 选 GitHub → 选中 `winbot001/GameMate` → 框架选 **Flutter/Other → iOS**。
+3. Codemagic 会自动读取仓库根目录的 `codemagic.yaml`，工作流列表里出现 `ios-ipa` 和 `preview`。
+4. 点 `ios-ipa` 的 **Start new build**，约 5 分钟出包，在构建页面的 **Artifacts** 里下载 `GameMate.ipa`。
 
-```bash
-cd D:/ai_work/claude/GameMate
-git remote add gitlab https://gitlab.com/<你的GitLab用户名>/<仓库名>.git
-git push -u gitlab main
+### 路线 B：代码搬到 Bitbucket 私有仓库
+
+GitLab.com 目前对部分地区限制注册，官方引导的极狐页面又是 404，那就换 Bitbucket——Codemagic 同样原生支持。
+
+1. 打开 https://bitbucket.org 注册，新建 **Repository**，勾掉「Private repository」（即保持 **Private**），**不要**勾「Include a README?」。
+2. 生成 App password：右上角头像 › **Personal settings** › **App passwords** › **Create app password**，权限至少勾 `Repositories: Read`、`Repositories: Write`。
+3. 把本地代码推上去（用户名填 Bitbucket 用户名，密码填刚才那个 app password）：
+
+```powershell
+cd D:\ai_work\claude\GameMate
+```
+```powershell
+git remote add bitbucket "https://bitbucket.org/你的用户名/你的仓库名.git"
+```
+```powershell
+git push -u bitbucket main
 ```
 
-推送时会要账号密码——密码位置填 **Personal Access Token**（GitLab 右上角头像 › Preferences › Access Tokens，勾 `write_repository`），不是登录密码。
+4. Codemagic 登录时改用 **Bitbucket** 账号授权，后面和路线 A 第 2–4 步一样。
 
-> 如果不想让代码同时留在 GitHub，把 GitHub 仓库改成 private 或直接删除；这一步需要你自己操作，我没有改动仓库可见性。
-
-### 2. 在 Codemagic 上跑起来
-
-1. 打开 https://codemagic.io，用 **GitLab** 账号登录并授权。
-2. 添加应用 → 选中刚才那个 GitLab 仓库 → 框架选 **Flutter/Other → iOS**。
-3. Codemagic 会自动识别仓库根目录的 `codemagic.yaml`，工作流列表里出现 `ios-ipa` 和 `preview`。
-4. 点 `ios-ipa` 的 **Start new build**，约 5 分钟出包，在构建页面的 **Artifacts** 里下载 `GameMate.ipa`。
+> 仓库名建议用全小写（Bitbucket 对大小写不敏感，`GameMate` 和 `gamemate` 可能撞车）。
+>
+> 如果不想让代码同时留在 GitHub，把它改成 private 或删掉即可；这一步我没有动，需要你自己操作。
 
 免费额度大约是**每月 500 分钟**（macOS M2 机器，具体以 Codemagic 官网当时的价格页为准），一次完整构建约 5 分钟、截图工作流约 7 分钟，够用几十次。
 
-### 3. 想顺带跑 AI 助手端到端测试
+### 补充：想顺带跑 AI 助手端到端测试
 
 `ios-ipa` 里没有接 DeepSeek，因为 Key 不该跟着仓库走。如果要在 Codemagic 上验证助手，在 Codemagic **Environment variables** 里加一组名为 `secrets` 的变量（`DEEPSEEK_KEY`、`TAVILY_KEY`，勾上 secure），再在 `codemagic.yaml` 的 `ios-ipa` 工作流里加 `groups: [secrets]` 和一个 `simctl launch -askAssistant` 的步骤——日常出包不需要，跳过即可。
 

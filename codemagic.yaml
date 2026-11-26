@@ -1,5 +1,6 @@
 # Codemagic 构建配置（替代 GitHub Actions）
-# 用法：GitLab 私有仓库 → Codemagic 用 GitLab 账号登录 → 选中该项目 → 直接运行 ios-ipa 工作流
+# 用法：Codemagic 用 GitHub（或 Bitbucket）账号登录 → 选中本仓库 → 直接运行 ios-ipa 工作流
+# 说明：不签名出包，装真机时由 Sideloadly 重签
 workflows:
   ios-ipa:
     name: 鲸鱼007 · 免签名 IPA
