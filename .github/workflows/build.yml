@@ -7,6 +7,41 @@ on:
   workflow_dispatch:
 
 jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build unsigned device app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GameMate.xcodeproj \
+            -scheme GameMate \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          APP="build-device/Build/Products/Release-iphoneos/GameMate.app"
+          test -d "$APP"
+          rm -rf Payload GameMate.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry GameMate.ipa Payload
+          ls -lh GameMate.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: GameMate-ipa
+          path: GameMate.ipa
+          retention-days: 30
+
   build:
     runs-on: macos-15
     timeout-minutes: 30
