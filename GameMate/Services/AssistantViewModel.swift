@@ -15,6 +15,8 @@ final class AssistantViewModel {
     var isThinking = false
     var errorMessage: String?
     var toolNote: String?
+    /// 流式回复正在逐字出现的内容
+    var streamingText: String = ""
 
     private var history: [[String: Any]] = []
     /// 当前这一轮在 history 里的起点，裁剪上下文时不能被裁掉
@@ -150,10 +152,14 @@ final class AssistantViewModel {
             // 最多执行 5 轮工具调用，第 6 次请求用来拿最终回答。
             // 搜索 → 读页 → 再搜 这种链子 3 轮不够用
             for round in 0..<6 {
-                let reply = try await DeepSeekService.complete(
+                streamingText = ""
+                let reply = try await DeepSeekService.completeStreamed(
                     apiKey: apiKey,
                     messages: requestMessages,
-                    tools: AssistantToolbox.specs
+                    tools: AssistantToolbox.specs,
+                    onDelta: { chunk in
+                        streamingText += chunk
+                    }
                 )
 
                 if reply.toolCalls.isEmpty {
@@ -163,6 +169,9 @@ final class AssistantViewModel {
                     }
                     break
                 }
+
+                // 这一轮是去调工具，已经流出来的字先清掉
+                streamingText = ""
 
                 if round == 5 {
                     throw DeepSeekError.toolLoopExceeded
@@ -188,6 +197,7 @@ final class AssistantViewModel {
 
             toolNote = nil
             isThinking = false
+            streamingText = ""
 
             guard let finalText, !finalText.isEmpty else {
                 throw DeepSeekError.emptyReply
@@ -200,6 +210,7 @@ final class AssistantViewModel {
         } catch {
             toolNote = nil
             isThinking = false
+            streamingText = ""
             let message = (error as? DeepSeekError)?.errorDescription ?? FriendlyError.text(error)
             errorMessage = message
             messages.append(ChatMessage(role: .assistant, text: "抱歉，出了点问题：\(message)"))

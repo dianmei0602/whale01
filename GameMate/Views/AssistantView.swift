@@ -32,11 +32,15 @@ struct AssistantView: View {
                             bubble(message)
                         }
 
+                        if !model.streamingText.isEmpty {
+                            streamingBubble
+                        }
+
                         if let note = model.toolNote {
                             toolNoteRow(note)
                         }
 
-                        if model.isThinking {
+                        if model.isThinking && model.streamingText.isEmpty {
                             thinkingRow
                         }
 
@@ -58,6 +62,7 @@ struct AssistantView: View {
                 .onChange(of: model.messages.count) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.isThinking) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.toolNote) { _, _ in scrollToBottom(proxy) }
+                .onChange(of: model.streamingText) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: recognizer.isRecording) { _, recording in
                     guard !recording, voiceMode else { return }
                     let text = recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -200,6 +205,27 @@ struct AssistantView: View {
             Text(timeText(message.date))
                 .font(.system(size: 10))
                 .foregroundStyle(Theme.tertiaryText)
+        }
+    }
+
+    private var streamingBubble: some View {
+        HStack(alignment: .top, spacing: Space.s) {
+            avatar(icon: "sparkles", tint: Theme.accent)
+            Text(model.streamingText)
+                .font(.gmBody)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, Space.s)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Theme.card)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Theme.stroke, lineWidth: 1)
+                )
+            Spacer(minLength: 36)
         }
     }
 
