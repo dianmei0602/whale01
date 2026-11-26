@@ -32,9 +32,14 @@ jobs:
 
       - name: Launch in simulator
         run: |
-          set -o pipefail
-          UDID=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          # 固定用 iPhone 16 Pro（402x874pt）作为验收画布
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 16 Pro \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)
+          if [ -z "$UDID" ]; then
+            echo "::warning::iPhone 16 Pro unavailable, falling back to the first iPhone"
+            UDID=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)
+          fi
           echo "Simulator: $UDID"
+          xcrun simctl list devices available | grep "$UDID" | head -1 || true
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 

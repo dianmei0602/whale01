@@ -39,7 +39,7 @@ struct NewsView: View {
                     content(for: current)
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 28)
+                .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())

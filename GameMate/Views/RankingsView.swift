@@ -45,7 +45,7 @@ struct RankingsView: View {
                     content
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 28)
+                .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())

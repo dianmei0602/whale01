@@ -41,7 +41,7 @@ struct MusicView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 28)
+                .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())

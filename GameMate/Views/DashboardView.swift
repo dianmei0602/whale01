@@ -26,7 +26,7 @@ struct DashboardView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
-                .padding(.bottom, 28)
+                .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())
