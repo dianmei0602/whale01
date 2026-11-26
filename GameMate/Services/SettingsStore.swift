@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SwiftUI
 
-struct Place: Codable, Equatable, Identifiable {
+struct Place: Codable, Hashable, Identifiable {
     var name: String
     var latitude: Double
     var longitude: Double
