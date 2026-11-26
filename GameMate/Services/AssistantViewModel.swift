@@ -28,6 +28,25 @@ final class AssistantViewModel {
         KeychainStore.read(Self.apiKeyName) != nil
     }
 
+    /// 仅调试用：CI 通过 SIMCTL_CHILD_DEEPSEEK_KEY 注入 Key，
+    /// 密钥本身不写进仓库，只在运行时从环境变量读一次
+    static func seedKeyFromEnvironmentIfNeeded() {
+        guard ProcessInfo.processInfo.arguments.contains("-seedAPIKey") else { return }
+        guard let key = ProcessInfo.processInfo.environment["DEEPSEEK_KEY"], !key.isEmpty else { return }
+        KeychainStore.save(key, for: apiKeyName)
+    }
+
+    /// 仅调试用：CI 里自动发一条消息，用来截图验证端到端对话
+    static var launchQuestion: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-askAssistant"),
+              arguments.index(after: index) < arguments.endIndex else {
+            return nil
+        }
+        let question = arguments[arguments.index(after: index)]
+        return question.isEmpty ? nil : question
+    }
+
     func clear() {
         messages = []
         history = []

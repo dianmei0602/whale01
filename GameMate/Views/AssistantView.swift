@@ -88,6 +88,10 @@ struct AssistantView: View {
         }
         .task {
             hasKey = model.hasAPIKey
+            // CI 端到端测试用：带 -askAssistant 时自动问一句
+            if hasKey, model.messages.isEmpty, let question = AssistantViewModel.launchQuestion {
+                await send(question)
+            }
         }
         .onChange(of: showSettings) { _, presented in
             if !presented { hasKey = model.hasAPIKey }
