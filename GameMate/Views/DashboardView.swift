@@ -1,16 +1,25 @@
 import SwiftUI
+import Foundation
 
 struct DashboardView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
+    @Environment(AudioPlayerService.self) private var player
     @Environment(\.openURL) private var openURL
+
+    private enum SheetTarget: String, Identifiable {
+        case settings
+        case player
+
+        var id: String { rawValue }
+    }
 
     @StateObject private var location = LocationProvider()
     @State private var weather = WeatherViewModel()
     @State private var steam = SteamViewModel()
     @State private var news = NewsFeedViewModel(kind: .games)
     @State private var github = GitHubViewModel()
-    @State private var showSettings = false
+    @State private var sheet: SheetTarget? = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
 
     var body: some View {
         NavigationStack {
@@ -28,8 +37,18 @@ struct DashboardView: View {
             .scrollIndicators(.hidden)
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
+            .safeAreaInset(edge: .bottom) {
+                if player.source != .none {
+                    miniPlayer
+                }
+            }
+            .sheet(item: $sheet) { target in
+                switch target {
+                case .settings:
+                    SettingsView()
+                case .player:
+                    MusicView()
+                }
             }
         }
         .task {
@@ -64,7 +83,18 @@ struct DashboardView: View {
             }
             Spacer()
             Button {
-                showSettings = true
+                sheet = .player
+            } label: {
+                Image(systemName: "music.note")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Theme.cardHigh))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                sheet = .settings
             } label: {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 15, weight: .semibold))
@@ -75,6 +105,54 @@ struct DashboardView: View {
             .buttonStyle(.plain)
         }
         .padding(.vertical, Space.xs)
+    }
+
+    // MARK: - 迷你播放器
+
+    private var miniPlayer: some View {
+        HStack(spacing: Space.m) {
+            Button {
+                sheet = .player
+            } label: {
+                HStack(spacing: Space.m) {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.accentAlt)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(player.title.isEmpty ? "正在播放" : player.title)
+                            .font(.gmMeta.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text(player.subtitle)
+                            .font(.gmMeta)
+                            .foregroundStyle(Theme.tertiaryText)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                player.togglePlayPause()
+            } label: {
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(Theme.accent))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.s)
+        .background(Theme.card)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Theme.stroke)
+                .frame(height: 1)
+        }
     }
 
     // MARK: - 天气

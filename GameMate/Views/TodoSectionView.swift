@@ -1,74 +1,34 @@
 import SwiftUI
 
-struct TodoListView: View {
-    private enum EditorTarget: Identifiable {
-        case create
-        case edit(TodoItem)
-
-        var id: String {
-            switch self {
-            case .create: return "create"
-            case .edit(let item): return "edit-\(item.id.uuidString)"
-            }
-        }
-    }
-
+struct TodoSectionView: View {
     @Environment(TodoStore.self) private var todos
-    @State private var editor: EditorTarget?
+
+    let onEdit: (TodoItem) -> Void
+
     @State private var showCompleted = true
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(spacing: Space.m) {
-                    summaryCard
+        VStack(spacing: Space.m) {
+            summaryCard
 
-                    if todos.active.isEmpty && todos.completed.isEmpty {
-                        EmptyStateView(
-                            icon: "checklist",
-                            title: "还没有待办",
-                            message: "点右上角的 + 记下第一件想做的事"
-                        )
-                        .card()
-                    }
-
-                    if !todos.active.isEmpty {
-                        activeSection
-                    }
-
-                    if !todos.completed.isEmpty {
-                        completedSection
-                    }
-                }
-                .padding(.horizontal, Space.l)
-                .padding(.bottom, 40)
+            if todos.active.isEmpty && todos.completed.isEmpty {
+                EmptyStateView(
+                    icon: "checklist",
+                    title: "还没有待办",
+                    message: "点右上角的 + 记下第一件想做的事"
+                )
+                .card()
             }
-            .scrollIndicators(.hidden)
-            .background(AppBackground())
-            .navigationTitle("待办")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        editor = .create
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                }
+
+            if !todos.active.isEmpty {
+                activeSection
             }
-            .sheet(item: $editor) { target in
-                switch target {
-                case .create:
-                    TodoEditorView(item: nil)
-                case .edit(let item):
-                    TodoEditorView(item: item)
-                }
+
+            if !todos.completed.isEmpty {
+                completedSection
             }
         }
     }
-
-    // MARK: - 概览
 
     private var summaryCard: some View {
         let total = todos.active.count + todos.completed.count
@@ -107,8 +67,6 @@ struct TodoListView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
-
-    // MARK: - 列表
 
     private var activeSection: some View {
         let items = todos.active
@@ -202,7 +160,7 @@ struct TodoListView: View {
             Spacer(minLength: Space.xs)
 
             Button {
-                editor = .edit(item)
+                onEdit(item)
             } label: {
                 Image(systemName: "pencil")
                     .font(.system(size: 13))
@@ -212,7 +170,7 @@ struct TodoListView: View {
             .buttonStyle(.plain)
         }
         .contextMenu {
-            Button("编辑") { editor = .edit(item) }
+            Button("编辑") { onEdit(item) }
             Button("删除", role: .destructive) {
                 withAnimation(.snappy) {
                     todos.remove(id: item.id)

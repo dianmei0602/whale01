@@ -4,10 +4,9 @@ import Foundation
 struct RootView: View {
     enum Tab: String, Hashable {
         case home
-        case todos
+        case notes
         case discover
         case assistant
-        case music
     }
 
     @State private var selection: Tab = RootView.initialTab
@@ -29,9 +28,9 @@ struct RootView: View {
                 .tabItem { Label("首页", systemImage: "house.fill") }
                 .tag(Tab.home)
 
-            TodoListView()
-                .tabItem { Label("待办", systemImage: "checklist") }
-                .tag(Tab.todos)
+            NotesView()
+                .tabItem { Label("记事", systemImage: "note.text") }
+                .tag(Tab.notes)
 
             DiscoverView()
                 .tabItem { Label("发现", systemImage: "square.grid.2x2.fill") }
@@ -40,10 +39,6 @@ struct RootView: View {
             AssistantView()
                 .tabItem { Label("助手", systemImage: "bubble.left.and.bubble.right.fill") }
                 .tag(Tab.assistant)
-
-            MusicView()
-                .tabItem { Label("音乐", systemImage: "music.note") }
-                .tag(Tab.music)
         }
         .toolbarBackground(Theme.card, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)

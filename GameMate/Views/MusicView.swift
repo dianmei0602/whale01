@@ -11,6 +11,7 @@ struct MusicView: View {
     }
 
     @Environment(AudioPlayerService.self) private var player
+    @Environment(\.dismiss) private var dismiss
 
     @State private var library = MusicLibraryService()
     @State private var imports = ImportedMusicStore()
@@ -42,6 +43,12 @@ struct MusicView: View {
             .background(AppBackground())
             .navigationTitle("音乐")
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                        .fontWeight(.semibold)
+                }
+            }
             .task {
                 if library.isAuthorized && library.songs.isEmpty {
                     library.loadSongs()

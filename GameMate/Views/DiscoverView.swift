@@ -4,7 +4,6 @@ import Foundation
 enum DiscoverSource: String, CaseIterable, Identifiable {
     case games = "游戏"
     case ai = "AI Agent"
-    case github = "GitHub"
     case appFree = "手游免费"
     case appGrossing = "手游畅销"
     case steam = "Steam"
@@ -25,7 +24,6 @@ struct DiscoverView: View {
     @State private var source: DiscoverSource = DiscoverView.initialSource
     @State private var games = NewsFeedViewModel(kind: .games)
     @State private var ai = NewsFeedViewModel(kind: .ai)
-    @State private var github = GitHubViewModel()
     @State private var appFree = AppRankViewModel(chart: .free)
     @State private var appGrossing = AppRankViewModel(chart: .grossing)
     @State private var steam = SteamViewModel()
@@ -46,7 +44,6 @@ struct DiscoverView: View {
         switch raw {
         case "games": return .games
         case "ai": return .ai
-        case "github": return .github
         case "appFree": return .appFree
         case "appGrossing": return .appGrossing
         case "steam": return .steam
@@ -122,21 +119,6 @@ struct DiscoverView: View {
             }
             .card(padding: Space.m)
 
-        case .github:
-            Picker("时间范围", selection: Binding(
-                get: { settings.githubSince },
-                set: { newValue in
-                    settings.githubSince = newValue
-                    settings.save()
-                    Task { await github.load(since: newValue, force: true) }
-                }
-            )) {
-                Text("今日").tag("daily")
-                Text("本周").tag("weekly")
-                Text("本月").tag("monthly")
-            }
-            .pickerStyle(.segmented)
-
         case .steam:
             Picker("分类", selection: Binding(
                 get: { steam.selected },
@@ -180,8 +162,6 @@ struct DiscoverView: View {
             newsContent(games)
         case .ai:
             newsContent(ai)
-        case .github:
-            githubContent
         case .appFree:
             appContent(appFree)
         case .appGrossing:
@@ -250,63 +230,6 @@ struct DiscoverView: View {
             .card()
         }
         .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private var githubContent: some View {
-        if github.isLoading && github.repos.isEmpty {
-            LoadingView().card()
-        } else if let error = github.errorMessage, github.repos.isEmpty {
-            ErrorCard(message: error) {
-                Task { await github.load(since: settings.githubSince, force: true) }
-            }
-        } else if github.repos.isEmpty {
-            EmptyStateView(icon: "chevron.left.forwardslash.chevron.right", title: "暂时没有热门仓库")
-                .card()
-        } else {
-            ForEach(Array(github.repos.enumerated()), id: \.element.id) { index, repo in
-                Button {
-                    if let url = repo.url { openURL(url) }
-                } label: {
-                    HStack(alignment: .top, spacing: Space.m) {
-                        RankBadge(rank: index + 1)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(repo.fullName)
-                                .font(.gmBody.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            if !repo.description.isEmpty {
-                                Text(repo.description)
-                                    .font(.gmMeta)
-                                    .foregroundStyle(Theme.secondaryText)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                            }
-                            HStack(spacing: Space.s) {
-                                if let language = repo.language {
-                                    TagPill(text: language, color: Theme.accentAlt)
-                                }
-                                HStack(spacing: 3) {
-                                    Image(systemName: "star.fill")
-                                        .font(.system(size: 9))
-                                    Text(repo.stars)
-                                        .font(.gmMeta)
-                                }
-                                .foregroundStyle(Theme.tertiaryText)
-                                if let today = repo.todayStars {
-                                    Text("+\(today)")
-                                        .font(.gmMeta.weight(.semibold))
-                                        .foregroundStyle(Color(red: 0.45, green: 0.85, blue: 0.5))
-                                }
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .card(padding: Space.m)
-                }
-                .buttonStyle(.plain)
-            }
-        }
     }
 
     @ViewBuilder
@@ -469,8 +392,6 @@ struct DiscoverView: View {
             await games.load(force: force)
         case .ai:
             await ai.load(keywords: settings.aiKeywords, force: force)
-        case .github:
-            await github.load(since: settings.githubSince, force: force)
         case .appFree:
             await appFree.load(region: settings.appStoreRegion, force: force)
         case .appGrossing:

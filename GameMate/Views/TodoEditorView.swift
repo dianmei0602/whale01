@@ -10,6 +10,7 @@ struct TodoEditorView: View {
     @State private var hasDueDate: Bool
     @State private var dueDate: Date
     @State private var isDone: Bool
+    @State private var recognizer = SpeechRecognizer()
 
     private let original: TodoItem?
 
@@ -30,8 +31,23 @@ struct TodoEditorView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("要做什么？", text: $title, axis: .vertical)
-                        .font(.body.weight(.medium))
+                    HStack(alignment: .top, spacing: Space.s) {
+                        TextField("要做什么？", text: $title, axis: .vertical)
+                            .font(.body.weight(.medium))
+                        Button {
+                            Task {
+                                if recognizer.isRecording {
+                                    recognizer.stop()
+                                } else {
+                                    await recognizer.start()
+                                }
+                            }
+                        } label: {
+                            Image(systemName: recognizer.isRecording ? "waveform" : "mic.fill")
+                                .foregroundStyle(recognizer.isRecording ? Theme.accent : Theme.tertiaryText)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
 
                 Section("备注") {
@@ -74,6 +90,13 @@ struct TodoEditorView: View {
                         .fontWeight(.semibold)
                 }
             }
+        }
+        .onChange(of: recognizer.isRecording) { _, recording in
+            guard !recording else { return }
+            let spoken = recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !spoken.isEmpty else { return }
+            title += (title.isEmpty ? "" : " ") + spoken
+            recognizer.transcript = ""
         }
         .presentationDetents([.large])
     }

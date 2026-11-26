@@ -53,7 +53,7 @@ jobs:
           APP="build/Build/Products/Debug-iphonesimulator/GameMate.app"
           xcrun simctl install "$UDID" "$APP"
 
-          for TAB in home todos discover assistant music; do
+          for TAB in home notes discover assistant; do
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
             if [ "$TAB" = "home" ]; then
               # Open-Meteo 在 runner 上不可达，首页用固定天气数据验证排版
@@ -66,8 +66,22 @@ jobs:
             echo "captured $TAB"
           done
 
+          # 记事页的日记分段
+          xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
+          xcrun simctl launch "$UDID" com.example.gamemate -startTab notes -startSegment diary
+          sleep 18
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-notes-diary.png"
+          echo "captured notes/diary"
+
+          # 音乐已并入首页，播放器是从首页弹出的全屏页
+          xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
+          xcrun simctl launch "$UDID" com.example.gamemate -startTab home -openPlayer
+          sleep 18
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-music.png"
+          echo "captured music"
+
           # 发现页每个来源各有独立数据源
-          for SRC in ai github appFree appGrossing steam weibo zhihu; do
+          for SRC in ai appFree appGrossing steam weibo zhihu; do
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
             xcrun simctl launch "$UDID" com.example.gamemate -startTab discover -startSource "$SRC"
             sleep 18
