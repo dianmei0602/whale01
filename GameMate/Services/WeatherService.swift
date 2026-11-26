@@ -233,7 +233,7 @@ enum WeatherService {
 final class WeatherViewModel {
     var snapshot: WeatherSnapshot?
     var placeName: String = ""
-    var isLoading = false
+    var isLoading = true
     var errorMessage: String?
 
     private var lastPlace: Place?
@@ -244,6 +244,8 @@ final class WeatherViewModel {
     }
 
     func load(latitude: Double, longitude: Double, placeName: String) async {
+        // 记住这次的坐标，刷新按钮才会刷新当前显示的这份数据（比如定位结果）
+        lastPlace = Place(name: placeName, latitude: latitude, longitude: longitude)
         isLoading = true
         errorMessage = nil
 

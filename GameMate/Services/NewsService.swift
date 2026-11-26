@@ -299,6 +299,7 @@ final class NewsFeedViewModel {
     var items: [NewsItem] = []
     var isLoading = false
     var errorMessage: String?
+    private var loadedKeywords: String = ""
 
     init(kind: Kind) {
         self.kind = kind
@@ -306,7 +307,8 @@ final class NewsFeedViewModel {
 
     func load(keywords: String = "AI agent", force: Bool = false) async {
         if isLoading { return }
-        if !items.isEmpty && !force { return }
+        let cacheMatches = (kind == .games) || (loadedKeywords == keywords)
+        if !items.isEmpty && !force && cacheMatches { return }
 
         isLoading = true
         errorMessage = nil
@@ -316,11 +318,13 @@ final class NewsFeedViewModel {
         case .games:
             let loaded = await NewsService.fetchGameNews()
             items = loaded
+            loadedKeywords = keywords
             if loaded.isEmpty { errorMessage = "暂时没有获取到游戏资讯，稍后再试" }
         case .ai:
             do {
                 let loaded = try await NewsService.fetchAINews(query: keywords)
                 items = loaded
+                loadedKeywords = keywords
             } catch {
                 errorMessage = "加载失败：\(FriendlyError.text(error))"
             }

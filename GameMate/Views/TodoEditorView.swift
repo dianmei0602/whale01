@@ -98,6 +98,10 @@ struct TodoEditorView: View {
             title += (title.isEmpty ? "" : " ") + spoken
             recognizer.transcript = ""
         }
+        .onDisappear {
+            // 保存或下滑关闭时也要停下来，否则麦克风和录音会话会在后台一直挂着
+            recognizer.stop()
+        }
         .presentationDetents([.large])
     }
 

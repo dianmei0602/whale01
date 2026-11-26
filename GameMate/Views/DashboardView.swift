@@ -36,6 +36,9 @@ struct DashboardView: View {
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())
+            .refreshable {
+                await refreshAll()
+            }
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) {
                 if player.source != .none {
@@ -364,9 +367,20 @@ struct DashboardView: View {
             if rows.isEmpty {
                 GroupCard {
                     GroupRow(showDivider: false) {
-                        Text("数据加载中…")
-                            .font(.gmBody)
-                            .foregroundStyle(Theme.tertiaryText)
+                        HStack(spacing: Space.s) {
+                            Text(highlightFailed ? "内容加载失败" : "数据加载中…")
+                                .font(.gmBody)
+                                .foregroundStyle(Theme.tertiaryText)
+                            Spacer()
+                            if highlightFailed {
+                                Button("重试") {
+                                    Task { await refreshAll() }
+                                }
+                                .font(.gmSection)
+                                .foregroundStyle(Theme.accentAlt)
+                                .buttonStyle(.plain)
+                            }
+                        }
                     }
                 }
             } else {
@@ -407,6 +421,10 @@ struct DashboardView: View {
         let title: String
         let detail: String
         let link: URL?
+    }
+
+    private var highlightFailed: Bool {
+        news.errorMessage != nil && github.errorMessage != nil && steam.errorMessage != nil
     }
 
     private var highlightRows: [HighlightRow] {

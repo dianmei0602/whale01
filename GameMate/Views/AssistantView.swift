@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 struct AssistantView: View {
     @Environment(SettingsStore.self) private var settings
@@ -90,6 +91,9 @@ struct AssistantView: View {
         }
         .onChange(of: showSettings) { _, presented in
             if !presented { hasKey = model.hasAPIKey }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .assistantKeyChanged)) { _ in
+            hasKey = model.hasAPIKey
         }
     }
 
@@ -227,6 +231,15 @@ struct AssistantView: View {
 
     private var inputBar: some View {
         VStack(spacing: 0) {
+            if let error = model.errorMessage {
+                Text(error)
+                    .font(.gmMeta)
+                    .foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Space.l)
+                    .padding(.top, Space.s)
+            }
+
             Rectangle()
                 .fill(Theme.stroke)
                 .frame(height: 1)

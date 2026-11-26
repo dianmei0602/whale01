@@ -99,6 +99,9 @@ struct DiaryEditorView: View {
                 recognizer.transcript = ""
             }
         }
+        .onDisappear {
+            recognizer.stop()
+        }
         .presentationDetents([.large])
     }
 

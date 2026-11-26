@@ -4,8 +4,9 @@ import Security
 enum KeychainStore {
     private static let service = "com.example.gamemate"
 
-    static func save(_ value: String, for key: String) {
-        guard let data = value.data(using: .utf8) else { return }
+    @discardableResult
+    static func save(_ value: String, for key: String) -> Bool {
+        guard let data = value.data(using: .utf8) else { return false }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -16,7 +17,7 @@ enum KeychainStore {
         var attributes = query
         attributes[kSecValueData as String] = data
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(attributes as CFDictionary, nil)
+        return SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess
     }
 
     static func read(_ key: String) -> String? {

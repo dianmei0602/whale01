@@ -47,7 +47,7 @@ final class AudioPlayerService {
         }
         let url = fileQueue[fileIndex]
         do {
-            try AVAudioSession.sharedInstance().setActive(true)
+            AudioSession.activatePlayback()
             let player = try AVAudioPlayer(contentsOf: url)
             player.prepareToPlay()
             player.play()
@@ -79,7 +79,7 @@ final class AudioPlayerService {
         let item = items[index]
         audioPlayer?.stop()
         audioPlayer = nil
-        try? AVAudioSession.sharedInstance().setActive(true)
+        AudioSession.activatePlayback()
         systemPlayer.setQueue(with: MPMediaItemCollection(items: items))
         systemPlayer.nowPlayingItem = item
         systemPlayer.play()
@@ -105,6 +105,7 @@ final class AudioPlayerService {
                 isPlaying = false
                 stopTimer()
             } else {
+                AudioSession.activatePlayback()
                 player.play()
                 isPlaying = true
                 startTimer()
@@ -115,6 +116,7 @@ final class AudioPlayerService {
                 isPlaying = false
                 stopTimer()
             } else {
+                AudioSession.activatePlayback()
                 systemPlayer.play()
                 isPlaying = true
                 startTimer()

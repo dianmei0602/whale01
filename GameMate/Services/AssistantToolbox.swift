@@ -268,7 +268,7 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var continuation: CheckedContinuation<CLLocation?, Never>?
 
-    func request(timeout: TimeInterval = 5) async -> CLLocation? {
+    func request() async -> CLLocation? {
         await withCheckedContinuation { continuation in
             self.continuation = continuation
             manager.delegate = self
@@ -276,17 +276,20 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
 
             switch manager.authorizationStatus {
             case .authorizedWhenInUse, .authorizedAlways:
-                manager.requestLocation()
+                requestLocationWithTimeout()
             case .notDetermined:
+                // 这里不启动超时：授权弹窗可能要等用户很久
                 manager.requestWhenInUseAuthorization()
             default:
                 finish(nil)
-                return
             }
+        }
+    }
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
-                self?.finish(nil)
-            }
+    private func requestLocationWithTimeout() {
+        manager.requestLocation()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+            self?.finish(nil)
         }
     }
 
@@ -305,9 +308,10 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard continuation != nil else { return }
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
-            manager.requestLocation()
+            requestLocationWithTimeout()
         case .denied, .restricted:
             finish(nil)
         default:

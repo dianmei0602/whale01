@@ -1,6 +1,10 @@
 import Foundation
 import Observation
 
+extension Notification.Name {
+    static let assistantKeyChanged = Notification.Name("gm.assistantKeyChanged")
+}
+
 @MainActor
 @Observable
 final class AssistantViewModel {
@@ -54,7 +58,8 @@ final class AssistantViewModel {
         var finalText: String?
 
         do {
-            for _ in 0..<3 {
+            // 最多执行 3 轮工具调用，第 4 次请求用来拿最终回答
+            for round in 0..<4 {
                 let reply = try await DeepSeekService.complete(
                     apiKey: apiKey,
                     messages: requestMessages,
@@ -67,6 +72,10 @@ final class AssistantViewModel {
                         history.append(["role": "assistant", "content": finalText])
                     }
                     break
+                }
+
+                if round == 3 {
+                    throw DeepSeekError.toolLoopExceeded
                 }
 
                 history.append(toolCallMessage(reply.toolCalls))
@@ -135,7 +144,7 @@ final class AssistantViewModel {
         }
         return [
             "role": "assistant",
-            "content": "",
+            "content": NSNull(),
             "tool_calls": encoded
         ]
     }

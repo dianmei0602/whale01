@@ -212,7 +212,13 @@ struct SettingsView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
+                    Button("完成") {
+                        // 输入了 Key 却直接点完成时，按用户意图保存，而不是静默丢弃
+                        if !apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            saveAssistantKey()
+                        }
+                        dismiss()
+                    }
                         .fontWeight(.semibold)
                 }
             }
@@ -234,11 +240,14 @@ struct SettingsView: View {
     private func saveAssistantKey() {
         let trimmed = apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        KeychainStore.save(trimmed, for: AssistantViewModel.apiKeyName)
+        let saved = KeychainStore.save(trimmed, for: AssistantViewModel.apiKeyName)
         apiKeyDraft = ""
-        hasAssistantKey = true
-        keyTestOK = true
-        keyTestResult = "已保存"
+        hasAssistantKey = saved
+        keyTestOK = saved
+        keyTestResult = saved ? "已保存" : "保存失败，请重试"
+        if saved {
+            NotificationCenter.default.post(name: .assistantKeyChanged, object: nil)
+        }
     }
 
     private func clearAssistantKey() {
@@ -246,6 +255,7 @@ struct SettingsView: View {
         hasAssistantKey = false
         apiKeyDraft = ""
         keyTestResult = nil
+        NotificationCenter.default.post(name: .assistantKeyChanged, object: nil)
     }
 
     private func testAssistantKey() async {

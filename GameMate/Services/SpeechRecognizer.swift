@@ -14,6 +14,7 @@ final class SpeechRecognizer {
     private let audioEngine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
+    private var tapInstalled = false
 
     func start() async {
         guard !isRecording else { return }
@@ -34,7 +35,7 @@ final class SpeechRecognizer {
 
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+            try session.setCategory(.record, mode: .measurement)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
 
             let request = SFSpeechAudioBufferRecognitionRequest()
@@ -49,6 +50,7 @@ final class SpeechRecognizer {
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
                 request.append(buffer)
             }
+            tapInstalled = true
 
             audioEngine.prepare()
             try audioEngine.start()
@@ -82,7 +84,12 @@ final class SpeechRecognizer {
     private func finishRecording() {
         if audioEngine.isRunning {
             audioEngine.stop()
+        }
+        // 不论引擎是否跑起来过，只要装过 tap 就必须摘掉，
+        // 否则下一次 installTap 会抛 ObjC 异常直接崩溃
+        if tapInstalled {
             audioEngine.inputNode.removeTap(onBus: 0)
+            tapInstalled = false
         }
         request?.endAudio()
         task?.cancel()

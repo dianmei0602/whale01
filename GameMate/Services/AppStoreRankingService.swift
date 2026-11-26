@@ -136,6 +136,7 @@ final class AppRankViewModel {
     var items: [AppRankItem] = []
     var isLoading = false
     var errorMessage: String?
+    private var loadedRegion: String = ""
 
     init(chart: AppChart) {
         self.chart = chart
@@ -143,7 +144,7 @@ final class AppRankViewModel {
 
     func load(region: String, force: Bool = false) async {
         if isLoading { return }
-        if !items.isEmpty && !force { return }
+        if !items.isEmpty && !force && loadedRegion == region { return }
 
         isLoading = true
         errorMessage = nil
@@ -151,6 +152,7 @@ final class AppRankViewModel {
 
         do {
             items = try await AppStoreRankingService.fetch(chart: chart, region: region)
+            loadedRegion = region
             if items.isEmpty { errorMessage = "暂时没有拿到榜单数据" }
         } catch {
             errorMessage = "加载失败：\(FriendlyError.text(error))"
