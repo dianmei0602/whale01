@@ -16,13 +16,13 @@ enum FeedCache {
         return directory
     }
 
-    static func save<T: Encodable>(_ value: T, key: String) {
+    static func save<T: Codable>(_ value: T, key: String) {
         let box = Box(savedAt: Date(), payload: value)
         guard let data = try? JSONEncoder().encode(box) else { return }
         try? data.write(to: fileURL(for: key), options: .atomic)
     }
 
-    static func load<T: Decodable>(_ type: T.Type, key: String) -> (value: T, savedAt: Date)? {
+    static func load<T: Codable>(_ type: T.Type, key: String) -> (value: T, savedAt: Date)? {
         guard let data = try? Data(contentsOf: fileURL(for: key)),
               let box = try? JSONDecoder().decode(Box<T>.self, from: data) else {
             return nil
