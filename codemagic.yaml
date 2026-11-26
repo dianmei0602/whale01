@@ -1,0 +1,118 @@
+# Codemagic 构建配置（替代 GitHub Actions）
+# 用法：GitLab 私有仓库 → Codemagic 用 GitLab 账号登录 → 选中该项目 → 直接运行 ios-ipa 工作流
+workflows:
+  ios-ipa:
+    name: 鲸鱼007 · 免签名 IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+      vars:
+        SCHEME: GameMate
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: 显示工具链
+        script: xcodebuild -version
+
+      - name: 单元测试
+        script: |
+          set -o pipefail
+          xcodebuild test \
+            -project GameMate.xcodeproj \
+            -scheme "$SCHEME" \
+            -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: 构建真机 Release 包（不签名）
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project GameMate.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: 打包 IPA
+        script: |
+          set -e
+          APP="build-device/Build/Products/Release-iphoneos/GameMate.app"
+          test -d "$APP"
+          rm -rf Payload GameMate.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry GameMate.ipa Payload
+          ls -lh GameMate.ipa
+    artifacts:
+      - GameMate.ipa
+
+  preview:
+    name: 界面截图（手动运行）
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        SCHEME: GameMate
+    scripts:
+      - name: 构建模拟器包
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project GameMate.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: 逐个页面截图
+        script: |
+          set -e
+          mkdir -p preview
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 16 Pro \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)
+          if [ -z "$UDID" ]; then
+            UDID=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          fi
+          echo "模拟器: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/GameMate.app
+
+          for TAB in home notes discover assistant; do
+            xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.example.gamemate -startTab "$TAB" -mockWeather
+            sleep 18
+            xcrun simctl io "$UDID" screenshot "preview/$TAB.png"
+            echo "captured $TAB"
+          done
+
+          for SRC in llm nvidia appFree steam weibo; do
+            xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.example.gamemate -startTab discover -startSource "$SRC"
+            sleep 15
+            xcrun simctl io "$UDID" screenshot "preview/discover-$SRC.png"
+            echo "captured discover/$SRC"
+          done
+
+          xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
+          xcrun simctl launch "$UDID" com.example.gamemate -startTab home -openPlayer
+          sleep 15
+          xcrun simctl io "$UDID" screenshot "preview/player.png"
+
+          xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
+          xcrun simctl launch "$UDID" com.example.gamemate -startTab notes -startSegment diary
+          sleep 15
+          xcrun simctl io "$UDID" screenshot "preview/notes-diary.png"
+
+          ls -l preview
+    artifacts:
+      - preview/*.png
