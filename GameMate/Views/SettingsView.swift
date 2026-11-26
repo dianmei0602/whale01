@@ -1,0 +1,187 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(SettingsStore.self) private var settings
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var query = ""
+    @State private var results: [GeocodeSuggestion] = []
+    @State private var searching = false
+    @State private var searchError: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.tertiaryText)
+                        TextField("搜索城市，如 上海 / Tokyo", text: $query)
+                            .autocorrectionDisabled()
+                            .onSubmit {
+                                Task { await searchCity() }
+                            }
+                        Button("搜索") {
+                            Task { await searchCity() }
+                        }
+                        .font(.footnote.weight(.semibold))
+                    }
+
+                    if searching {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("搜索中…").font(.caption).foregroundStyle(Theme.tertiaryText)
+                        }
+                    }
+
+                    if let searchError {
+                        Text(searchError)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+
+                    ForEach(results) { hit in
+                        Button {
+                            settings.place = hit.place
+                            settings.save()
+                            results = []
+                            query = ""
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(hit.place.name)
+                                        .font(.footnote.weight(.medium))
+                                        .foregroundStyle(.white)
+                                    if !hit.subtitle.isEmpty {
+                                        Text(hit.subtitle)
+                                            .font(.caption2)
+                                            .foregroundStyle(Theme.tertiaryText)
+                                    }
+                                }
+                                Spacer()
+                                if hit.place == settings.place {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(Theme.accentAlt)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    HStack {
+                        Text("当前城市")
+                            .font(.footnote)
+                        Spacer()
+                        Text(settings.place.name)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.accentAlt)
+                    }
+
+                    Toggle("启动时尝试获取当前定位", isOn: settings.binding(\.useCurrentLocation))
+                        .font(.footnote)
+                } header: {
+                    Text("天气")
+                } footer: {
+                    Text("定位只用于获取天气，不会上传到别的地方。")
+                        .font(.caption2)
+                }
+
+                Section {
+                    HStack {
+                        Text("新闻关键词")
+                            .font(.footnote)
+                        Spacer()
+                        TextField("AI agent", text: settings.binding(\.aiKeywords))
+                            .font(.footnote)
+                            .multilineTextAlignment(.trailing)
+                            .autocorrectionDisabled()
+                    }
+                } header: {
+                    Text("AI Agent 资讯")
+                } footer: {
+                    Text("会在 Hacker News 中搜索这个关键词，另外固定抓取 Hugging Face 博客。")
+                        .font(.caption2)
+                }
+
+                Section("榜单区域") {
+                    Picker("App Store", selection: settings.binding(\.appStoreRegion)) {
+                        ForEach(RegionOption.appStore) { region in
+                            Text(region.name).tag(region.code)
+                        }
+                    }
+                    .font(.footnote)
+
+                    Picker("Steam", selection: settings.binding(\.steamRegion)) {
+                        ForEach(RegionOption.steam) { region in
+                            Text(region.name).tag(region.code)
+                        }
+                    }
+                    .font(.footnote)
+                }
+
+                Section {
+                    sourceRow("天气", "Open-Meteo，免费无需 Key")
+                    sourceRow("游戏新闻", "IGN / GameSpot / PC Gamer / RPS 的 RSS")
+                    sourceRow("AI 资讯", "Hacker News 搜索 API + Hugging Face 博客")
+                    sourceRow("GitHub", "github.com/trending 页面解析")
+                    sourceRow("手游榜", "iTunes RSS（游戏分类 6014）")
+                    sourceRow("Steam", "Steam 商店 featuredcategories 接口")
+                    sourceRow("音乐", "本机媒体库 + 文件导入")
+                } header: {
+                    Text("数据来源")
+                } footer: {
+                    Text("全部为公开免费接口，可能因对方调整而失效；接口变动时可在对应页面看到错误提示。")
+                        .font(.caption2)
+                }
+
+                Section {
+                    HStack {
+                        Text("版本")
+                            .font(.footnote)
+                        Spacer()
+                        Text("1.0.0")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.tertiaryText)
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(AppBackground())
+            .navigationTitle("设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                        .fontWeight(.semibold)
+                }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private func sourceRow(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.footnote.weight(.medium))
+            Text(detail)
+                .font(.caption2)
+                .foregroundStyle(Theme.tertiaryText)
+        }
+        .padding(.vertical, 1)
+    }
+
+    private func searchCity() async {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        searching = true
+        searchError = nil
+        do {
+            results = try await WeatherService.geocode(query: text)
+        } catch {
+            results = []
+            searchError = error.localizedDescription
+        }
+        searching = false
+    }
+}

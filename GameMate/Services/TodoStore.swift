@@ -1,0 +1,90 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class TodoStore {
+    private(set) var items: [TodoItem] = []
+
+    private let fileURL: URL
+
+    init() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        fileURL = base.appendingPathComponent("todos.json")
+        load()
+    }
+
+    var active: [TodoItem] {
+        items
+            .filter { !$0.isDone }
+            .sorted { lhs, rhs in
+                if lhs.priority.rawValue != rhs.priority.rawValue {
+                    return lhs.priority.rawValue > rhs.priority.rawValue
+                }
+                let lhsDue = lhs.dueDate ?? Date.distantFuture
+                let rhsDue = rhs.dueDate ?? Date.distantFuture
+                if lhsDue != rhsDue { return lhsDue < rhsDue }
+                return lhs.createdAt > rhs.createdAt
+            }
+    }
+
+    var completed: [TodoItem] {
+        items
+            .filter { $0.isDone }
+            .sorted { ($0.completedAt ?? $0.createdAt) > ($1.completedAt ?? $1.createdAt) }
+    }
+
+    var todayItems: [TodoItem] {
+        let calendar = Calendar.current
+        return active.filter { item in
+            guard let due = item.dueDate else { return false }
+            return calendar.isDateInToday(due) || due < Date()
+        }
+    }
+
+    func add(_ item: TodoItem) {
+        var newItem = item
+        if newItem.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            newItem.title = "未命名待办"
+        }
+        newItem.createdAt = Date()
+        items.insert(newItem, at: 0)
+        save()
+    }
+
+    func update(_ item: TodoItem) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index] = item
+        save()
+    }
+
+    func toggle(_ item: TodoItem) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].isDone.toggle()
+        items[index].completedAt = items[index].isDone ? Date() : nil
+        save()
+    }
+
+    func remove(id: UUID) {
+        items.removeAll { $0.id == id }
+        save()
+    }
+
+    func clearCompleted() {
+        items.removeAll { $0.isDone }
+        save()
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: fileURL) else { return }
+        guard let decoded = try? JSONDecoder().decode([TodoItem].self, from: data) else { return }
+        items = decoded
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(items) else { return }
+        try? data.write(to: fileURL, options: .atomic)
+    }
+}

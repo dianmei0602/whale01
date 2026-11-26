@@ -1,0 +1,248 @@
+import Foundation
+import AVFoundation
+import MediaPlayer
+import Observation
+
+@MainActor
+@Observable
+final class AudioPlayerService {
+    enum Source: Equatable {
+        case none
+        case file
+        case library
+    }
+
+    var source: Source = .none
+    var title: String = ""
+    var subtitle: String = ""
+    var isPlaying: Bool = false
+    var currentTime: Double = 0
+    var duration: Double = 0
+
+    private var audioPlayer: AVAudioPlayer?
+    private var fileQueue: [URL] = []
+    private var fileIndex: Int = 0
+    private var timer: Timer?
+    private let systemPlayer = MPMusicPlayerController.systemMusicPlayer
+
+    init() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+    }
+
+    // MARK: - 导入的本地文件
+
+    func playFiles(_ urls: [URL], startIndex: Int) {
+        guard !urls.isEmpty else { return }
+        systemPlayer.stop()
+        fileQueue = urls
+        fileIndex = min(max(startIndex, 0), urls.count - 1)
+        source = .file
+        playCurrentFile()
+    }
+
+    private func playCurrentFile() {
+        guard fileIndex >= 0, fileIndex < fileQueue.count else {
+            stop()
+            return
+        }
+        let url = fileQueue[fileIndex]
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.prepareToPlay()
+            player.play()
+            audioPlayer = player
+            title = url.deletingPathExtension().lastPathComponent
+            subtitle = "本地文件"
+            duration = player.duration
+            currentTime = 0
+            isPlaying = true
+            startTimer()
+        } catch {
+            audioPlayer = nil
+            isPlaying = false
+            stopTimer()
+            if fileIndex + 1 < fileQueue.count {
+                fileIndex += 1
+                playCurrentFile()
+            } else {
+                stop()
+            }
+        }
+    }
+
+    // MARK: - 系统音乐资料库
+
+    func playLibrary(_ items: [MPMediaItem], startIndex: Int) {
+        guard !items.isEmpty else { return }
+        let index = min(max(startIndex, 0), items.count - 1)
+        let item = items[index]
+        audioPlayer?.stop()
+        audioPlayer = nil
+        try? AVAudioSession.sharedInstance().setActive(true)
+        systemPlayer.setQueue(with: MPMediaItemCollection(items: items))
+        systemPlayer.nowPlayingItem = item
+        systemPlayer.play()
+        source = .library
+        isPlaying = true
+        title = item.title ?? "未知歌曲"
+        subtitle = item.artist ?? "未知艺人"
+        duration = item.playbackDuration
+        currentTime = 0
+        startTimer()
+    }
+
+    // MARK: - 播放控制
+
+    func togglePlayPause() {
+        switch source {
+        case .none:
+            return
+        case .file:
+            guard let player = audioPlayer else { return }
+            if player.isPlaying {
+                player.pause()
+                isPlaying = false
+                stopTimer()
+            } else {
+                player.play()
+                isPlaying = true
+                startTimer()
+            }
+        case .library:
+            if isPlaying {
+                systemPlayer.pause()
+                isPlaying = false
+                stopTimer()
+            } else {
+                systemPlayer.play()
+                isPlaying = true
+                startTimer()
+            }
+        }
+    }
+
+    func next() {
+        switch source {
+        case .file:
+            if fileIndex + 1 < fileQueue.count {
+                fileIndex += 1
+                playCurrentFile()
+            } else {
+                stop()
+            }
+        case .library:
+            systemPlayer.skipToNextItem()
+            syncLibrary()
+        case .none:
+            break
+        }
+    }
+
+    func previous() {
+        switch source {
+        case .file:
+            if fileIndex > 0 {
+                fileIndex -= 1
+                playCurrentFile()
+            } else {
+                audioPlayer?.currentTime = 0
+                currentTime = 0
+            }
+        case .library:
+            systemPlayer.skipToPreviousItem()
+            syncLibrary()
+        case .none:
+            break
+        }
+    }
+
+    func seek(to seconds: Double) {
+        switch source {
+        case .file:
+            guard let player = audioPlayer, player.duration > 0 else { return }
+            let clamped = min(max(seconds, 0), player.duration)
+            player.currentTime = clamped
+            currentTime = clamped
+        case .library:
+            guard duration > 0 else { return }
+            let clamped = min(max(seconds, 0), duration)
+            systemPlayer.currentPlaybackTime = clamped
+            currentTime = clamped
+        case .none:
+            break
+        }
+    }
+
+    func stop() {
+        audioPlayer?.stop()
+        audioPlayer = nil
+        systemPlayer.stop()
+        stopTimer()
+        isPlaying = false
+        currentTime = 0
+        duration = 0
+        title = ""
+        subtitle = ""
+        source = .none
+    }
+
+    // MARK: - 内部
+
+    private func syncLibrary() {
+        if let item = systemPlayer.nowPlayingItem {
+            title = item.title ?? title
+            subtitle = item.artist ?? subtitle
+            duration = item.playbackDuration
+            currentTime = systemPlayer.currentPlaybackTime
+        }
+        isPlaying = systemPlayer.playbackState == .playing
+        if !isPlaying {
+            stopTimer()
+        }
+    }
+
+    private func startTimer() {
+        stopTimer()
+        let timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.tick()
+            }
+        }
+        self.timer = timer
+    }
+
+    private func stopTimer() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    private func tick() {
+        switch source {
+        case .file:
+            guard let player = audioPlayer else {
+                stopTimer()
+                return
+            }
+            currentTime = player.currentTime
+            duration = player.duration
+            isPlaying = player.isPlaying
+            if !player.isPlaying && duration > 0 && currentTime >= duration - 0.2 {
+                next()
+            }
+        case .library:
+            if let item = systemPlayer.nowPlayingItem {
+                title = item.title ?? title
+                subtitle = item.artist ?? subtitle
+                duration = item.playbackDuration
+            }
+            currentTime = systemPlayer.currentPlaybackTime
+            isPlaying = systemPlayer.playbackState == .playing
+            if !isPlaying {
+                stopTimer()
+            }
+        case .none:
+            stopTimer()
+        }
+    }
+}

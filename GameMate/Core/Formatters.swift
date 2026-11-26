@@ -1,0 +1,74 @@
+import Foundation
+
+enum Format {
+    private static let relativeFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.unitsStyle = .short
+        return formatter
+    }()
+
+    private static let dayParser: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    private static let weekdayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "EEE"
+        return formatter
+    }()
+
+    static func relative(_ date: Date?) -> String {
+        guard let date else { return "" }
+        return relativeFormatter.localizedString(for: date, relativeTo: Date())
+    }
+
+    static func hourLabel(_ iso: String) -> String {
+        guard let marker = iso.firstIndex(of: "T") else { return iso }
+        let time = iso[iso.index(after: marker)...]
+        return String(time.prefix(5))
+    }
+
+    static func weekdayLabel(_ day: String) -> String {
+        guard let date = dayParser.date(from: day) else { return day }
+        return weekdayFormatter.string(from: date)
+    }
+
+    static func monthDay(_ day: String) -> String {
+        guard let date = dayParser.date(from: day) else { return day }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M/d"
+        return formatter.string(from: date)
+    }
+
+    static func todayTitle() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 EEEE"
+        return formatter.string(from: Date())
+    }
+
+    static func price(_ cents: Int?, currency: String?) -> String {
+        guard let cents else { return "—" }
+        if cents <= 0 { return "免费" }
+        let value = Double(cents) / 100.0
+        let symbol = symbolFor(currency: currency)
+        return "\(symbol)\(String(format: "%.2f", value))"
+    }
+
+    private static func symbolFor(currency: String?) -> String {
+        switch currency {
+        case "CNY": return "¥"
+        case "USD": return "$"
+        case "JPY": return "¥"
+        case "EUR": return "€"
+        case "KRW": return "₩"
+        default: return ""
+        }
+    }
+}

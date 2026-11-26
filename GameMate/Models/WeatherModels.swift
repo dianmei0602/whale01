@@ -1,0 +1,79 @@
+import Foundation
+
+struct WeatherSnapshot {
+    struct Current {
+        let time: String
+        let temperature: Double
+        let apparent: Double
+        let humidity: Double
+        let wind: Double
+        let code: Int
+        let isDay: Bool
+    }
+
+    struct HourSlot: Identifiable {
+        let time: String
+        let temperature: Double
+        let code: Int
+        let precipitation: Double
+        var id: String { time }
+    }
+
+    struct DaySlot: Identifiable {
+        let day: String
+        let code: Int
+        let high: Double
+        let low: Double
+        let precipitation: Double
+        var id: String { day }
+    }
+
+    let timezone: String
+    let current: Current
+    let hourly: [HourSlot]
+    let daily: [DaySlot]
+}
+
+enum WeatherCode {
+    static func describe(_ code: Int) -> String {
+        switch code {
+        case 0: return "晴"
+        case 1: return "晴间少云"
+        case 2: return "多云"
+        case 3: return "阴"
+        case 45, 48: return "有雾"
+        case 51, 53, 55: return "毛毛雨"
+        case 56, 57: return "冻雨"
+        case 61: return "小雨"
+        case 63: return "中雨"
+        case 65: return "大雨"
+        case 66, 67: return "冻雨"
+        case 71: return "小雪"
+        case 73: return "中雪"
+        case 75: return "大雪"
+        case 77: return "雪粒"
+        case 80, 81: return "阵雨"
+        case 82: return "强阵雨"
+        case 85, 86: return "阵雪"
+        case 95: return "雷阵雨"
+        case 96, 99: return "雷暴冰雹"
+        default: return "未知天气"
+        }
+    }
+
+    static func symbol(_ code: Int, isDay: Bool) -> String {
+        switch code {
+        case 0: return isDay ? "sun.max.fill" : "moon.stars.fill"
+        case 1: return isDay ? "sun.min.fill" : "moon.fill"
+        case 2: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
+        case 3: return "cloud.fill"
+        case 45, 48: return "cloud.fog.fill"
+        case 51, 53, 55, 56, 57: return "cloud.drizzle.fill"
+        case 61, 63, 65, 66, 67: return "cloud.rain.fill"
+        case 71, 73, 75, 77, 85, 86: return "cloud.snow.fill"
+        case 80, 81, 82: return "cloud.heavyrain.fill"
+        case 95, 96, 99: return "cloud.bolt.rain.fill"
+        default: return "cloud.fill"
+        }
+    }
+}
