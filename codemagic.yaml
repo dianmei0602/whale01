@@ -1,6 +1,9 @@
 # Codemagic 构建配置（替代 GitHub Actions）
 # 用法：Codemagic 用 GitHub（或 Bitbucket）账号登录 → 选中本仓库 → 直接运行 ios-ipa 工作流
 # 说明：不签名出包，装真机时由 Sideloadly 重签
+#
+# 模拟器一律在运行时挑：Codemagic 的 Xcode 镜像里装哪几台 iPhone 不固定，
+# 写死 `name=iPhone 16 Pro` 会在只装了 iPad 的镜像上直接找不到 destination。
 workflows:
   ios-ipa:
     name: 鲸鱼007 · 免签名 IPA
@@ -19,15 +22,6 @@ workflows:
     scripts:
       - name: 显示工具链
         script: xcodebuild -version
-
-      - name: 单元测试
-        script: |
-          set -o pipefail
-          xcodebuild test \
-            -project GameMate.xcodeproj \
-            -scheme "$SCHEME" \
-            -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
-            CODE_SIGNING_ALLOWED=NO
 
       - name: 构建真机 Release 包（不签名）
         script: |
@@ -51,6 +45,26 @@ workflows:
           cp -R "$APP" Payload/
           zip -qry GameMate.ipa Payload
           ls -lh GameMate.ipa
+
+      # 放在出包之后：测试环境出问题也不耽误拿 ipa
+      - name: 单元测试
+        script: |
+          set -o pipefail
+          DEVICE_ID=$(xcrun simctl list devices available | grep -E "^ +iPhone" | head -1 | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/' || true)
+          if [ -z "$DEVICE_ID" ]; then
+            DEVICE_ID=$(xcrun simctl list devices available | grep -E "^ +iPad" | head -1 | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/' || true)
+          fi
+          if [ -z "$DEVICE_ID" ]; then
+            echo "没有可用的 iOS 模拟器："
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "使用模拟器 $DEVICE_ID"
+          xcodebuild test \
+            -project GameMate.xcodeproj \
+            -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            CODE_SIGNING_ALLOWED=NO
     artifacts:
       - GameMate.ipa
 
@@ -79,9 +93,15 @@ workflows:
         script: |
           set -e
           mkdir -p preview
-          UDID=$(xcrun simctl list devices available | grep -E "iPhone 16 Pro \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)
+          # 优先 iPhone；镜像里没有 iPhone 才退回 iPad（工程是通用 App，iPad 上也能跑）
+          UDID=$(xcrun simctl list devices available | grep -E "^ +iPhone" | head -1 | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/' || true)
           if [ -z "$UDID" ]; then
-            UDID=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+            UDID=$(xcrun simctl list devices available | grep -E "^ +iPad" | head -1 | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/' || true)
+          fi
+          if [ -z "$UDID" ]; then
+            echo "没有可用的 iOS 模拟器："
+            xcrun simctl list devices available
+            exit 1
           fi
           echo "模拟器: $UDID"
           xcrun simctl boot "$UDID" || true
