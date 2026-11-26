@@ -30,10 +30,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Probe weather API
+      - name: Probe weather API (diagnostic)
+        continue-on-error: true
         run: |
-          curl -s -o /dev/null -w "open-meteo http=%{http_code} time=%{time_total}s\n" -m 40 \
-            "https://api.open-meteo.com/v1/forecast?latitude=31.23&longitude=121.47&current=temperature_2m,wind_direction_10m"
+          curl -s -o /dev/null -w "open-meteo http=%{http_code} time=%{time_total}s\n" -m 10 \
+            "https://api.open-meteo.com/v1/forecast?latitude=31.23&longitude=121.47&current=temperature_2m" \
+            || echo "open-meteo unreachable from this runner"
 
       - name: Launch in simulator
         run: |
