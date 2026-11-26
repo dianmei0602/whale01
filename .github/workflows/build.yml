@@ -12,6 +12,7 @@ jobs:
     timeout-minutes: 30
     env:
       DEEPSEEK_KEY: ${{ secrets.DEEPSEEK_KEY }}
+      TAVILY_KEY: ${{ secrets.TAVILY_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -94,9 +95,14 @@ jobs:
           # 助手端到端：配了 DEEPSEEK_KEY 才跑，真发一条消息并截图
           if [ -n "$DEEPSEEK_KEY" ]; then
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
-            SIMCTL_CHILD_DEEPSEEK_KEY="$DEEPSEEK_KEY" xcrun simctl launch "$UDID" com.example.gamemate \
-              -startTab assistant -seedAPIKey -askAssistant "What is the top seller on Steam right now?"
-            sleep 35
+            QUESTION="What is the top seller on Steam right now?"
+            if [ -n "$TAVILY_KEY" ]; then
+              QUESTION="Search the web for the latest OpenAI news and summarize it in one sentence."
+            fi
+            SIMCTL_CHILD_DEEPSEEK_KEY="$DEEPSEEK_KEY" SIMCTL_CHILD_TAVILY_KEY="$TAVILY_KEY" \
+              xcrun simctl launch "$UDID" com.example.gamemate \
+              -startTab assistant -seedAPIKey -askAssistant "$QUESTION"
+            sleep 45
             xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shot-assistant-e2e.png"
             echo "captured assistant e2e"
           else

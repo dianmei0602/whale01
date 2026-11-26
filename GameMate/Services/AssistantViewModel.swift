@@ -9,6 +9,7 @@ extension Notification.Name {
 @Observable
 final class AssistantViewModel {
     static let apiKeyName = "deepseek.apiKey"
+    static let tavilyKeyName = "tavily.apiKey"
 
     var messages: [ChatMessage] = []
     var isThinking = false
@@ -20,6 +21,7 @@ final class AssistantViewModel {
     private let systemPrompt = """
     你是「鲸鱼007」App 里的 AI 助手。用户可能问天气、位置、游戏新闻、AI 资讯、各种榜单，或者让你记待办。
     需要实时数据时必须调用提供的工具，不要编造数据；拿不到就直说拿不到。
+凡是涉及新闻、价格、产品发布、赛程这类会变的信息，先用 web_search 联网查，不要凭记忆答；回答时顺口提一句来源（比如"据 MacRumors"）。搜到的内容和你的记忆冲突时，以搜到的为准。
     回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
     拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。
     """
@@ -28,21 +30,36 @@ final class AssistantViewModel {
         Self.currentAPIKey != nil
     }
 
-    /// 仅调试用：CI 通过 SIMCTL_CHILD_DEEPSEEK_KEY 注入 Key，
-    /// 密钥本身不写进仓库，只在运行时从环境变量读一次
+    var hasSearchKey: Bool {
+        Self.currentTavilyKey != nil
+    }
+
+    /// 仅调试用：CI 通过 SIMCTL_CHILD_* 注入 Key，密钥本身不写进仓库
     static func seedKeyFromEnvironmentIfNeeded() {
         guard ProcessInfo.processInfo.arguments.contains("-seedAPIKey") else { return }
-        guard let key = ProcessInfo.processInfo.environment["DEEPSEEK_KEY"], !key.isEmpty else { return }
-        // CI 的构建没有签名，Keychain 写入会失败，所以先留在内存里；
-        // 真机上是签过名的，正常走 Keychain 就行
-        injectedKey = key
-        KeychainStore.save(key, for: apiKeyName)
+        let environment = ProcessInfo.processInfo.environment
+
+        if let key = environment["DEEPSEEK_KEY"], !key.isEmpty {
+            injectedKey = key
+            KeychainStore.save(key, for: apiKeyName)
+        }
+        if let key = environment["TAVILY_KEY"], !key.isEmpty {
+            injectedTavilyKey = key
+            KeychainStore.save(key, for: tavilyKeyName)
+        }
     }
 
     private static var injectedKey: String?
+    private static var injectedTavilyKey: String?
 
+    /// CI 的构建没有签名，Keychain 写入会失败，所以注入的 key 同时留在内存里；
+    /// 真机上是签过名的，正常走 Keychain
     static var currentAPIKey: String? {
         injectedKey ?? KeychainStore.read(apiKeyName)
+    }
+
+    static var currentTavilyKey: String? {
+        injectedTavilyKey ?? KeychainStore.read(tavilyKeyName)
     }
 
     /// 仅调试用：CI 里自动发一条消息，用来截图验证端到端对话
@@ -184,6 +201,7 @@ final class AssistantViewModel {
         case "get_news": return "正在看资讯…"
         case "get_rankings": return "正在拉榜单…"
         case "manage_todos": return "正在整理待办…"
+        case "web_search": return "正在联网搜索…"
         default: return "正在处理…"
         }
     }

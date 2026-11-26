@@ -11,6 +11,8 @@ struct SettingsView: View {
 
     @State private var apiKeyDraft = ""
     @State private var hasAssistantKey = false
+    @State private var tavilyDraft = ""
+    @State private var hasTavilyKey = false
     @State private var testingKey = false
     @State private var keyTestResult: String?
     @State private var keyTestOK = false
@@ -153,10 +155,38 @@ struct SettingsView: View {
 
                     Toggle("朗读助手回复", isOn: settings.binding(\.speakReplies))
                         .font(.footnote)
+
+                    HStack {
+                        Text("Tavily Key")
+                            .font(.footnote)
+                        Spacer()
+                        SecureField(hasTavilyKey ? "已保存，可填新的覆盖" : "tvly-...", text: $tavilyDraft)
+                            .font(.footnote)
+                            .multilineTextAlignment(.trailing)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                    }
+
+                    HStack(spacing: Space.m) {
+                        Button("保存") {
+                            saveTavilyKey()
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .disabled(tavilyDraft.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                        Spacer()
+
+                        if hasTavilyKey {
+                            Button("清除", role: .destructive) {
+                                clearTavilyKey()
+                            }
+                            .font(.footnote)
+                        }
+                    }
                 } header: {
                     Text("AI 助手")
                 } footer: {
-                    Text("Key 只存在这台设备的 Keychain 里，不写进代码也不同步。可以在 platform.deepseek.com 申请。")
+                    Text("Key 只存在这台设备的 Keychain 里，不写进代码也不同步。DeepSeek Key 在 platform.deepseek.com 申请；Tavily Key 用于联网搜索（tavily.com），不填就搜不了网。")
                         .font(.caption2)
                 }
 
@@ -209,6 +239,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .task {
                 hasAssistantKey = KeychainStore.read(AssistantViewModel.apiKeyName) != nil
+                hasTavilyKey = KeychainStore.read(AssistantViewModel.tavilyKeyName) != nil
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -216,6 +247,9 @@ struct SettingsView: View {
                         // 输入了 Key 却直接点完成时，按用户意图保存，而不是静默丢弃
                         if !apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             saveAssistantKey()
+                        }
+                        if !tavilyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            saveTavilyKey()
                         }
                         dismiss()
                     }
@@ -255,6 +289,23 @@ struct SettingsView: View {
         hasAssistantKey = false
         apiKeyDraft = ""
         keyTestResult = nil
+        NotificationCenter.default.post(name: .assistantKeyChanged, object: nil)
+    }
+
+    private func saveTavilyKey() {
+        let trimmed = tavilyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        hasTavilyKey = KeychainStore.save(trimmed, for: AssistantViewModel.tavilyKeyName)
+        if hasTavilyKey {
+            tavilyDraft = ""
+            NotificationCenter.default.post(name: .assistantKeyChanged, object: nil)
+        }
+    }
+
+    private func clearTavilyKey() {
+        KeychainStore.delete(AssistantViewModel.tavilyKeyName)
+        hasTavilyKey = false
+        tavilyDraft = ""
         NotificationCenter.default.post(name: .assistantKeyChanged, object: nil)
     }
 

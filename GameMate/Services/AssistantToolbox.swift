@@ -44,6 +44,14 @@ enum AssistantToolbox {
                 required: ["kind"]
             ),
             function(
+                name: "web_search",
+                description: "联网搜索。新闻、价格、产品发布、赛程、人物近况这类问题都应该先用它查，而不是凭记忆回答。",
+                properties: [
+                    "query": ["type": "string", "description": "搜索关键词，尽量具体，可带时间"] as [String: Any]
+                ],
+                required: ["query"]
+            ),
+            function(
                 name: "manage_todos",
                 description: "查看用户的待办列表，或新增一条待办。",
                 properties: [
@@ -67,6 +75,8 @@ enum AssistantToolbox {
             return await news(parsed, settings: settings)
         case "get_rankings":
             return await rankings(parsed, settings: settings)
+        case "web_search":
+            return await webSearch(parsed)
         case "manage_todos":
             return manageTodos(parsed, todos: todos)
         default:
@@ -205,6 +215,57 @@ enum AssistantToolbox {
             }
         } catch {
             return json(["error": "榜单获取失败：\(FriendlyError.text(error))"])
+        }
+    }
+
+    private static func webSearch(_ args: [String: Any]) async -> String {
+        let query = ((args["query"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else {
+            return json(["error": "缺少搜索关键词"])
+        }
+        guard let apiKey = AssistantViewModel.currentTavilyKey else {
+            return json(["error": "没有配置 Tavily Key，无法联网搜索"])
+        }
+        guard let url = URL(string: "https://api.tavily.com/search") else {
+            return json(["error": "搜索地址无效"])
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let body: [String: Any] = [
+            "query": query,
+            "max_results": 5,
+            "search_depth": "basic"
+        ]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                return json(["error": "搜索服务返回 \(http.statusCode)"])
+            }
+            guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let results = root["results"] as? [[String: Any]] else {
+                return json(["error": "搜索没有返回结果"])
+            }
+
+            let items: [[String: Any]] = results.prefix(5).map { item -> [String: Any] in
+                [
+                    "title": item["title"] as? String ?? "",
+                    "url": item["url"] as? String ?? "",
+                    "snippet": String((item["content"] as? String ?? "").prefix(400))
+                ]
+            }
+            if items.isEmpty {
+                return json(["error": "没有搜到结果，换个关键词试试"])
+            }
+            return json(["query": query, "results": items])
+        } catch {
+            return json(["error": "搜索失败：\(FriendlyError.text(error))"])
         }
     }
 
