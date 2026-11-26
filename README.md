@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 首页 | 今日天气 + 未来 8 小时 / 5 天、今日待办、新闻/仓库/游戏速览、正在播放 | 汇总自下面各接口 |
 | 待办 | 新增、编辑、优先级、截止时间、完成/删除、本地持久化 | 本地 JSON（Application Support） |
-| 资讯 | 游戏新闻；AI Agent 资讯（关键词可改） | IGN / GameSpot / PC Gamer / RPS 的 RSS；Hacker News 搜索 API + Hugging Face 博客 |
+| 资讯 | 游戏新闻；AI Agent 资讯（关键词可改） | GameSpot / PC Gamer / RPS 的 RSS；Hacker News 搜索 API + Hugging Face 博客 |
 | 榜单 | GitHub Trending（今日/本周/本月）、App Store 手游免费榜/畅销榜、Steam 畅销/新品/特惠 | github.com/trending 页面、iTunes RSS（genre 6014）、Steam `featuredcategories` |
 | 音乐 | 播放音乐资料库里已下载的歌曲；从「文件」导入 mp3/flac 等音频后播放，带进度条与上一首/下一首 | MediaPlayer 框架 + AVAudioPlayer |
 

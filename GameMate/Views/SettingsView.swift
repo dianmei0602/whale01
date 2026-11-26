@@ -122,7 +122,7 @@ struct SettingsView: View {
 
                 Section {
                     sourceRow("天气", "Open-Meteo，免费无需 Key")
-                    sourceRow("游戏新闻", "IGN / GameSpot / PC Gamer / RPS 的 RSS")
+                    sourceRow("游戏新闻", "GameSpot / PC Gamer / RPS 的 RSS")
                     sourceRow("AI 资讯", "Hacker News 搜索 API + Hugging Face 博客")
                     sourceRow("GitHub", "github.com/trending 页面解析")
                     sourceRow("手游榜", "iTunes RSS（游戏分类 6014）")
