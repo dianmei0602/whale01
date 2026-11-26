@@ -70,14 +70,7 @@ enum WeatherService {
         let results: [Hit]?
     }
 
-    static func fetch(latitude: Double, longitude: Double) async throws -> WeatherSnapshot {
-        async let airQuality = fetchAirQuality(latitude: latitude, longitude: longitude)
-        var snapshot = try await fetchMain(latitude: latitude, longitude: longitude)
-        snapshot.airQuality = await airQuality
-        return snapshot
-    }
-
-    private static func fetchMain(latitude: Double, longitude: Double) async throws -> WeatherSnapshot {
+    static func fetchMain(latitude: Double, longitude: Double) async throws -> WeatherSnapshot {
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")
         components?.queryItems = [
             URLQueryItem(name: "latitude", value: String(latitude)),
@@ -178,7 +171,7 @@ enum WeatherService {
         let current: Current?
     }
 
-    private static func fetchAirQuality(latitude: Double, longitude: Double) async -> WeatherSnapshot.AirQuality? {
+    static func fetchAirQuality(latitude: Double, longitude: Double) async -> WeatherSnapshot.AirQuality? {
         var components = URLComponents(string: "https://air-quality-api.open-meteo.com/v1/air-quality")
         components?.queryItems = [
             URLQueryItem(name: "latitude", value: String(latitude)),
@@ -189,7 +182,7 @@ enum WeatherService {
         guard let url = components?.url else { return nil }
 
         var request = URLRequest(url: url)
-        request.timeoutInterval = 20
+        request.timeoutInterval = 8
 
         guard let result = try? await URLSession.shared.data(for: request) else { return nil }
         let (data, response) = result
@@ -253,14 +246,19 @@ final class WeatherViewModel {
     func load(latitude: Double, longitude: Double, placeName: String) async {
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
 
         do {
-            let result = try await WeatherService.fetch(latitude: latitude, longitude: longitude)
-            snapshot = result
+            snapshot = try await WeatherService.fetchMain(latitude: latitude, longitude: longitude)
             self.placeName = placeName
+            isLoading = false
+
+            // 空气质量单独补一次：慢或失败都不该拖住整张卡
+            if let air = await WeatherService.fetchAirQuality(latitude: latitude, longitude: longitude) {
+                snapshot?.airQuality = air
+            }
         } catch {
             errorMessage = error.localizedDescription
+            isLoading = false
         }
     }
 
