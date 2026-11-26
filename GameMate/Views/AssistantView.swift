@@ -88,8 +88,12 @@ struct AssistantView: View {
         }
         .task {
             hasKey = model.hasAPIKey
-            // CI 端到端测试用：带 -askAssistant 时自动问一句
-            if hasKey, model.messages.isEmpty, let question = AssistantViewModel.launchQuestion {
+            // CI 端到端测试用：带 -askAssistant 时自动问一句。
+            // 用「最后一条不是同一句」判断，而不是 messages.isEmpty——
+            // 对话会从磁盘恢复，用 isEmpty 会让第二次启动问不出去
+            if hasKey,
+               let question = AssistantViewModel.launchQuestion,
+               model.messages.last?.text != question {
                 await send(question)
             }
         }
