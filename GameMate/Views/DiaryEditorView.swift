@@ -5,7 +5,7 @@ struct DiaryEditorView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var text: String
-    @State private var recognizer = SpeechRecognizer()
+    @State private var showVoice = false
 
     private let original: DiaryEntry?
 
@@ -44,31 +44,19 @@ struct DiaryEditorView: View {
                 }
 
                 Button {
-                    Task {
-                        if recognizer.isRecording {
-                            recognizer.stop()
-                        } else {
-                            await recognizer.start()
-                        }
-                    }
+                    showVoice = true
                 } label: {
                     HStack(spacing: Space.xs) {
-                        Image(systemName: recognizer.isRecording ? "waveform" : "mic.fill")
-                        Text(recognizer.isRecording ? "正在听… 点一下结束" : "语音输入")
+                        Image(systemName: "mic.fill")
+                        Text("语音输入")
                     }
                     .font(.gmSection)
                     .foregroundStyle(.white)
                     .padding(.horizontal, Space.m)
                     .padding(.vertical, Space.s)
-                    .background(Capsule().fill(recognizer.isRecording ? Theme.accent : Theme.cardHigh))
+                    .background(Capsule().fill(Theme.cardHigh))
                 }
                 .buttonStyle(.plain)
-
-                if let error = recognizer.errorMessage {
-                    Text(error)
-                        .font(.gmMeta)
-                        .foregroundStyle(.orange)
-                }
 
                 Spacer(minLength: 0)
             }
@@ -79,7 +67,6 @@ struct DiaryEditorView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") {
-                        recognizer.stop()
                         dismiss()
                     }
                 }
@@ -91,29 +78,16 @@ struct DiaryEditorView: View {
                     .disabled(trimmedText.isEmpty)
                 }
             }
-            .onChange(of: recognizer.isRecording) { _, recording in
-                guard !recording else { return }
-                let spoken = recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !spoken.isEmpty else { return }
-                text += (text.isEmpty ? "" : "\n") + spoken
-                recognizer.transcript = ""
             }
-        }
-        .onDisappear {
-            recognizer.stop()
+        .sheet(isPresented: $showVoice) {
+            VoiceInputSheet(hint: "说说今天发生了什么，说完自动写进日记") { spoken in
+                text += (text.isEmpty ? "" : "\n") + spoken
+            }
         }
         .presentationDetents([.large])
     }
 
     private func save() {
-        // 先收尾语音，避免在结束录音之前保存导致这段听写丢失
-        if recognizer.isRecording || !recognizer.transcript.isEmpty {
-            let spoken = recognizer.stop()
-            if !spoken.isEmpty {
-                text += (text.isEmpty ? "" : "\n") + spoken
-            }
-        }
-
         var entry = original ?? DiaryEntry()
         entry.text = trimmedText
         if isEditing {

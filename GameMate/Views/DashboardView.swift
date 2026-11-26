@@ -18,7 +18,7 @@ struct DashboardView: View {
     @State private var weather = WeatherViewModel()
     @State private var steam = SteamViewModel()
     @State private var news = NewsFeedViewModel(kind: .games)
-    @State private var github = GitHubViewModel()
+    @State private var llmNews = NewsFeedViewModel(kind: .llm)
     @State private var sheet: SheetTarget? = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
 
     var body: some View {
@@ -439,7 +439,7 @@ struct DashboardView: View {
     }
 
     private var highlightFailed: Bool {
-        news.errorMessage != nil && github.errorMessage != nil && steam.errorMessage != nil
+        news.errorMessage != nil && llmNews.errorMessage != nil && steam.errorMessage != nil
     }
 
     private var highlightRows: [HighlightRow] {
@@ -457,14 +457,14 @@ struct DashboardView: View {
             )
         }
 
-        if let repo = github.repos.first {
+        if let item = llmNews.items.first {
             rows.append(
                 HighlightRow(
-                    icon: "chevron.left.forwardslash.chevron.right",
-                    tint: Color(red: 0.45, green: 0.85, blue: 0.5),
-                    title: repo.fullName,
-                    detail: repo.todayStars.map { "+\($0)" } ?? "GitHub",
-                    link: repo.url
+                    icon: "cpu",
+                    tint: Theme.accent,
+                    title: item.title,
+                    detail: item.source,
+                    link: item.link
                 )
             )
         }
@@ -493,10 +493,10 @@ struct DashboardView: View {
         let weatherTask = Task { await weather.load(place: settings.place) }
         let steamTask = Task { await steam.load(region: settings.steamRegion) }
         let newsTask = Task { await news.load() }
-        let githubTask = Task { await github.load(since: settings.githubSince) }
+        let llmTask = Task { await llmNews.load(keywords: settings.aiKeywords) }
         _ = await weatherTask.value
         _ = await steamTask.value
         _ = await newsTask.value
-        _ = await githubTask.value
+        _ = await llmTask.value
     }
 }

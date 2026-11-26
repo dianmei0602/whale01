@@ -77,14 +77,18 @@ struct AssistantView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        speaker.stop()
-                        if recognizer.isRecording { recognizer.stop() }
-                        model.clear()
+                    Menu {
+                        Button("清空对话", role: .destructive) {
+                            speaker.stop()
+                            if recognizer.isRecording {
+                                recognizer.stop()
+                            }
+                            model.clear()
+                        }
+                        .disabled(model.messages.isEmpty)
                     } label: {
-                        Image(systemName: "trash")
+                        Image(systemName: "ellipsis.circle")
                     }
-                    .disabled(model.messages.isEmpty)
                 }
             }
             .sheet(isPresented: $showSettings) {

@@ -18,6 +18,8 @@ struct MusicView: View {
     @State private var mode: Mode = .library
     @State private var showImporter = false
     @State private var searchText = ""
+    @State private var playStartedAt = Date()
+    @State private var angleAtPause: Double = 0
 
     var body: some View {
         NavigationStack {
@@ -75,6 +77,8 @@ struct MusicView: View {
 
     private var nowPlayingCard: some View {
         VStack(spacing: Space.m) {
+            spinningVinyl
+
             HStack(spacing: Space.m) {
                 Image(systemName: player.isPlaying ? "waveform" : "pause.circle")
                     .font(.system(size: 16, weight: .semibold))
@@ -143,6 +147,71 @@ struct MusicView: View {
             .foregroundStyle(Theme.tertiaryText)
         }
         .card()
+    }
+
+    // MARK: - 黑胶
+
+    private var spinningVinyl: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !player.isPlaying)) { context in
+            let angle = angleAtPause
+                + (player.isPlaying ? context.date.timeIntervalSince(playStartedAt) * 18 : 0)
+            vinylDisc
+                .rotationEffect(.degrees(angle))
+        }
+        .frame(width: 210, height: 210)
+        .padding(.top, Space.s)
+        .onChange(of: player.isPlaying) { _, playing in
+            if playing {
+                playStartedAt = Date()
+            } else {
+                let moved = angleAtPause + Date().timeIntervalSince(playStartedAt) * 18
+                angleAtPause = moved.truncatingRemainder(dividingBy: 360)
+            }
+        }
+        .onChange(of: player.title) { _, _ in
+            angleAtPause = 0
+            playStartedAt = Date()
+        }
+    }
+
+    private var vinylDisc: some View {
+        ZStack {
+            Circle()
+                .fill(Color(red: 0.045, green: 0.045, blue: 0.055))
+
+            ForEach(1..<5) { ring in
+                Circle()
+                    .strokeBorder(Color.white.opacity(0.05), lineWidth: 1.5)
+                    .padding(CGFloat(ring) * 13)
+            }
+
+            vinylCover
+                .frame(width: 108, height: 108)
+                .clipShape(Circle())
+
+            Circle()
+                .fill(Color(red: 0.045, green: 0.045, blue: 0.055))
+                .frame(width: 14, height: 14)
+        }
+        .overlay(
+            Circle().strokeBorder(Color.white.opacity(0.07), lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private var vinylCover: some View {
+        if let image = player.artwork {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+        } else {
+            ZStack {
+                Theme.gradient
+                Image(systemName: "music.note")
+                    .font(.system(size: 30))
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+        }
     }
 
     // MARK: - 音乐资料库

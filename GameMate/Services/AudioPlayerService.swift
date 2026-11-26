@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import MediaPlayer
+import UIKit
 import Observation
 
 @MainActor
@@ -18,6 +19,8 @@ final class AudioPlayerService {
     var isPlaying: Bool = false
     var currentTime: Double = 0
     var duration: Double = 0
+    /// 当前曲目封面，黑胶盘面用
+    var artwork: UIImage?
 
     private var audioPlayer: AVAudioPlayer?
     private var fileQueue: [URL] = []
@@ -52,6 +55,7 @@ final class AudioPlayerService {
             player.prepareToPlay()
             player.play()
             audioPlayer = player
+            artwork = nil
             title = url.deletingPathExtension().lastPathComponent
             subtitle = "本地文件"
             duration = player.duration
@@ -85,6 +89,7 @@ final class AudioPlayerService {
         systemPlayer.play()
         source = .library
         isPlaying = true
+        artwork = item.artwork?.image(at: CGSize(width: 600, height: 600))
         title = item.title ?? "未知歌曲"
         subtitle = item.artist ?? "未知艺人"
         duration = item.playbackDuration
@@ -184,6 +189,7 @@ final class AudioPlayerService {
         isPlaying = false
         currentTime = 0
         duration = 0
+        artwork = nil
         title = ""
         subtitle = ""
         source = .none

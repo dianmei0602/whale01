@@ -21,6 +21,7 @@ struct NotesView: View {
         case editTodo(TodoItem)
         case newDiary
         case editDiary(DiaryEntry)
+        case voice
 
         var id: String {
             switch self {
@@ -28,9 +29,13 @@ struct NotesView: View {
             case .editTodo(let item): return "todo-\(item.id.uuidString)"
             case .newDiary: return "newDiary"
             case .editDiary(let entry): return "diary-\(entry.id.uuidString)"
+            case .voice: return "voice"
             }
         }
     }
+
+    @Environment(TodoStore.self) private var todos
+    @Environment(DiaryStore.self) private var diary
 
     @State private var segment: Segment = NotesView.initialSegment
     @State private var editor: EditorTarget?
@@ -46,6 +51,13 @@ struct NotesView: View {
         return .todos
     }
 
+    private var isCurrentSegmentEmpty: Bool {
+        switch segment {
+        case .todos: return todos.active.isEmpty && todos.completed.isEmpty
+        case .diary: return diary.entries.isEmpty
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -54,10 +66,22 @@ struct NotesView: View {
 
                     switch segment {
                     case .todos:
+                        if isCurrentSegmentEmpty {
+                            voicePrompt(
+                                headline: "还没有待办",
+                                detail: "点右上角的麦克风，直接说「晚上八点打副本」，说完就是一条待办"
+                            )
+                        }
                         TodoSectionView { item in
                             editor = .editTodo(item)
                         }
                     case .diary:
+                        if isCurrentSegmentEmpty {
+                            voicePrompt(
+                                headline: "今天还没写",
+                                detail: "点右上角的麦克风，说一段话，自动记成今天的日记"
+                            )
+                        }
                         DiarySectionView { entry in
                             editor = .editDiary(entry)
                         }
@@ -71,6 +95,14 @@ struct NotesView: View {
             .navigationTitle("记事")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        editor = .voice
+                    } label: {
+                        Image(systemName: "mic.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         editor = (segment == .todos) ? .newTodo : .newDiary
@@ -90,8 +122,51 @@ struct NotesView: View {
                     DiaryEditorView(entry: nil)
                 case .editDiary(let entry):
                     DiaryEditorView(entry: entry)
+                case .voice:
+                    VoiceInputSheet(hint: voiceHint) { spoken in
+                        saveByVoice(spoken)
+                    }
                 }
             }
         }
+    }
+
+    private var voiceHint: String {
+        segment == .todos ? "说说要做什么，说完就生成一条待办" : "说说今天发生了什么，说完就记成日记"
+    }
+
+    private func saveByVoice(_ spoken: String) {
+        switch segment {
+        case .todos:
+            var item = TodoItem()
+            item.title = spoken
+            todos.add(item)
+        case .diary:
+            var entry = DiaryEntry()
+            entry.text = spoken
+            diary.add(entry)
+        }
+    }
+
+    private func voicePrompt(headline: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.accentAlt)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(Theme.accentAlt.opacity(0.15)))
+                Text(headline)
+                    .font(.gmSection)
+                    .foregroundStyle(.white)
+                Spacer()
+            }
+            Text(detail)
+                .font(.gmMeta)
+                .foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }

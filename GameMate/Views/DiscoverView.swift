@@ -35,6 +35,7 @@ struct DiscoverView: View {
 
     @State private var keywordDraft = ""
     @State private var showKeywordEditor = false
+    @State private var reading: ReadingLink?
 
     // 允许 `-startSource steam` 直接打开某个来源，方便截图与调试
     private static var initialSource: DiscoverSource {
@@ -92,6 +93,10 @@ struct DiscoverView: View {
                 }
             } message: {
                 Text("会拿去搜索 Hacker News 的相关讨论")
+            }
+            .sheet(item: $reading) { link in
+                SafariView(url: link.url)
+                    .ignoresSafeArea()
             }
         }
     }
@@ -222,7 +227,7 @@ struct DiscoverView: View {
         } else {
             ForEach(vm.items) { item in
                 NewsCard(item: item, store: translations) { url in
-                    openURL(url)
+                    reading = ReadingLink(url)
                 }
             }
         }
