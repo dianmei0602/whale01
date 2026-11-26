@@ -124,9 +124,14 @@ workflows:
             done
           done
 
-          for SRC in games nvidia appFree steam weibo zhihu; do
-            shot "-startTab discover -startSource $SRC" "discover-$SRC"
-          done
+          shot "-startTab discover -startSource games -startGame 资讯" discover-game-feed
+          shot "-startTab discover -startSource games -startGame 畅销" discover-game-grossing
+          shot "-startTab discover -startSource games -startGame Steam" discover-game-steam
+          shot "-startTab discover -startSource news -startNews 汽车" discover-news-auto
+          shot "-startTab discover -startSource news -startNews AI科技" discover-news-ai
+          shot "-startTab discover -startSource weibo" discover-weibo
+          shot "-startTab discover -startSource zhihu" discover-zhihu
+          shot "-startTab discover -startSource stock" discover-stock
 
           shot "-startTab home -openPlayer" "player"
           shot "-startTab notes -startSegment diary" "notes-diary"

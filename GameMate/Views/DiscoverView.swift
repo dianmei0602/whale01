@@ -3,12 +3,25 @@ import Foundation
 
 enum DiscoverSource: String, CaseIterable, Identifiable {
     case games = "游戏"
-    case nvidia = "Nvidia"
-    case appFree = "手游免费"
-    case appGrossing = "手游畅销"
-    case steam = "Steam"
+    case news = "新闻动态"
     case weibo = "微博"
     case zhihu = "知乎"
+    case stock = "股市"
+
+    var id: String { rawValue }
+}
+
+enum GameTab: String, CaseIterable, Identifiable {
+    case feed = "资讯"
+    case grossing = "畅销"
+    case steam = "Steam"
+
+    var id: String { rawValue }
+}
+
+enum NewsTab: String, CaseIterable, Identifiable {
+    case auto = "汽车"
+    case ai = "AI科技"
 
     var id: String { rawValue }
 }
@@ -17,10 +30,13 @@ struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
+    @State private var gameTab: GameTab = DiscoverView.initialGameTab
+    @State private var newsTab: NewsTab = DiscoverView.initialNewsTab
+
     @State private var games = NewsFeedViewModel(kind: .games)
-    @State private var nvidia = NewsFeedViewModel(kind: .nvidia)
+    @State private var autoNews = NewsFeedViewModel(kind: .autoNews)
+    @State private var aiNews = NewsFeedViewModel(kind: .aiTech)
     @State private var translations = TranslationStore()
-    @State private var appFree = AppRankViewModel(chart: .free)
     @State private var appGrossing = AppRankViewModel(chart: .grossing)
     @State private var steam = SteamViewModel()
     @State private var hotWeibo = HotListViewModel(source: .weibo)
@@ -28,24 +44,41 @@ struct DiscoverView: View {
 
     @State private var reading: ReadingLink?
 
-    // 允许 `-startSource steam` 直接打开某个来源，方便截图与调试
+    // 允许 `-startSource steam -startGame steam` 直接打开某个页，方便截图与调试
     private static var initialSource: DiscoverSource {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-startSource"),
               arguments.index(after: index) < arguments.endIndex else {
             return .games
         }
-        let raw = arguments[arguments.index(after: index)]
-        switch raw {
+        switch arguments[arguments.index(after: index)] {
         case "games": return .games
-        case "nvidia": return .nvidia
-        case "appFree": return .appFree
-        case "appGrossing": return .appGrossing
-        case "steam": return .steam
+        case "news": return .news
         case "weibo": return .weibo
         case "zhihu": return .zhihu
+        case "stock": return .stock
         default: return .games
         }
+    }
+
+    private static var initialGameTab: GameTab {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-startGame"),
+           arguments.index(after: index) < arguments.endIndex,
+           let tab = GameTab(rawValue: arguments[arguments.index(after: index)]) {
+            return tab
+        }
+        return .feed
+    }
+
+    private static var initialNewsTab: NewsTab {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-startNews"),
+           arguments.index(after: index) < arguments.endIndex,
+           let tab = NewsTab(rawValue: arguments[arguments.index(after: index)]) {
+            return tab
+        }
+        return .auto
     }
 
     var body: some View {
@@ -74,6 +107,12 @@ struct DiscoverView: View {
             .onChange(of: source) { _, _ in
                 Task { await loadCurrent(force: false) }
             }
+            .onChange(of: gameTab) { _, _ in
+                Task { await loadCurrent(force: false) }
+            }
+            .onChange(of: newsTab) { _, _ in
+                Task { await loadCurrent(force: false) }
+            }
             .sheet(item: $reading) { link in
                 SafariView(url: link.url)
                     .ignoresSafeArea()
@@ -86,7 +125,7 @@ struct DiscoverView: View {
             Text("发现")
                 .font(.gmDisplay)
                 .foregroundStyle(Theme.textPrimary)
-            Text("游戏资讯、榜单和热搜")
+            Text("资讯、榜单、热搜和行情")
                 .font(.gmMeta)
                 .foregroundStyle(Theme.secondaryText)
         }
@@ -94,36 +133,25 @@ struct DiscoverView: View {
         .padding(.top, Space.xs)
     }
 
-    // MARK: - 每个来源的附加控件
+    // MARK: - 二级页签
 
     @ViewBuilder
     private var controls: some View {
         switch source {
         case .games:
-            EmptyView()
+            ChipBar(items: GameTab.allCases, title: { $0.rawValue }, selection: $gameTab)
 
-        case .nvidia:
-            infoLine(icon: "cpu", text: "英伟达相关新闻 · Hacker News")
-
-        case .steam:
-            Picker("分类", selection: Binding(
-                get: { steam.selected },
-                set: { steam.selected = $0 }
-            )) {
-                ForEach(SteamCategory.allCases) { category in
-                    Text(category.rawValue).tag(category)
-                }
-            }
-            .pickerStyle(.segmented)
-
-        case .appFree, .appGrossing:
-            infoLine(icon: "globe.asia.australia.fill", text: "App Store \(regionName) · 游戏类")
+        case .news:
+            ChipBar(items: NewsTab.allCases, title: { $0.rawValue }, selection: $newsTab)
 
         case .weibo:
             infoLine(icon: "flame.fill", text: "微博实时热搜榜")
 
         case .zhihu:
             infoLine(icon: "flame.fill", text: "知乎热榜 · 每小时更新")
+
+        case .stock:
+            EmptyView()
         }
     }
 
@@ -131,7 +159,7 @@ struct DiscoverView: View {
     private var lastUpdatedLine: some View {
         if let updated = activeLastUpdated {
             Text("更新于 \(Format.relative(updated))")
-                .font(.system(size: 10))
+                .font(.gmMeta)
                 .foregroundStyle(Theme.tertiaryText)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -139,20 +167,27 @@ struct DiscoverView: View {
 
     private var activeLastUpdated: Date? {
         switch source {
-        case .games: return games.lastUpdated
-        case .nvidia: return nvidia.lastUpdated
-        case .appFree: return appFree.lastUpdated
-        case .appGrossing: return appGrossing.lastUpdated
-        case .steam: return steam.lastUpdated
-        case .weibo: return hotWeibo.lastUpdated
-        case .zhihu: return hotZhihu.lastUpdated
+        case .games:
+            switch gameTab {
+            case .feed: return games.lastUpdated
+            case .grossing: return appGrossing.lastUpdated
+            case .steam: return steam.lastUpdated
+            }
+        case .news:
+            return newsTab == .auto ? autoNews.lastUpdated : aiNews.lastUpdated
+        case .weibo:
+            return hotWeibo.lastUpdated
+        case .zhihu:
+            return hotZhihu.lastUpdated
+        case .stock:
+            return nil
         }
     }
 
     private func infoLine(icon: String, text: String) -> some View {
         HStack(spacing: Space.xs) {
             Image(systemName: icon)
-                .font(.system(size: 11))
+                .font(.system(size: 12))
                 .foregroundStyle(Theme.tertiaryText)
             Text(text)
                 .font(.gmMeta)
@@ -167,19 +202,22 @@ struct DiscoverView: View {
     private var content: some View {
         switch source {
         case .games:
-            newsContent(games)
-        case .nvidia:
-            newsContent(nvidia)
-        case .appFree:
-            appContent(appFree)
-        case .appGrossing:
-            appContent(appGrossing)
-        case .steam:
-            steamContent
+            switch gameTab {
+            case .feed:
+                newsContent(games)
+            case .grossing:
+                appContent(appGrossing)
+            case .steam:
+                steamContent
+            }
+        case .news:
+            newsContent(newsTab == .auto ? autoNews : aiNews)
         case .weibo:
             hotContent(hotWeibo)
         case .zhihu:
             hotContent(hotZhihu)
+        case .stock:
+            StockView()
         }
     }
 
@@ -215,6 +253,8 @@ struct DiscoverView: View {
             EmptyStateView(icon: "app.badge", title: "暂时没有榜单数据")
                 .card()
         } else {
+            infoLine(icon: "globe.asia.australia.fill", text: "App Store \(regionName) · 游戏类畅销榜")
+
             ForEach(vm.items) { item in
                 Button {
                     if let link = item.link { reading = ReadingLink(link) }
@@ -243,6 +283,19 @@ struct DiscoverView: View {
 
     @ViewBuilder
     private var steamContent: some View {
+        Picker("分类", selection: Binding(
+            get: { steam.selected },
+            set: { steam.selected = $0 }
+        )) {
+            ForEach(SteamCategory.allCases) { category in
+                Text(category.rawValue).tag(category)
+            }
+        }
+        .pickerStyle(.segmented)
+        .onChange(of: steam.selected) { _, _ in
+            Task { await steam.load(region: settings.steamRegion, force: true) }
+        }
+
         if steam.isLoading && steam.items.isEmpty {
             LoadingView().card()
         } else if let error = steam.errorMessage, steam.items.isEmpty {
@@ -360,19 +413,27 @@ struct DiscoverView: View {
     private func loadCurrent(force: Bool) async {
         switch source {
         case .games:
-            await games.load(force: force)
-        case .nvidia:
-            await nvidia.load(force: force)
-        case .appFree:
-            await appFree.load(region: settings.appStoreRegion, force: force)
-        case .appGrossing:
-            await appGrossing.load(region: settings.appStoreRegion, force: force)
-        case .steam:
-            await steam.load(region: settings.steamRegion, force: force)
+            switch gameTab {
+            case .feed:
+                await games.load(force: force)
+            case .grossing:
+                await appGrossing.load(region: settings.appStoreRegion, force: force)
+            case .steam:
+                await steam.load(region: settings.steamRegion, force: force)
+            }
+        case .news:
+            switch newsTab {
+            case .auto:
+                await autoNews.load(force: force)
+            case .ai:
+                await aiNews.load(force: force)
+            }
         case .weibo:
             await hotWeibo.load(force: force)
         case .zhihu:
             await hotZhihu.load(force: force)
+        case .stock:
+            break
         }
     }
 }
@@ -413,7 +474,7 @@ private struct NewsCard: View {
                         .multilineTextAlignment(.leading)
                         .lineLimit(8)
                     Text("由 DeepSeek 翻译")
-                        .font(.system(size: 10))
+                        .font(.gmMeta)
                         .foregroundStyle(Theme.tertiaryText)
                 } else {
                     Text(item.title)
@@ -468,10 +529,10 @@ private struct NewsCard: View {
                         .controlSize(.mini)
                 } else if store.didFail(item.id) {
                     Text("重试")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                 } else {
                     Text(showTranslation ? "原文" : "翻译")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                 }
             }
             .foregroundStyle(store.didFail(item.id) ? Color.orange : Theme.accentAlt)

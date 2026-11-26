@@ -202,6 +202,54 @@ enum NewsService {
         try await fetchTopicNews(query: "Nvidia")
     }
 
+    /// 新浪科技滚动新闻（含汽车、智驾等内容，中文自媒体/门户混合）
+    static func fetchSinaTechNews() async throws -> [NewsItem] {
+        guard let url = URL(string: "https://feed.mix.sina.com.cn/api/roll/get?pageid=153&lid=2515&num=30&page=1") else {
+            throw NewsError.badURL
+        }
+        let data = try await HTTP.get(url, timeout: 20)
+
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let result = root["result"] as? [String: Any],
+              let rows = result["data"] as? [[String: Any]] else {
+            throw NewsError.empty
+        }
+
+        let items: [NewsItem] = rows.compactMap { row in
+            guard let rawTitle = row["title"] as? String else { return nil }
+            // 新浪有些标题自带一层引号
+            let title = rawTitle.trimmingCharacters(in: CharacterSet(charactersIn: "\" ").union(.whitespacesAndNewlines))
+            guard !title.isEmpty else { return nil }
+
+            var date: Date?
+            if let stamp = row["intime"] as? String, let seconds = Double(stamp) {
+                date = Date(timeIntervalSince1970: seconds)
+            } else if let stamp = row["ctime"] as? String, let seconds = Double(stamp) {
+                date = Date(timeIntervalSince1970: seconds)
+            }
+
+            var image: URL?
+            if let images = row["img"] as? [String], let first = images.first {
+                image = URL(string: first)
+            }
+
+            let media = (row["media_name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "新浪科技"
+            let intro = HTMLText.plain((row["intro"] as? String) ?? "")
+
+            return NewsItem(
+                title: title,
+                summary: String(intro.prefix(220)),
+                link: (row["url"] as? String).flatMap { URL(string: $0) },
+                source: media,
+                publishedAt: date,
+                imageURL: image
+            )
+        }
+
+        if items.isEmpty { throw NewsError.empty }
+        return dedupeAndSort(items, limit: 40)
+    }
+
     static func fetchFeed(urlString: String, source: String) async throws -> [NewsItem] {
         guard let url = URL(string: urlString) else { throw NewsError.badURL }
         let data = try await HTTP.get(url, accept: "application/rss+xml, application/xml, text/xml, */*", timeout: 20)
@@ -294,6 +342,8 @@ final class NewsFeedViewModel {
         case games
         case llm
         case nvidia
+        case autoNews
+        case aiTech
     }
 
     let kind: Kind
@@ -313,7 +363,7 @@ final class NewsFeedViewModel {
     func load(keywords: String = "LLM", force: Bool = false) async {
         let cacheMatches: Bool
         switch kind {
-        case .games, .nvidia:
+        case .games, .nvidia, .autoNews, .aiTech:
             cacheMatches = true
         case .llm:
             cacheMatches = (loadedKeywords == keywords)
@@ -356,6 +406,18 @@ final class NewsFeedViewModel {
             } catch {
                 failure = "加载失败：\(FriendlyError.text(error))"
             }
+        case .autoNews:
+            do {
+                loaded = try await NewsService.fetchSinaTechNews()
+            } catch {
+                failure = "加载失败：\(FriendlyError.text(error))"
+            }
+        case .aiTech:
+            do {
+                loaded = try await NewsService.fetchFeed(urlString: "https://www.qbitai.com/feed", source: "量子位")
+            } catch {
+                failure = "加载失败：\(FriendlyError.text(error))"
+            }
         }
 
         guard token == loadToken else { return }
@@ -376,6 +438,8 @@ final class NewsFeedViewModel {
         switch kind {
         case .games: return "news.games"
         case .nvidia: return "news.nvidia"
+        case .autoNews: return "news.auto"
+        case .aiTech: return "news.aitech"
         case .llm: return "news.llm.\(keywords.lowercased())"
         }
     }
