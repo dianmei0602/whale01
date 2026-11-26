@@ -61,7 +61,7 @@ struct SettingsView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(hit.place.name)
                                         .font(.footnote.weight(.medium))
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Theme.textPrimary)
                                     if !hit.subtitle.isEmpty {
                                         Text(hit.subtitle)
                                             .font(.caption2)
@@ -107,9 +107,9 @@ struct SettingsView: View {
                             .autocorrectionDisabled()
                     }
                 } header: {
-                    Text("AI Agent 资讯")
+                    Text("AI 资讯")
                 } footer: {
-                    Text("会在 Hacker News 中搜索这个关键词，另外固定抓取 Hugging Face 博客。")
+                    Text("只在问助手「AI 圈有什么新东西」时用：拿它去搜 Hacker News，另外固定抓取 Hugging Face 博客。")
                         .font(.caption2)
                 }
 

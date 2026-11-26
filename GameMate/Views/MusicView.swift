@@ -89,7 +89,7 @@ struct MusicView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(player.title.isEmpty ? "未在播放" : player.title)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                     Text(player.subtitle)
                         .font(.caption2)
@@ -104,7 +104,7 @@ struct MusicView: View {
                 } label: {
                     Image(systemName: "backward.fill")
                         .font(.system(size: 15))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.textPrimary)
                 }
                 .buttonStyle(.plain)
 
@@ -124,7 +124,7 @@ struct MusicView: View {
                 } label: {
                     Image(systemName: "forward.fill")
                         .font(.system(size: 15))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.textPrimary)
                 }
                 .buttonStyle(.plain)
             }
@@ -303,7 +303,7 @@ struct MusicView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title ?? "未知歌曲")
                     .font(.gmBody.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 Text(item.artist ?? "未知艺人")
                     .font(.gmMeta)
@@ -353,7 +353,7 @@ struct MusicView: View {
                         .foregroundStyle(Theme.tertiaryText)
                 }
                 .font(.gmSection)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.textPrimary)
                 .card(padding: Space.m)
             }
             .buttonStyle(.plain)
@@ -402,7 +402,7 @@ struct MusicView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(ImportedMusicStore.displayName(url))
                     .font(.gmBody.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 Text(ImportedMusicStore.fileSize(url))
                     .font(.gmMeta)

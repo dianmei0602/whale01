@@ -123,7 +123,7 @@ struct AssistantView: View {
                 .foregroundStyle(Theme.tertiaryText)
             Text("还没有配置 DeepSeek API Key")
                 .font(.gmSection)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.textPrimary)
             Text("填好 Key 就能直接问我天气、榜单、资讯，还能让我帮你记待办")
                 .font(.gmMeta)
                 .foregroundStyle(Theme.secondaryText)
@@ -147,7 +147,7 @@ struct AssistantView: View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text("可以这样问我")
                 .font(.gmSection)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.textPrimary)
             ForEach(hints, id: \.self) { hint in
                 HStack(spacing: Space.s) {
                     Image(systemName: "bubble.left")
@@ -192,7 +192,7 @@ struct AssistantView: View {
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 3) {
             Text(message.text)
                 .font(.gmBody)
-                .foregroundStyle(.white)
+                .foregroundStyle(message.role == .user ? Color.white : Theme.textPrimary)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, Space.m)
                 .padding(.vertical, Space.s)
@@ -217,7 +217,7 @@ struct AssistantView: View {
             avatar(icon: "sparkles", tint: Theme.accent)
             Text(model.streamingText)
                 .font(.gmBody)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.textPrimary)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, Space.m)
                 .padding(.vertical, Space.s)
@@ -311,7 +311,7 @@ struct AssistantView: View {
                     } label: {
                         Text(recognizer.isRecording ? "正在听… 点一下结束" : "点一下说话")
                             .font(.gmBody.weight(.medium))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(recognizer.isRecording ? Color.white : Theme.textPrimary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, Space.s)
                             .background(

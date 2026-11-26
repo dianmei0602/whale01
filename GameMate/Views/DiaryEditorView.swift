@@ -51,7 +51,7 @@ struct DiaryEditorView: View {
                         Text("语音输入")
                     }
                     .font(.gmSection)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.textPrimary)
                     .padding(.horizontal, Space.m)
                     .padding(.vertical, Space.s)
                     .background(Capsule().fill(Theme.cardHigh))

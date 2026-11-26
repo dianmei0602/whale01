@@ -5,7 +5,6 @@ struct DashboardView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
     @Environment(AudioPlayerService.self) private var player
-    @Environment(\.openURL) private var openURL
 
     private enum SheetTarget: String, Identifiable {
         case settings
@@ -18,7 +17,8 @@ struct DashboardView: View {
     @State private var weather = WeatherViewModel()
     @State private var steam = SteamViewModel()
     @State private var news = NewsFeedViewModel(kind: .games)
-    @State private var llmNews = NewsFeedViewModel(kind: .llm)
+    @State private var hotWeibo = HotListViewModel(source: .weibo)
+    @State private var reading: ReadingLink?
     @State private var sheet: SheetTarget? = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
 
     var body: some View {
@@ -53,6 +53,10 @@ struct DashboardView: View {
                     MusicView()
                 }
             }
+            .sheet(item: $reading) { link in
+                SafariView(url: link.url)
+                    .ignoresSafeArea()
+            }
         }
         .task {
             await refreshAll()
@@ -86,7 +90,7 @@ struct DashboardView: View {
                     .foregroundStyle(Theme.secondaryText)
                 Text("今天玩点什么")
                     .font(.gmDisplay)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.textPrimary)
             }
             Spacer()
             Button {
@@ -94,7 +98,7 @@ struct DashboardView: View {
             } label: {
                 Image(systemName: "music.note")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.textPrimary)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(Theme.cardHigh))
             }
@@ -105,7 +109,7 @@ struct DashboardView: View {
             } label: {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.textPrimary)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(Theme.cardHigh))
             }
@@ -128,7 +132,7 @@ struct DashboardView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(player.title.isEmpty ? "正在播放" : player.title)
                             .font(.gmMeta.weight(.semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.textPrimary)
                             .lineLimit(1)
                         Text(player.subtitle)
                             .font(.gmMeta)
@@ -353,7 +357,7 @@ struct DashboardView: View {
                                         .foregroundStyle(item.priority.color)
                                     Text(item.title)
                                         .font(.gmBody)
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Theme.textPrimary)
                                         .lineLimit(1)
                                     Spacer(minLength: Space.s)
                                     if let due = item.dueDate {
@@ -403,7 +407,7 @@ struct DashboardView: View {
                     ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                         GroupRow(showDivider: index < rows.count - 1) {
                             Button {
-                                if let link = row.link { openURL(link) }
+                                if let link = row.link { reading = ReadingLink(link) }
                             } label: {
                                 HStack(spacing: Space.m) {
                                     Image(systemName: row.icon)
@@ -413,7 +417,7 @@ struct DashboardView: View {
                                         .background(Circle().fill(row.tint.opacity(0.14)))
                                     Text(row.title)
                                         .font(.gmBody.weight(.medium))
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Theme.textPrimary)
                                         .lineLimit(1)
                                     Spacer(minLength: Space.s)
                                     Text(row.detail)
@@ -439,7 +443,7 @@ struct DashboardView: View {
     }
 
     private var highlightFailed: Bool {
-        news.errorMessage != nil && llmNews.errorMessage != nil && steam.errorMessage != nil
+        news.errorMessage != nil && hotWeibo.errorMessage != nil && steam.errorMessage != nil
     }
 
     private var highlightRows: [HighlightRow] {
@@ -457,14 +461,14 @@ struct DashboardView: View {
             )
         }
 
-        if let item = llmNews.items.first {
+        if let topic = hotWeibo.topics.first {
             rows.append(
                 HighlightRow(
-                    icon: "cpu",
-                    tint: Theme.accent,
-                    title: item.title,
-                    detail: item.source,
-                    link: item.link
+                    icon: "flame.fill",
+                    tint: Color(red: 1.0, green: 0.42, blue: 0.35),
+                    title: topic.title,
+                    detail: "微博热搜 第 \(topic.rank) 名",
+                    link: topic.link
                 )
             )
         }
@@ -493,10 +497,10 @@ struct DashboardView: View {
         let weatherTask = Task { await weather.load(place: settings.place) }
         let steamTask = Task { await steam.load(region: settings.steamRegion) }
         let newsTask = Task { await news.load() }
-        let llmTask = Task { await llmNews.load(keywords: settings.aiKeywords) }
+        let hotTask = Task { await hotWeibo.load() }
         _ = await weatherTask.value
         _ = await steamTask.value
         _ = await newsTask.value
-        _ = await llmTask.value
+        _ = await hotTask.value
     }
 }

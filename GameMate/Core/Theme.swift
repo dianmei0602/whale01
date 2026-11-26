@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum Space {
     static let xs: CGFloat = 4
@@ -18,27 +19,34 @@ extension Font {
     static let gmMeta = Font.system(size: 12)
 }
 
+/// 全部使用系统语义色，浅色/深色随系统切换；强调色是系统蓝，不用紫。
 enum Theme {
-    static let accent = Color(red: 0.451, green: 0.361, blue: 1.0)
-    static let accentAlt = Color(red: 0.153, green: 0.804, blue: 0.863)
-    static let bg = Color(red: 0.039, green: 0.047, blue: 0.071)
-    static let card = Color(red: 0.078, green: 0.094, blue: 0.133)
-    static let cardHigh = Color(red: 0.118, green: 0.141, blue: 0.192)
-    static let stroke = Color.white.opacity(0.08)
-    static let secondaryText = Color.white.opacity(0.62)
-    static let tertiaryText = Color.white.opacity(0.4)
+    static let accent = Color(red: 0.00, green: 0.48, blue: 1.00)
+    static let accentAlt = Color(red: 0.09, green: 0.60, blue: 0.57)
+
+    static let bg = Color(uiColor: .systemGroupedBackground)
+    static let card = Color(uiColor: .secondarySystemGroupedBackground)
+    static let cardHigh = Color(uiColor: .tertiarySystemGroupedBackground)
+    static let stroke = Color(uiColor: .separator)
+
+    /// 卡片正文
+    static let textPrimary = Color.primary
+    /// 次要说明
+    static let secondaryText = Color.secondary
+    /// 时间戳之类的弱信息
+    static let tertiaryText = Color(uiColor: .tertiaryLabel)
+
+    /// 固定深色的彩色底上用白字，别再叠 opacity 到看不清
+    static let onColorCard = Color.white
 
     static var gradient: LinearGradient {
-        LinearGradient(
-            colors: [accent, accentAlt],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+        LinearGradient(colors: [accent, accentAlt], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
+    /// 天气卡这类「彩色大卡」在浅色下也保持深底白字
     static var cardGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(red: 0.20, green: 0.16, blue: 0.52), Color(red: 0.07, green: 0.35, blue: 0.45)],
+            colors: [Color(red: 0.10, green: 0.29, blue: 0.54), Color(red: 0.05, green: 0.47, blue: 0.54)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -46,17 +54,19 @@ enum Theme {
 }
 
 struct AppBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         ZStack {
             Theme.bg
             RadialGradient(
-                colors: [Theme.accent.opacity(0.30), Color.clear],
+                colors: [Theme.accent.opacity(scheme == .dark ? 0.18 : 0.06), .clear],
                 center: .topLeading,
                 startRadius: 0,
                 endRadius: 420
             )
             RadialGradient(
-                colors: [Theme.accentAlt.opacity(0.18), Color.clear],
+                colors: [Theme.accentAlt.opacity(scheme == .dark ? 0.12 : 0.04), .clear],
                 center: .bottomTrailing,
                 startRadius: 0,
                 endRadius: 520
@@ -79,7 +89,7 @@ struct CardStyle: ViewModifier {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Theme.stroke, lineWidth: 1)
+                    .strokeBorder(Theme.stroke.opacity(0.6), lineWidth: 1)
             )
     }
 }

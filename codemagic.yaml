@@ -116,7 +116,7 @@ workflows:
             echo "captured $TAB"
           done
 
-          for SRC in llm nvidia appFree steam weibo; do
+          for SRC in games nvidia appFree steam weibo zhihu; do
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
             xcrun simctl launch "$UDID" com.example.gamemate -startTab discover -startSource "$SRC"
             sleep 15

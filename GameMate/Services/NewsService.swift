@@ -155,10 +155,10 @@ final class RSSParser: NSObject, XMLParserDelegate {
 enum NewsService {
     private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
+    // 全部是中文自媒体/游戏媒体，英文源读起来太费劲
     private static let gameFeeds: [(url: String, source: String)] = [
-        ("https://www.gamespot.com/feeds/news/", "GameSpot"),
-        ("https://www.pcgamer.com/rss/", "PC Gamer"),
-        ("https://www.rockpapershotgun.com/feed", "RPS")
+        ("https://www.gcores.com/rss", "机核"),
+        ("https://www.yystv.cn/rss/feed", "游研社")
     ]
 
     static func fetchGameNews() async -> [NewsItem] {

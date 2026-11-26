@@ -46,7 +46,7 @@ struct DiarySectionView: View {
                 .foregroundStyle(Theme.accentAlt)
             Text(entry.text)
                 .font(.gmBody)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.textPrimary)
                 .multilineTextAlignment(.leading)
                 .lineLimit(4)
         }

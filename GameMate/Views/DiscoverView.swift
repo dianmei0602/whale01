@@ -3,7 +3,6 @@ import Foundation
 
 enum DiscoverSource: String, CaseIterable, Identifiable {
     case games = "游戏"
-    case llm = "大模型"
     case nvidia = "Nvidia"
     case appFree = "手游免费"
     case appGrossing = "手游畅销"
@@ -12,19 +11,13 @@ enum DiscoverSource: String, CaseIterable, Identifiable {
     case zhihu = "知乎"
 
     var id: String { rawValue }
-
-    var isNews: Bool {
-        self == .games || self == .llm || self == .nvidia
-    }
 }
 
 struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
-    @Environment(\.openURL) private var openURL
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
     @State private var games = NewsFeedViewModel(kind: .games)
-    @State private var llm = NewsFeedViewModel(kind: .llm)
     @State private var nvidia = NewsFeedViewModel(kind: .nvidia)
     @State private var translations = TranslationStore()
     @State private var appFree = AppRankViewModel(chart: .free)
@@ -33,8 +26,6 @@ struct DiscoverView: View {
     @State private var hotWeibo = HotListViewModel(source: .weibo)
     @State private var hotZhihu = HotListViewModel(source: .zhihu)
 
-    @State private var keywordDraft = ""
-    @State private var showKeywordEditor = false
     @State private var reading: ReadingLink?
 
     // 允许 `-startSource steam` 直接打开某个来源，方便截图与调试
@@ -47,7 +38,6 @@ struct DiscoverView: View {
         let raw = arguments[arguments.index(after: index)]
         switch raw {
         case "games": return .games
-        case "llm": return .llm
         case "nvidia": return .nvidia
         case "appFree": return .appFree
         case "appGrossing": return .appGrossing
@@ -62,18 +52,19 @@ struct DiscoverView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.m) {
+                    header
                     ChipBar(items: DiscoverSource.allCases, title: { $0.rawValue }, selection: $source)
                     controls
                     lastUpdatedLine
                     content
                 }
                 .padding(.horizontal, Space.l)
+                .padding(.top, Space.s)
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())
-            .navigationTitle("发现")
-            .navigationBarTitleDisplayMode(.large)
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable {
                 await loadCurrent(force: true)
             }
@@ -83,22 +74,24 @@ struct DiscoverView: View {
             .onChange(of: source) { _, _ in
                 Task { await loadCurrent(force: false) }
             }
-            .alert("大模型关键词", isPresented: $showKeywordEditor) {
-                TextField("例如 LLM, GPT, Gemini", text: $keywordDraft)
-                Button("取消", role: .cancel) {}
-                Button("保存") {
-                    settings.aiKeywords = keywordDraft
-                    settings.save()
-                    Task { await llm.load(keywords: keywordDraft, force: true) }
-                }
-            } message: {
-                Text("会拿去搜索 Hacker News 的相关讨论")
-            }
             .sheet(item: $reading) { link in
                 SafariView(url: link.url)
                     .ignoresSafeArea()
             }
         }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("发现")
+                .font(.gmDisplay)
+                .foregroundStyle(Theme.textPrimary)
+            Text("游戏资讯、榜单和热搜")
+                .font(.gmMeta)
+                .foregroundStyle(Theme.secondaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, Space.xs)
     }
 
     // MARK: - 每个来源的附加控件
@@ -108,26 +101,6 @@ struct DiscoverView: View {
         switch source {
         case .games:
             EmptyView()
-
-        case .llm:
-            HStack(spacing: Space.s) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiaryText)
-                Text(settings.aiKeywords)
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.secondaryText)
-                    .lineLimit(1)
-                Spacer()
-                Button("修改") {
-                    keywordDraft = settings.aiKeywords
-                    showKeywordEditor = true
-                }
-                .font(.gmSection)
-                .foregroundStyle(Theme.accentAlt)
-                .buttonStyle(.plain)
-            }
-            .card(padding: Space.m)
 
         case .nvidia:
             infoLine(icon: "cpu", text: "英伟达相关新闻 · Hacker News")
@@ -167,7 +140,6 @@ struct DiscoverView: View {
     private var activeLastUpdated: Date? {
         switch source {
         case .games: return games.lastUpdated
-        case .llm: return llm.lastUpdated
         case .nvidia: return nvidia.lastUpdated
         case .appFree: return appFree.lastUpdated
         case .appGrossing: return appGrossing.lastUpdated
@@ -196,8 +168,6 @@ struct DiscoverView: View {
         switch source {
         case .games:
             newsContent(games)
-        case .llm:
-            newsContent(llm)
         case .nvidia:
             newsContent(nvidia)
         case .appFree:
@@ -219,7 +189,7 @@ struct DiscoverView: View {
             LoadingView().card()
         } else if let error = vm.errorMessage, vm.items.isEmpty {
             ErrorCard(message: error) {
-                Task { await vm.load(keywords: settings.aiKeywords, force: true) }
+                Task { await vm.load(force: true) }
             }
         } else if vm.items.isEmpty {
             EmptyStateView(icon: "newspaper", title: "暂时没有内容", message: "下拉可以重新加载")
@@ -247,7 +217,7 @@ struct DiscoverView: View {
         } else {
             ForEach(vm.items) { item in
                 Button {
-                    if let link = item.link { openURL(link) }
+                    if let link = item.link { reading = ReadingLink(link) }
                 } label: {
                     HStack(spacing: Space.m) {
                         RankBadge(rank: item.rank)
@@ -255,7 +225,7 @@ struct DiscoverView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.name)
                                 .font(.gmBody.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.textPrimary)
                                 .lineLimit(1)
                             Text(item.developer)
                                 .font(.gmMeta)
@@ -286,7 +256,7 @@ struct DiscoverView: View {
             ForEach(steam.items) { item in
                 Button {
                     if let url = URL(string: "https://store.steampowered.com/app/\(item.id)") {
-                        openURL(url)
+                        reading = ReadingLink(url)
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: Space.s) {
@@ -295,7 +265,7 @@ struct DiscoverView: View {
                             RankBadge(rank: item.rank)
                             Text(item.name)
                                 .font(.gmBody.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.textPrimary)
                                 .lineLimit(1)
                             Spacer(minLength: Space.xs)
                             steamPrice(item)
@@ -342,7 +312,7 @@ struct DiscoverView: View {
         } else {
             ForEach(vm.topics) { topic in
                 Button {
-                    if let link = topic.link { openURL(link) }
+                    if let link = topic.link { reading = ReadingLink(link) }
                 } label: {
                     HStack(alignment: .top, spacing: Space.m) {
                         RankBadge(rank: topic.rank)
@@ -350,7 +320,7 @@ struct DiscoverView: View {
                             HStack(alignment: .top, spacing: 6) {
                                 Text(topic.title)
                                     .font(.gmBody.weight(.medium))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(Theme.textPrimary)
                                     .multilineTextAlignment(.leading)
                                     .lineLimit(2)
                                 if let badge = topic.badge {
@@ -391,8 +361,6 @@ struct DiscoverView: View {
         switch source {
         case .games:
             await games.load(force: force)
-        case .llm:
-            await llm.load(keywords: settings.aiKeywords, force: force)
         case .nvidia:
             await nvidia.load(force: force)
         case .appFree:
@@ -441,7 +409,7 @@ private struct NewsCard: View {
                 if showTranslation, let translated {
                     Text(translated)
                         .font(.gmBody.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.textPrimary)
                         .multilineTextAlignment(.leading)
                         .lineLimit(8)
                     Text("由 DeepSeek 翻译")
@@ -450,7 +418,7 @@ private struct NewsCard: View {
                 } else {
                     Text(item.title)
                         .font(.gmBody.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.textPrimary)
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
 

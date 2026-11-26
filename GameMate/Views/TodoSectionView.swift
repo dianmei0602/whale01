@@ -39,7 +39,7 @@ struct TodoSectionView: View {
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Text("\(todos.active.count)")
                     .font(.gmDisplay)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.textPrimary)
                 Text("件待办进行中")
                     .font(.gmBody)
                     .foregroundStyle(Theme.secondaryText)
@@ -52,7 +52,7 @@ struct TodoSectionView: View {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.white.opacity(0.08))
+                        .fill(Color(uiColor: .tertiarySystemFill))
                     Capsule()
                         .fill(Theme.gradient)
                         .frame(width: max(0, geometry.size.width * progress))
@@ -139,7 +139,7 @@ struct TodoSectionView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title)
                     .font(.gmBody)
-                    .foregroundStyle(item.isDone ? Theme.tertiaryText : .white)
+                    .foregroundStyle(item.isDone ? Theme.tertiaryText : Theme.textPrimary)
                     .strikethrough(item.isDone, color: Theme.tertiaryText)
                     .lineLimit(2)
 

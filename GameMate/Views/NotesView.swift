@@ -62,6 +62,7 @@ struct NotesView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.m) {
+                    header
                     ChipBar(items: Segment.allCases, title: { $0.title }, selection: $segment)
 
                     switch segment {
@@ -88,30 +89,12 @@ struct NotesView: View {
                     }
                 }
                 .padding(.horizontal, Space.l)
+                .padding(.top, Space.s)
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())
-            .navigationTitle("记事")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        editor = .voice
-                    } label: {
-                        Image(systemName: "mic.fill")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        editor = (segment == .todos) ? .newTodo : .newDiary
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $editor) { target in
                 switch target {
                 case .newTodo:
@@ -129,6 +112,36 @@ struct NotesView: View {
                 }
             }
         }
+    }
+
+    // MARK: - 顶部
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("记事")
+                    .font(.gmDisplay)
+                    .foregroundStyle(Theme.textPrimary)
+                Text(segment == .todos ? "说一句，就多一条待办" : "说一段，记成今天的日记")
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            Spacer(minLength: Space.s)
+            headerButton(icon: "mic.fill") { editor = .voice }
+            headerButton(icon: "plus") { editor = (segment == .todos) ? .newTodo : .newDiary }
+        }
+        .padding(.top, Space.xs)
+    }
+
+    private func headerButton(icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(Theme.cardHigh))
+        }
+        .buttonStyle(.plain)
     }
 
     private var voiceHint: String {
@@ -158,7 +171,7 @@ struct NotesView: View {
                     .background(Circle().fill(Theme.accentAlt.opacity(0.15)))
                 Text(headline)
                     .font(.gmSection)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.textPrimary)
                 Spacer()
             }
             Text(detail)

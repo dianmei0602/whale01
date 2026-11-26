@@ -17,7 +17,7 @@ struct VoiceInputSheet: View {
             HStack {
                 Text("语音输入")
                     .font(.gmTitle)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.textPrimary)
                 Spacer()
                 Button {
                     dismiss()
@@ -49,7 +49,7 @@ struct VoiceInputSheet: View {
             ScrollView {
                 Text(transcript.isEmpty ? hint : transcript)
                     .font(.gmBody)
-                    .foregroundStyle(transcript.isEmpty ? Theme.tertiaryText : Color.white)
+                    .foregroundStyle(transcript.isEmpty ? Theme.tertiaryText : Theme.textPrimary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, Space.s)
@@ -74,7 +74,7 @@ struct VoiceInputSheet: View {
             } label: {
                 Text(recognizer.isRecording ? "点一下结束" : "点一下开始")
                     .font(.gmSection)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(recognizer.isRecording ? Color.white : Theme.textPrimary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Space.m)
                     .background(
@@ -102,7 +102,7 @@ struct VoiceInputSheet: View {
                     dismiss()
                 }
                 .font(.gmSection)
-                .foregroundStyle(.white)
+                .foregroundStyle(transcript.isEmpty ? Theme.textPrimary : Color.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Space.s)
                 .background(Capsule().fill(transcript.isEmpty ? Theme.cardHigh : Theme.accentAlt))
