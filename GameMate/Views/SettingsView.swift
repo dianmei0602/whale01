@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(SettingsStore.self) private var settings
+    @Environment(TodoStore.self) private var todos
+    @Environment(DiaryStore.self) private var diary
     @Environment(\.dismiss) private var dismiss
 
     @State private var query = ""
@@ -32,6 +34,26 @@ struct SettingsView: View {
                     Text("外观")
                 } footer: {
                     Text("默认跟随系统的浅色/深色。")
+                        .font(.caption2)
+                }
+
+                Section {
+                    Toggle("早间简报", isOn: briefBinding(\.morningBrief))
+                        .font(.footnote)
+                    if settings.morningBrief {
+                        DatePicker("时间", selection: timeBinding(\.morningMinutes), displayedComponents: .hourAndMinute)
+                            .font(.footnote)
+                    }
+                    Toggle("晚间回顾", isOn: briefBinding(\.eveningBrief))
+                        .font(.footnote)
+                    if settings.eveningBrief {
+                        DatePicker("时间", selection: timeBinding(\.eveningMinutes), displayedComponents: .hourAndMinute)
+                            .font(.footnote)
+                    }
+                } header: {
+                    Text("主动提醒")
+                } footer: {
+                    Text("安静地提醒一次，不打扰。文案在你打开 App 时按当时的数据生成——一整天没打开的话，条数会停在最后一次打开时。")
                         .font(.caption2)
                 }
 
@@ -199,6 +221,27 @@ struct SettingsView: View {
                         }
                     }
 
+                    HStack {
+                        Text("怎么称呼你")
+                            .font(.footnote)
+                        Spacer()
+                        TextField("留空就不称呼", text: settings.binding(\.assistantName))
+                            .font(.footnote)
+                            .multilineTextAlignment(.trailing)
+                            .autocorrectionDisabled()
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("语气")
+                            .font(.footnote)
+                        Picker("语气", selection: settings.binding(\.assistantTone)) {
+                            ForEach(AssistantTone.allCases) { tone in
+                                Text(tone.title).tag(tone)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+
                     if memoryFacts.isEmpty {
                         Text("助手还没有记住任何信息，你可以直接说「记住我不吃辣」")
                             .font(.caption2)
@@ -341,6 +384,33 @@ struct SettingsView: View {
                 .foregroundStyle(Theme.tertiaryText)
         }
         .padding(.vertical, 1)
+    }
+
+    private func briefBinding(_ keyPath: ReferenceWritableKeyPath<SettingsStore, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { settings[keyPath: keyPath] },
+            set: { newValue in
+                settings[keyPath: keyPath] = newValue
+                settings.save()
+                Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
+            }
+        )
+    }
+
+    /// 提醒时间存成「一天里的第几分钟」，界面上用 DatePicker 表示
+    private func timeBinding(_ keyPath: ReferenceWritableKeyPath<SettingsStore, Int>) -> Binding<Date> {
+        Binding(
+            get: {
+                let minutes = settings[keyPath: keyPath]
+                return Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
+            },
+            set: { newValue in
+                let components = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+                settings[keyPath: keyPath] = (components.hour ?? 8) * 60 + (components.minute ?? 0)
+                settings.save()
+                Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
+            }
+        )
     }
 
     private func saveAssistantKey() {

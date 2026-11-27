@@ -11,6 +11,11 @@ struct RootView: View {
 
     @State private var selection: Tab = RootView.initialTab
 
+    @Environment(SettingsStore.self) private var settings
+    @Environment(TodoStore.self) private var todos
+    @Environment(DiaryStore.self) private var diary
+    @Environment(\.scenePhase) private var scenePhase
+
     // 允许 `-startTab assistant` 直接打开指定页签，方便截图与调试
     private static var initialTab: Tab {
         let arguments = ProcessInfo.processInfo.arguments
@@ -44,5 +49,12 @@ struct RootView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .tint(Theme.accent)
         .sensoryFeedback(.selection, trigger: selection)
+        .task {
+            await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
+        }
     }
 }

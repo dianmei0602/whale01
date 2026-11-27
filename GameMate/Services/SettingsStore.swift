@@ -37,6 +37,30 @@ struct RegionOption: Identifiable, Hashable {
 
 @MainActor
 @Observable
+enum AssistantTone: String, CaseIterable, Identifiable {
+    case concise
+    case warm
+    case chatty
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .concise: return "简洁"
+        case .warm: return "温和"
+        case .chatty: return "话多"
+        }
+    }
+
+    var instruction: String {
+        switch self {
+        case .concise: return "回答尽量短，一两句说清，不客套。"
+        case .warm: return "语气温和自然，像熟人聊天，有一点关心但不肉麻。"
+        case .chatty: return "可以多说两句，偶尔反问一句，别写成说明书。"
+        }
+    }
+}
+
 final class SettingsStore {
     private enum Keys {
         static let place = "gm.place.v1"
@@ -47,6 +71,12 @@ final class SettingsStore {
         static let githubSince = "gm.githubSince.v1"
         static let speakReplies = "gm.speakReplies.v1"
         static let appearance = "gm.appearance.v1"
+        static let morningBrief = "gm.morningBrief.v1"
+        static let morningMinutes = "gm.morningMinutes.v1"
+        static let eveningBrief = "gm.eveningBrief.v1"
+        static let eveningMinutes = "gm.eveningMinutes.v1"
+        static let assistantName = "gm.assistantName.v1"
+        static let assistantTone = "gm.assistantTone.v1"
     }
 
     var place: Place
@@ -57,6 +87,12 @@ final class SettingsStore {
     var githubSince: String
     var speakReplies: Bool
     var appearance: AppearanceMode
+    var morningBrief: Bool
+    var morningMinutes: Int
+    var eveningBrief: Bool
+    var eveningMinutes: Int
+    var assistantName: String
+    var assistantTone: AssistantTone
 
     init() {
         let defaults = UserDefaults.standard
@@ -73,6 +109,12 @@ final class SettingsStore {
         githubSince = defaults.string(forKey: Keys.githubSince) ?? "daily"
         speakReplies = defaults.object(forKey: Keys.speakReplies) as? Bool ?? true
         appearance = AppearanceMode(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
+        morningBrief = defaults.object(forKey: Keys.morningBrief) as? Bool ?? true
+        morningMinutes = defaults.object(forKey: Keys.morningMinutes) as? Int ?? 8 * 60
+        eveningBrief = defaults.object(forKey: Keys.eveningBrief) as? Bool ?? true
+        eveningMinutes = defaults.object(forKey: Keys.eveningMinutes) as? Int ?? 21 * 60 + 30
+        assistantName = defaults.string(forKey: Keys.assistantName) ?? ""
+        assistantTone = AssistantTone(rawValue: defaults.string(forKey: Keys.assistantTone) ?? "") ?? .warm
     }
 
     func save() {
@@ -85,6 +127,12 @@ final class SettingsStore {
         defaults.set(githubSince, forKey: Keys.githubSince)
         defaults.set(speakReplies, forKey: Keys.speakReplies)
         defaults.set(appearance.rawValue, forKey: Keys.appearance)
+        defaults.set(morningBrief, forKey: Keys.morningBrief)
+        defaults.set(morningMinutes, forKey: Keys.morningMinutes)
+        defaults.set(eveningBrief, forKey: Keys.eveningBrief)
+        defaults.set(eveningMinutes, forKey: Keys.eveningMinutes)
+        defaults.set(assistantName, forKey: Keys.assistantName)
+        defaults.set(assistantTone.rawValue, forKey: Keys.assistantTone)
     }
 
     func binding<T>(_ keyPath: ReferenceWritableKeyPath<SettingsStore, T>) -> Binding<T> {

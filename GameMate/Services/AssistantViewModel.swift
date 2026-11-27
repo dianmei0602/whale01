@@ -23,6 +23,8 @@ final class AssistantViewModel {
     private var turnStart = 0
     /// 每次发问前抓一份本地状态（时间/待办/日记），拼进提示词
     private var contextSnapshot = ""
+    /// 称呼与语气，跟着设置走
+    private var personaNote = ""
 
     private var systemPrompt: String {
         let base = """
@@ -38,6 +40,10 @@ final class AssistantViewModel {
 
         var prompt = base
 
+        if !personaNote.isEmpty {
+            prompt += "\n\n" + personaNote
+        }
+
         if !contextSnapshot.isEmpty {
             prompt += "\n\n此刻用户的状态（本地数据，仅供参考，不要逐条念出来，也不要假装知道得更多）：\n" + contextSnapshot
         }
@@ -50,8 +56,17 @@ final class AssistantViewModel {
         return prompt
     }
 
-    var hasAPIKey: Bool {
-        Self.currentAPIKey != nil
+    private func personaInstruction(_ settings: SettingsStore) -> String {
+        var parts: [String] = []
+        let name = settings.assistantName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty {
+            parts.append("称呼用户为「\(name)」。")
+        }
+        parts.append("语气要求：" + settings.assistantTone.instruction)
+        return parts.joined()
+    }
+
+    var hasAPIKey: Bool {        Self.currentAPIKey != nil
     }
 
     var hasSearchKey: Bool {
@@ -152,6 +167,7 @@ final class AssistantViewModel {
 
         errorMessage = nil
         contextSnapshot = AssistantContext.snapshot(todos: todos, diary: diary)
+        personaNote = personaInstruction(settings)
         turnStart = history.count
         messages.append(ChatMessage(role: .user, text: trimmed))
         history.append(["role": "user", "content": trimmed])
