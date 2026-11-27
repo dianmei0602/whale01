@@ -90,7 +90,7 @@ struct DashboardView: View {
     // MARK: - 顶部
 
     private var header: some View {
-        PageHeader(title: "今天玩点什么", subtitle: Format.todayTitle()) {
+        PageHeader(title: "奋斗的年轻人", subtitle: Format.todayTitle()) {
             headerButton(icon: "music.note") { sheet = .player }
             headerButton(icon: "gearshape.fill") { sheet = .settings }
         }

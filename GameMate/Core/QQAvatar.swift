@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 早期 QQ 那种方块头像：纯手绘，不依赖图片资源
+/// 2003 年前后那种像素小头像：16×16 的色块脸，纯代码画，不依赖图片资源
 struct QQAvatar: View {
     enum Kind {
         case assistant
@@ -8,98 +8,108 @@ struct QQAvatar: View {
     }
 
     let kind: Kind
-    var size: CGFloat = 40
+    var size: CGFloat = 42
+
+    private static let grid = 16
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-                .fill(background)
+            background
 
-            face
-                .frame(width: size, height: size)
+            Canvas { context, canvasSize in
+                let cell = canvasSize.width / CGFloat(Self.grid)
+                for (rowIndex, row) in rows.enumerated() {
+                    for (columnIndex, character) in row.enumerated() {
+                        guard let color = palette[character] else { continue }
+                        let rect = CGRect(
+                            x: CGFloat(columnIndex) * cell,
+                            y: CGFloat(rowIndex) * cell,
+                            width: cell + 0.6,
+                            height: cell + 0.6
+                        )
+                        context.fill(Path(rect), with: .color(color))
+                    }
+                }
+            }
         }
         .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.18, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: size * 0.18, style: .continuous)
+                .strokeBorder(Color.black.opacity(0.28), lineWidth: 1)
         )
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
     }
 
-    private var background: LinearGradient {
+    private var background: some View {
         switch kind {
         case .assistant:
-            return LinearGradient(
-                colors: [Color(red: 0.36, green: 0.72, blue: 1.0), Color(red: 0.16, green: 0.47, blue: 0.92)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            return Color(red: 0.13, green: 0.42, blue: 0.78)
         case .user:
-            return LinearGradient(
-                colors: [Color(red: 1.0, green: 0.72, blue: 0.35), Color(red: 0.95, green: 0.45, blue: 0.25)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            return Color(red: 0.93, green: 0.55, blue: 0.30)
         }
     }
 
-    /// 简笔脸：头发/帽子 + 眼睛 + 嘴
-    private var face: some View {
-        ZStack {
-            // 头
-            Circle()
-                .fill(Color(red: 1.0, green: 0.90, blue: 0.80))
-                .frame(width: size * 0.58, height: size * 0.58)
-                .offset(y: size * 0.06)
-
-            // 上头那一撮，模拟老 QQ 头像的造型
-            hair
-                .frame(width: size * 0.62, height: size * 0.32)
-                .offset(y: -size * 0.20)
-
-            // 眼睛
-            HStack(spacing: size * 0.14) {
-                eye
-                eye
-            }
-            .offset(y: size * 0.02)
-
-            // 嘴
-            Path { path in
-                path.addArc(
-                    center: CGPoint(x: size * 0.5, y: size * 0.60),
-                    radius: size * 0.09,
-                    startAngle: .degrees(20),
-                    endAngle: .degrees(160),
-                    clockwise: false
-                )
-            }
-            .stroke(Color(red: 0.35, green: 0.22, blue: 0.16), style: StrokeStyle(lineWidth: max(1.2, size * 0.045), lineCap: .round))
-            .frame(width: size, height: size)
+    private var palette: [Character: Color] {
+        switch kind {
+        case .assistant:
+            return [
+                "1": Color(red: 0.05, green: 0.11, blue: 0.20),
+                "2": Color(red: 0.18, green: 0.45, blue: 0.79),
+                "3": Color(red: 0.85, green: 0.93, blue: 1.00),
+                "4": Color(red: 0.07, green: 0.16, blue: 0.25),
+                "5": Color(red: 1.00, green: 0.79, blue: 0.24)
+            ]
+        case .user:
+            return [
+                "1": Color(red: 0.23, green: 0.14, blue: 0.09),
+                "2": Color(red: 0.42, green: 0.27, blue: 0.14),
+                "3": Color(red: 1.00, green: 0.85, blue: 0.72),
+                "4": Color(red: 0.16, green: 0.10, blue: 0.07),
+                "5": Color(red: 0.77, green: 0.33, blue: 0.25)
+            ]
         }
     }
 
-    private var hair: some View {
-        ZStack {
-            Ellipse()
-                .fill(Color(red: 0.20, green: 0.17, blue: 0.16))
-            if kind == .assistant {
-                // 天线，省得两个头像撞脸
-                Rectangle()
-                    .fill(Color.white.opacity(0.9))
-                    .frame(width: max(1.5, size * 0.05), height: size * 0.18)
-                    .offset(y: -size * 0.20)
-                Circle()
-                    .fill(Color(red: 1.0, green: 0.86, blue: 0.30))
-                    .frame(width: size * 0.12, height: size * 0.12)
-                    .offset(y: -size * 0.29)
-            }
+    private var rows: [String] {
+        switch kind {
+        case .assistant:
+            return [
+                "0000000500000000",
+                "0000000100000000",
+                "0000111111100000",
+                "0011222222211000",
+                "0112222222222110",
+                "0122222222222210",
+                "1222222222222221",
+                "1233333333333321",
+                "1233333333333321",
+                "1234443344433321",
+                "1234443344433321",
+                "1233333333333321",
+                "1233355555333321",
+                "0123333333333210",
+                "0012333333332100",
+                "0000111111110000"
+            ]
+        case .user:
+            return [
+                "0000000000000000",
+                "0001111111100000",
+                "0011222222211000",
+                "0112222222222110",
+                "0122222222222210",
+                "1222222222222221",
+                "1233333333333321",
+                "1233333333333321",
+                "1233443333443321",
+                "1233443333443321",
+                "1233333333333321",
+                "1233355555333321",
+                "0123333333333210",
+                "0012333333332100",
+                "0001233333321000",
+                "0000111111110000"
+            ]
         }
-    }
-
-    private var eye: some View {
-        Circle()
-            .fill(Color(red: 0.16, green: 0.13, blue: 0.12))
-            .frame(width: max(2, size * 0.09), height: max(2, size * 0.09))
     }
 }
