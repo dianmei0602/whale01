@@ -31,12 +31,14 @@ struct ChatBackgroundSheet: View {
                     }
                     .buttonStyle(.plain)
 
-                    if ChatBackground.shared.image != nil {
-                        Button("移除背景图，回到纯色", role: .destructive) {
-                            ChatBackground.shared.remove()
-                        }
-                        .font(.gmSection)
+                    // 这一行始终占位：选完图后不能让面板高度变化，
+                    // 否则 medium 档会跟着系统选图器一起上下弹
+                    Button("移除背景图，回到纯色", role: .destructive) {
+                        ChatBackground.shared.remove()
                     }
+                    .font(.gmSection)
+                    .disabled(ChatBackground.shared.image == nil)
+                    .opacity(ChatBackground.shared.image == nil ? 0 : 1)
 
                     Text("选颜色会用渐变铺满；选图片会盖在颜色上面。只影响这一页。")
                         .font(.gmMeta)
@@ -65,6 +67,7 @@ struct ChatBackgroundSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 }
