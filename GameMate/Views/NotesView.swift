@@ -63,7 +63,7 @@ struct NotesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.m) {
                     header
-                    ChipBar(items: Segment.allCases, title: { $0.title }, selection: $segment)
+                    SegmentedBar(items: Segment.allCases, title: { $0.title }, selection: $segment)
 
                     switch segment {
                     case .todos:
@@ -119,20 +119,13 @@ struct NotesView: View {
     // MARK: - 顶部
 
     private var header: some View {
-        HStack(alignment: .center, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("记事")
-                    .font(.gmDisplay)
-                    .foregroundStyle(Theme.textPrimary)
-                Text(segment == .todos ? "说一句，就多一条待办" : "说一段，记成今天的日记")
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.secondaryText)
-            }
-            Spacer(minLength: Space.s)
+        PageHeader(
+            title: "记事",
+            subtitle: segment == .todos ? "说一句，就多一条待办" : "说一段，记成今天的日记"
+        ) {
             headerButton(icon: "mic.fill") { editor = .voice }
             headerButton(icon: "plus") { editor = (segment == .todos) ? .newTodo : .newDiary }
         }
-        .padding(.top, Space.xs)
     }
 
     private func headerButton(icon: String, action: @escaping () -> Void) -> some View {

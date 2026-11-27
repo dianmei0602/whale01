@@ -29,7 +29,7 @@ struct MusicView: View {
                         nowPlayingCard
                     }
 
-                    ChipBar(items: Mode.allCases, title: { $0.rawValue }, selection: $mode)
+                    SegmentedBar(items: Mode.allCases, title: { $0.rawValue }, selection: $mode)
 
                     switch mode {
                     case .library:

@@ -1,24 +1,5 @@
 import SwiftUI
 
-struct SectionHeader: View {
-    let title: String
-    var subtitle: String? = nil
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(.gmSection)
-                .foregroundStyle(Theme.textPrimary)
-            if let subtitle {
-                Text(subtitle)
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.tertiaryText)
-            }
-            Spacer(minLength: 0)
-        }
-    }
-}
-
 struct TagPill: View {
     let text: String
     var color: Color = Theme.accent

@@ -83,39 +83,21 @@ struct DashboardView: View {
     // MARK: - 顶部
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text(Format.todayTitle())
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.secondaryText)
-                Text("今天玩点什么")
-                    .font(.gmDisplay)
-                    .foregroundStyle(Theme.textPrimary)
-            }
-            Spacer()
-            Button {
-                sheet = .player
-            } label: {
-                Image(systemName: "music.note")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(Theme.cardHigh))
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                sheet = .settings
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(Theme.cardHigh))
-            }
-            .buttonStyle(.plain)
+        PageHeader(title: "今天玩点什么", subtitle: Format.todayTitle()) {
+            headerButton(icon: "music.note") { sheet = .player }
+            headerButton(icon: "gearshape.fill") { sheet = .settings }
         }
-        .padding(.vertical, Space.xs)
+    }
+
+    private func headerButton(icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(Theme.cardHigh))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 迷你播放器
@@ -323,12 +305,7 @@ struct DashboardView: View {
     // MARK: - 待办
 
     private var todoSection: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(
-                title: "稍后要做",
-                subtitle: todos.active.isEmpty ? nil : "\(todos.active.count) 项"
-            )
-
+        SectionBox("稍后要做", note: todos.active.isEmpty ? nil : "\(todos.active.count) 项") {
             if todos.active.isEmpty {
                 GroupCard {
                     GroupRow(showDivider: false) {
@@ -378,9 +355,7 @@ struct DashboardView: View {
     // MARK: - 速览
 
     private var highlightSection: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(title: "你可能想看")
-
+        SectionBox("你可能想看") {
             let rows = highlightRows
 
             if rows.isEmpty {
@@ -422,7 +397,7 @@ struct DashboardView: View {
                                     Spacer(minLength: Space.s)
                                     Text(row.detail)
                                         .font(.gmMeta)
-                                        .foregroundStyle(Theme.tertiaryText)
+                                        .foregroundStyle(Theme.secondaryText)
                                         .lineLimit(1)
                                 }
                             }
