@@ -12,6 +12,7 @@ struct AssistantView: View {
     @State private var showVoice = false
     @State private var reading: ReadingLink?
     @State private var sendTask: Task<Void, Never>?
+    @State private var showBackgroundSheet = false
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
@@ -92,6 +93,11 @@ struct AssistantView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Button {
+                            showBackgroundSheet = true
+                        } label: {
+                            Label("更换聊天背景", systemImage: "photo.on.rectangle")
+                        }
                         Button("清空对话", role: .destructive) {
                             speaker.stop()
                             model.clear()
@@ -109,6 +115,9 @@ struct AssistantView: View {
                 VoiceInputSheet(hint: "说出你的问题，说完自动发送") { text in
                     send(text)
                 }
+            }
+            .sheet(isPresented: $showBackgroundSheet) {
+                ChatBackgroundSheet()
             }
             .sheet(item: $reading) { link in
                 SafariView(url: link.url)
@@ -136,20 +145,8 @@ struct AssistantView: View {
 
     // MARK: - 背景
 
-    @ViewBuilder
     private var chatBackground: some View {
-        if let image = ChatBackgroundStore.image() {
-            ZStack {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .ignoresSafeArea()
-                Color.black.opacity(0.12)
-                    .ignoresSafeArea()
-            }
-        } else {
-            ChatBackgroundView(theme: settings.chatTheme)
-        }
+        ChatBackgroundView()
     }
 
     // MARK: - 提示态

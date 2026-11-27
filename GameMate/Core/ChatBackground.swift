@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Observation
 
 enum ChatTheme: String, CaseIterable, Identifiable {
     case system
@@ -37,12 +38,58 @@ enum ChatTheme: String, CaseIterable, Identifiable {
     }
 }
 
-/// 聊天页背景：颜色 / 渐变 / 相册图
+/// 用户自己选的聊天背景图。做成可观察对象，选完立刻在助手页生效，
+/// 不用等页面重建。
+@MainActor
+@Observable
+final class ChatBackground {
+    static let shared = ChatBackground()
+
+    private(set) var image: UIImage?
+
+    private init() {
+        image = Self.loadFromDisk()
+    }
+
+    func save(_ newImage: UIImage) {
+        guard let data = newImage.jpegData(compressionQuality: 0.85) else { return }
+        try? data.write(to: Self.fileURL, options: .atomic)
+        image = newImage
+    }
+
+    func remove() {
+        try? FileManager.default.removeItem(at: Self.fileURL)
+        image = nil
+    }
+
+    private static var fileURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent("chat_background.jpg")
+    }
+
+    private static func loadFromDisk() -> UIImage? {
+        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        return UIImage(data: data)
+    }
+}
+
+/// 聊天页背景：优先用户选的图片，其次是主题渐变
 struct ChatBackgroundView: View {
-    let theme: ChatTheme
+    @Environment(SettingsStore.self) private var settings
 
     var body: some View {
-        if let colors = theme.colors {
+        if let image = ChatBackground.shared.image {
+            ZStack {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .ignoresSafeArea()
+                Color.black.opacity(0.12)
+                    .ignoresSafeArea()
+            }
+        } else if let colors = settings.chatTheme.colors {
             LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
         } else {
@@ -51,36 +98,50 @@ struct ChatBackgroundView: View {
     }
 }
 
-/// 用户选的聊天背景图只存一张，放 Application Support 下
-enum ChatBackgroundStore {
-    private static var fileURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        return base.appendingPathComponent("chat_background.jpg")
-    }
+/// 一排可选的主题色块，设置页和聊天页的背景面板共用
+struct ChatThemeSwatches: View {
+    @Environment(SettingsStore.self) private var settings
 
-    static func image() -> UIImage? {
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
-        return UIImage(data: data)
-    }
-
-    static var hasImage: Bool {
-        FileManager.default.fileExists(atPath: fileURL.path)
-    }
-
-    @discardableResult
-    static func save(_ image: UIImage) -> Bool {
-        guard let data = image.jpegData(compressionQuality: 0.85) else { return false }
-        do {
-            try data.write(to: fileURL, options: .atomic)
-            return true
-        } catch {
-            return false
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Space.m) {
+                ForEach(ChatTheme.allCases) { theme in
+                    Button {
+                        settings.chatTheme = theme
+                        settings.save()
+                        ChatBackground.shared.remove()
+                    } label: {
+                        VStack(spacing: 5) {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: theme.colors ?? [Theme.cardHigh, Theme.card],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .frame(width: 54, height: 54)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(
+                                            settings.chatTheme == theme && ChatBackground.shared.image == nil
+                                                ? Theme.accent
+                                                : Theme.stroke,
+                                            lineWidth: settings.chatTheme == theme ? 2 : 1
+                                        )
+                                )
+                            Text(theme.title)
+                                .font(.caption2)
+                                .foregroundStyle(
+                                    settings.chatTheme == theme ? Theme.accent : Theme.secondaryText
+                                )
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 4)
         }
-    }
-
-    static func remove() {
-        try? FileManager.default.removeItem(at: fileURL)
+        .scrollIndicators(.hidden)
     }
 }

@@ -19,7 +19,6 @@ struct SettingsView: View {
     @State private var hasTavilyKey = false
     @State private var memoryFacts: [AssistantMemoryFact] = []
     @State private var chatPhotoItem: PhotosPickerItem?
-    @State private var hasChatPhoto = ChatBackgroundStore.hasImage
     @State private var showWeather = false
     @State private var showFeed = false
     @State private var showAssistant = false
@@ -46,53 +45,19 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: Space.m) {
-                            ForEach(ChatTheme.allCases) { theme in
-                                Button {
-                                    settings.chatTheme = theme
-                                    settings.save()
-                                    ChatBackgroundStore.remove()
-                                    hasChatPhoto = false
-                                } label: {
-                                    VStack(spacing: 5) {
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .fill(
-                                                LinearGradient(
-                                                    colors: theme.colors ?? [Theme.cardHigh, Theme.card],
-                                                    startPoint: .top,
-                                                    endPoint: .bottom
-                                                )
-                                            )
-                                            .frame(width: 54, height: 54)
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                    .strokeBorder(
-                                                        settings.chatTheme == theme ? Theme.accent : Theme.stroke,
-                                                        lineWidth: settings.chatTheme == theme ? 2 : 1
-                                                    )
-                                            )
-                                        Text(theme.title)
-                                            .font(.caption2)
-                                            .foregroundStyle(settings.chatTheme == theme ? Theme.accent : Theme.secondaryText)
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .scrollIndicators(.hidden)
+                    ChatThemeSwatches()
 
                     PhotosPicker(selection: $chatPhotoItem, matching: .images) {
-                        Label(hasChatPhoto ? "换一张背景图" : "用相册里的图片做背景", systemImage: "photo")
-                            .font(.footnote)
+                        Label(
+                            ChatBackground.shared.image == nil ? "用相册里的图片做背景" : "换一张背景图",
+                            systemImage: "photo"
+                        )
+                        .font(.footnote)
                     }
 
-                    if hasChatPhoto {
+                    if ChatBackground.shared.image != nil {
                         Button("移除背景图", role: .destructive) {
-                            ChatBackgroundStore.remove()
-                            hasChatPhoto = false
+                            ChatBackground.shared.remove()
                         }
                         .font(.footnote)
                     }
@@ -418,8 +383,7 @@ struct SettingsView: View {
                 Task {
                     if let data = try? await item.loadTransferable(type: Data.self),
                        let image = UIImage(data: data) {
-                        ChatBackgroundStore.save(image)
-                        hasChatPhoto = true
+                        ChatBackground.shared.save(image)
                     }
                     chatPhotoItem = nil
                 }
