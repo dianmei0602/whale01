@@ -10,6 +10,7 @@ struct DashboardView: View {
     private enum SheetTarget: String, Identifiable {
         case settings
         case player
+        case weather
 
         var id: String { rawValue }
     }
@@ -19,6 +20,7 @@ struct DashboardView: View {
     @State private var steam = SteamViewModel()
     @State private var news = NewsFeedViewModel(kind: .games)
     @State private var hotWeibo = HotListViewModel(source: .weibo)
+    @State private var indexQuotes: [StockQuote] = []
     @State private var reading: ReadingLink?
     @State private var sheet: SheetTarget? = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
 
@@ -28,6 +30,7 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: Space.l) {
                     header
                     weatherCard
+                    marketStrip
                     musicCard
                     todoSection
                     highlightSection
@@ -48,6 +51,13 @@ struct DashboardView: View {
                     SettingsView()
                 case .player:
                     MusicView()
+                case .weather:
+                    if let snapshot = weather.snapshot {
+                        WeatherDetailView(
+                            snapshot: snapshot,
+                            placeName: weather.placeName.isEmpty ? settings.place.name : weather.placeName
+                        )
+                    }
                 }
             }
             .sheet(item: $reading) { link in
@@ -184,6 +194,9 @@ struct DashboardView: View {
                         .font(.system(size: 14))
                 }
                 .buttonStyle(.plain)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.7))
             }
             .foregroundStyle(.white.opacity(0.85))
 
@@ -252,6 +265,41 @@ struct DashboardView: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
         )
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onTapGesture {
+            if weather.snapshot != nil { sheet = .weather }
+        }
+    }
+
+    // MARK: - 行情
+
+    @ViewBuilder
+    private var marketStrip: some View {
+        if !indexQuotes.isEmpty {
+            HStack(spacing: 0) {
+                ForEach(Array(indexQuotes.prefix(3).enumerated()), id: \.element.id) { index, quote in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(quote.name)
+                            .font(.gmMeta)
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                        Text(quote.percentText)
+                            .font(.gmBody.weight(.semibold))
+                            .foregroundStyle(GainColor.of(quote.change))
+                            .monospacedDigit()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if index < min(indexQuotes.count, 3) - 1 {
+                        Rectangle()
+                            .fill(Theme.stroke.opacity(0.5))
+                            .frame(width: 1, height: 30)
+                            .padding(.horizontal, Space.s)
+                    }
+                }
+            }
+            .card(padding: Space.m)
+        }
     }
 
     private func weatherMeta(_ snapshot: WeatherSnapshot) -> some View {
@@ -474,9 +522,13 @@ struct DashboardView: View {
         let steamTask = Task { await steam.load(region: settings.steamRegion) }
         let newsTask = Task { await news.load() }
         let hotTask = Task { await hotWeibo.load() }
+        let indexTask = Task { @MainActor in
+            indexQuotes = (try? await StockService.quotes(for: StockService.indexCodes)) ?? []
+        }
         _ = await weatherTask.value
         _ = await steamTask.value
         _ = await newsTask.value
         _ = await hotTask.value
+        _ = await indexTask.value
     }
 }
