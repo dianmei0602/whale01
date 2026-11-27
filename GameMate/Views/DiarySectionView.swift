@@ -62,7 +62,7 @@ struct DiarySectionView: View {
     private var searchField: some View {
         HStack(spacing: Space.s) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 13))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Theme.tertiaryText)
             TextField("搜索日记", text: $query)
                 .font(.gmBody)

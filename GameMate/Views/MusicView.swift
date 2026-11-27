@@ -64,9 +64,9 @@ struct MusicView: View {
                 dismiss()
             } label: {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("收起")
@@ -90,9 +90,9 @@ struct MusicView: View {
                 showLibrary = true
             } label: {
                 Image(systemName: "list.bullet")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("打开曲库")
@@ -212,7 +212,7 @@ struct MusicView: View {
                 player.mode = player.mode.next
             } label: {
                 Image(systemName: player.mode.icon)
-                    .font(.system(size: 18, weight: .medium))
+                    .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(.white.opacity(0.85))
                     .frame(width: 44, height: 44)
             }
@@ -223,7 +223,7 @@ struct MusicView: View {
                 player.previous()
             } label: {
                 Image(systemName: "backward.fill")
-                    .font(.system(size: 24))
+                    .font(.system(size: 26))
                     .foregroundStyle(.white)
                     .frame(width: 56, height: 56)
             }
@@ -235,7 +235,7 @@ struct MusicView: View {
                 player.togglePlayPause()
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(.black)
                     .frame(width: 76, height: 76)
                     .background(Circle().fill(.white))
@@ -248,7 +248,7 @@ struct MusicView: View {
                 player.next()
             } label: {
                 Image(systemName: "forward.fill")
-                    .font(.system(size: 24))
+                    .font(.system(size: 26))
                     .foregroundStyle(.white)
                     .frame(width: 56, height: 56)
             }
@@ -260,7 +260,7 @@ struct MusicView: View {
                 showLibrary = true
             } label: {
                 Image(systemName: "text.badge.plus")
-                    .font(.system(size: 18, weight: .medium))
+                    .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(.white.opacity(0.85))
                     .frame(width: 44, height: 44)
             }

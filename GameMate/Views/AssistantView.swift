@@ -349,17 +349,10 @@ struct AssistantView: View {
                 .frame(height: 1)
 
             HStack(alignment: .bottom, spacing: Space.s) {
-                Button {
+                InputIconButton(systemName: "mic.fill", isEnabled: hasKey) {
                     speaker.stop()
                     showVoice = true
-                } label: {
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 17))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 34, height: 34)
                 }
-                .buttonStyle(.plain)
-                .disabled(!hasKey)
 
                 TextField("说点什么…", text: $input, axis: .vertical)
                     .font(.gmBody)
@@ -373,31 +366,15 @@ struct AssistantView: View {
                     .disabled(!hasKey)
 
                 if model.isThinking {
-                    Button {
+                    InputIconButton(systemName: "stop.fill") {
                         stopGenerating()
-                    } label: {
-                        Image(systemName: "stop.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Theme.textPrimary)
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(Theme.cardHigh))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("停止生成")
                 } else {
-                    Button {
+                    InputIconButton(systemName: "arrow.up", isEnabled: canSend, filled: canSend) {
                         let text = input
                         input = ""
                         send(text)
-                    } label: {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(canSend ? Theme.accent : Theme.cardHigh))
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!canSend)
                 }
             }
             .padding(.horizontal, Space.m)

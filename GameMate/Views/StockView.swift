@@ -216,16 +216,9 @@ struct StockView: View {
     private var addSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
-                Button {
+                HeaderIconButton(systemName: "mic.fill") {
                     sheet = .voice
-                } label: {
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(Theme.cardHigh))
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel("语音搜索股票")
 
                 TextField("搜名字或代码", text: $draft)

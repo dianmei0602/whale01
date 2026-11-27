@@ -129,7 +129,7 @@ struct SettingsView: View {
                     if showWeather {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
-                            .font(.system(size: 12))
+                            .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(Theme.tertiaryText)
                         TextField("搜索城市，如 上海 / Tokyo", text: $query)
                             .autocorrectionDisabled()

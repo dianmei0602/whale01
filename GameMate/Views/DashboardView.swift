@@ -97,14 +97,7 @@ struct DashboardView: View {
     }
 
     private func headerButton(icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(Theme.cardHigh))
-        }
-        .buttonStyle(.plain)
+        HeaderIconButton(systemName: icon, action: action)
     }
 
     // MARK: - 音乐
