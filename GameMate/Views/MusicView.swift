@@ -44,6 +44,8 @@ struct MusicView: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.immediately)
+            .dismissKeyboardOnTap()
             .background(AppBackground())
             .navigationTitle("音乐")
             .navigationBarTitleDisplayMode(.inline)

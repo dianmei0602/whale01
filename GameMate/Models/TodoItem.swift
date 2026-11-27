@@ -26,10 +26,40 @@ struct TodoItem: Identifiable, Codable, Hashable {
     var priority: Priority = .normal
     var createdAt: Date = Date()
     var completedAt: Date? = nil
+    var repeatRule: RepeatRule? = nil
 
     var isOverdue: Bool {
         guard let dueDate, !isDone else { return false }
         return dueDate < Date()
+    }
+}
+
+enum RepeatRule: String, Codable, CaseIterable, Identifiable {
+    case daily
+    case weekly
+    case monthly
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .daily: return "每天"
+        case .weekly: return "每周"
+        case .monthly: return "每月"
+        }
+    }
+
+    /// 完成后下一次的截止时间，按日历顺延
+    func next(after date: Date) -> Date {
+        let calendar = Calendar.current
+        switch self {
+        case .daily:
+            return calendar.date(byAdding: .day, value: 1, to: date) ?? date
+        case .weekly:
+            return calendar.date(byAdding: .weekOfYear, value: 1, to: date) ?? date
+        case .monthly:
+            return calendar.date(byAdding: .month, value: 1, to: date) ?? date
+        }
     }
 }
 

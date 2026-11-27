@@ -14,6 +14,8 @@ final class TodoStore {
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         fileURL = base.appendingPathComponent("todos.json")
         load()
+        let snapshot = items
+        Task { await Reminders.sync(snapshot) }
     }
 
     var active: [TodoItem] {
@@ -34,6 +36,16 @@ final class TodoStore {
         items
             .filter { $0.isDone }
             .sorted { ($0.completedAt ?? $0.createdAt) > ($1.completedAt ?? $1.createdAt) }
+    }
+
+    /// 本周已完成多少条，首页和摘要卡用
+    var completedThisWeek: Int {
+        let calendar = Calendar.current
+        guard let weekStart = calendar.dateInterval(of: .weekOfYear, for: Date())?.start else { return 0 }
+        return items.filter { item in
+            guard item.isDone, let doneAt = item.completedAt else { return false }
+            return doneAt >= weekStart
+        }.count
     }
 
     var todayItems: [TodoItem] {
@@ -64,6 +76,19 @@ final class TodoStore {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[index].isDone.toggle()
         items[index].completedAt = items[index].isDone ? Date() : nil
+
+        // 重复事项：划掉这一次，顺手把下一次排进来
+        if items[index].isDone, let rule = items[index].repeatRule {
+            var next = items[index]
+            next.id = UUID()
+            next.isDone = false
+            next.completedAt = nil
+            next.createdAt = Date()
+            let base = next.dueDate ?? Date()
+            next.dueDate = rule.next(after: base)
+            items.insert(next, at: 0)
+        }
+
         save()
     }
 
@@ -86,5 +111,7 @@ final class TodoStore {
     private func save() {
         guard let data = try? JSONEncoder().encode(items) else { return }
         try? data.write(to: fileURL, options: .atomic)
+        let snapshot = items
+        Task { await Reminders.sync(snapshot) }
     }
 }

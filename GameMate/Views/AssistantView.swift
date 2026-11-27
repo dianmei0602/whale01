@@ -51,6 +51,8 @@ struct AssistantView: View {
                     .padding(.vertical, Space.m)
                 }
                 .scrollIndicators(.hidden)
+                .scrollDismissesKeyboard(.immediately)
+                .dismissKeyboardOnTap()
                 .onChange(of: model.messages.count) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.isThinking) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.toolNote) { _, _ in scrollToBottom(proxy) }

@@ -95,6 +95,8 @@ struct NotesView: View {
                 .padding(.bottom, 100)
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.immediately)
+            .dismissKeyboardOnTap()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $editor) { target in

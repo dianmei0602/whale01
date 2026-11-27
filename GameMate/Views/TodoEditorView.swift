@@ -10,6 +10,7 @@ struct TodoEditorView: View {
     @State private var hasDueDate: Bool
     @State private var dueDate: Date
     @State private var isDone: Bool
+    @State private var repeatRule: RepeatRule?
     @State private var showVoice = false
 
     private let original: TodoItem?
@@ -22,6 +23,7 @@ struct TodoEditorView: View {
         _hasDueDate = State(initialValue: base.dueDate != nil)
         _dueDate = State(initialValue: base.dueDate ?? Date())
         _isDone = State(initialValue: base.isDone)
+        _repeatRule = State(initialValue: base.repeatRule)
         original = item
     }
 
@@ -56,6 +58,22 @@ struct TodoEditorView: View {
                     }
                 }
 
+                if hasDueDate {
+                    Section {
+                        Picker("重复", selection: $repeatRule) {
+                            Text("不重复").tag(RepeatRule?.none)
+                            ForEach(RepeatRule.allCases) { rule in
+                                Text(rule.title).tag(RepeatRule?.some(rule))
+                            }
+                        }
+                    } header: {
+                        Text("重复")
+                    } footer: {
+                        Text("划掉这条时，会自动按这个周期排下一次。")
+                            .font(.caption2)
+                    }
+                }
+
                 Section("优先级") {
                     Picker("优先级", selection: $priority) {
                         ForEach(TodoItem.Priority.allCases) { level in
@@ -72,6 +90,7 @@ struct TodoEditorView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .dismissKeyboardOnTap()
             .background(AppBackground())
             .navigationTitle(isEditing ? "编辑待办" : "新待办")
             .navigationBarTitleDisplayMode(.inline)
@@ -101,6 +120,7 @@ struct TodoEditorView: View {
         item.priority = priority
         item.dueDate = hasDueDate ? dueDate : nil
         item.isDone = isDone
+        item.repeatRule = hasDueDate ? repeatRule : nil
         if isEditing {
             item.completedAt = isDone ? (item.completedAt ?? Date()) : nil
             store.update(item)

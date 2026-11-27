@@ -5,33 +5,69 @@ struct TodoSectionView: View {
 
     let onEdit: (TodoItem) -> Void
 
-    @State private var showCompleted = true
+    @State private var showCompleted = false
+    @State private var scope: Scope = .all
+    @State private var showSearch = false
+    @State private var query = ""
+
+    enum Scope: String, CaseIterable, Identifiable {
+        case today = "今天"
+        case all = "全部"
+
+        var id: String { rawValue }
+    }
+
+    private struct TodoGroup: Identifiable {
+        let id: String
+        let title: String
+        let items: [TodoItem]
+    }
 
     var body: some View {
-        VStack(spacing: Space.m) {
+        VStack(alignment: .leading, spacing: Space.m) {
             summaryCard
 
-            if todos.active.isEmpty && todos.completed.isEmpty {
+            if todos.items.isEmpty {
                 EmptyStateView(
                     icon: "checklist",
                     title: "还没有待办",
-                    message: "点右上角的 + 记下第一件想做的事"
+                    message: "点右上角的 + 或者麦克风，记下第一件想做的事"
                 )
                 .card()
-            }
+            } else {
+                SegmentedBar(items: Scope.allCases, title: { $0.rawValue }, selection: $scope)
 
-            if !todos.active.isEmpty {
-                activeSection
-            }
+                if showSearch {
+                    searchField
+                }
 
-            if !todos.completed.isEmpty {
-                completedSection
+                if groups.isEmpty {
+                    EmptyStateView(
+                        icon: "checkmark.seal",
+                        title: scope == .today ? "今天没有要做的" : "没有符合条件的待办",
+                        message: query.isEmpty ? "去「全部」看看，或者加一条新的" : "换个关键词试试"
+                    )
+                    .card()
+                } else {
+                    ForEach(groups) { group in
+                        SectionBox(group.title, note: "\(group.items.count) 条") {
+                            rowList(group.items, swipable: true)
+                        }
+                    }
+                }
+
+                if !todos.completed.isEmpty {
+                    completedSection
+                }
             }
         }
+        .animation(.snappy, value: todos.items.count)
     }
 
+    // MARK: - 摘要
+
     private var summaryCard: some View {
-        let total = todos.active.count + todos.completed.count
+        let total = todos.items.count
         let done = todos.completed.count
         let progress = total == 0 ? 0.0 : Double(done) / Double(total)
 
@@ -44,9 +80,18 @@ struct TodoSectionView: View {
                     .font(.gmBody)
                     .foregroundStyle(Theme.secondaryText)
                 Spacer()
-                if !todos.todayItems.isEmpty {
-                    TagPill(text: "\(todos.todayItems.count) 件今天到期", color: .orange)
+                Button {
+                    withAnimation(.snappy) {
+                        showSearch.toggle()
+                        if !showSearch { query = "" }
+                    }
+                } label: {
+                    Image(systemName: showSearch ? "xmark.circle.fill" : "magnifyingglass")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Theme.tertiaryText)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showSearch ? "关闭搜索" : "搜索待办")
             }
 
             GeometryReader { geometry in
@@ -60,21 +105,127 @@ struct TodoSectionView: View {
             }
             .frame(height: 6)
 
-            Text("完成 \(done) / \(total)")
-                .font(.gmMeta)
-                .foregroundStyle(Theme.tertiaryText)
+            HStack(spacing: Space.xs) {
+                Text("完成 \(done) / \(total)")
+                if todos.completedThisWeek > 0 {
+                    Text("· 本周完成 \(todos.completedThisWeek) 条")
+                }
+                Spacer(minLength: 0)
+                if !todos.todayItems.isEmpty {
+                    TagPill(text: "\(todos.todayItems.count) 件今天到期", color: .orange)
+                }
+            }
+            .font(.gmMeta)
+            .foregroundStyle(Theme.tertiaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
 
-    private var activeSection: some View {
-        let items = todos.active
+    private var searchField: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.tertiaryText)
+            TextField("搜索标题或备注", text: $query)
+                .font(.gmBody)
+                .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Theme.cardHigh)
+        )
+    }
 
-        return GroupCard {
+    // MARK: - 分组
+
+    private var groups: [TodoGroup] {
+        let calendar = Calendar.current
+        let now = Date()
+        let weekEnd = calendar.dateInterval(of: .weekOfYear, for: now)?.end
+
+        var overdue: [TodoItem] = []
+        var today: [TodoItem] = []
+        var thisWeek: [TodoItem] = []
+        var later: [TodoItem] = []
+        var someday: [TodoItem] = []
+
+        for item in todos.active where matches(item) {
+            guard let due = item.dueDate else {
+                someday.append(item)
+                continue
+            }
+            if due < now {
+                overdue.append(item)
+            } else if calendar.isDateInToday(due) {
+                today.append(item)
+            } else if let weekEnd, due < weekEnd {
+                thisWeek.append(item)
+            } else {
+                later.append(item)
+            }
+        }
+
+        var result: [TodoGroup] = [
+            TodoGroup(id: "overdue", title: "已逾期", items: overdue),
+            TodoGroup(id: "today", title: "今天", items: today)
+        ]
+
+        if scope == .all {
+            result.append(TodoGroup(id: "week", title: "本周", items: thisWeek))
+            result.append(TodoGroup(id: "later", title: "更晚", items: later))
+            result.append(TodoGroup(id: "someday", title: "没排期", items: someday))
+        }
+
+        return result.filter { !$0.items.isEmpty }
+    }
+
+    private func matches(_ item: TodoItem) -> Bool {
+        guard !query.isEmpty else { return true }
+        return item.title.localizedCaseInsensitiveContains(query)
+            || item.notes.localizedCaseInsensitiveContains(query)
+    }
+
+    // MARK: - 列表
+
+    private func rowList(_ items: [TodoItem], swipable: Bool) -> some View {
+        GroupCard {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                GroupRow(showDivider: index < items.count - 1) {
-                    rowContent(item)
+                if swipable {
+                    SwipeRow(
+                        onComplete: {
+                            withAnimation(.snappy) { todos.toggle(item) }
+                        },
+                        onDelete: {
+                            withAnimation(.snappy) { todos.remove(id: item.id) }
+                        }
+                    ) {
+                        rowContent(item)
+                            .padding(.horizontal, Space.l)
+                            .padding(.vertical, Space.m)
+                    }
+                } else {
+                    GroupRow(showDivider: index < items.count - 1) {
+                        rowContent(item)
+                    }
+                }
+
+                if swipable && index < items.count - 1 {
+                    Rectangle()
+                        .fill(Theme.stroke)
+                        .frame(height: 1)
+                        .padding(.leading, Space.l)
                 }
             }
         }
@@ -103,13 +254,7 @@ struct TodoSectionView: View {
             .buttonStyle(.plain)
 
             if showCompleted {
-                GroupCard {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        GroupRow(showDivider: index < items.count - 1) {
-                            rowContent(item)
-                        }
-                    }
-                }
+                rowList(items, swipable: false)
 
                 Button("清除已完成") {
                     withAnimation(.snappy) {
@@ -136,23 +281,38 @@ struct TodoSectionView: View {
             }
             .buttonStyle(.plain)
 
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(item.priority.color.opacity(item.isDone ? 0.35 : 1))
+                .frame(width: 3, height: 32)
+
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title)
-                    .font(.gmBody)
+                    .font(.gmBody.weight(.medium))
                     .foregroundStyle(item.isDone ? Theme.tertiaryText : Theme.textPrimary)
                     .strikethrough(item.isDone, color: Theme.tertiaryText)
                     .lineLimit(2)
 
-                HStack(spacing: Space.xs) {
+                if !item.notes.isEmpty {
+                    Text(item.notes)
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.tertiaryText)
+                        .lineLimit(1)
+                }
+
+                HStack(spacing: Space.s) {
                     if let due = item.dueDate {
                         Text(dueText(due, isOverdue: item.isOverdue))
                             .font(.gmMeta)
                             .foregroundStyle(item.isOverdue ? Color.orange : Theme.tertiaryText)
                     }
-                    if !item.notes.isEmpty {
-                        Image(systemName: "text.alignleft")
-                            .font(.system(size: 9))
-                            .foregroundStyle(Theme.tertiaryText)
+                    if let rule = item.repeatRule {
+                        HStack(spacing: 2) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 10))
+                            Text(rule.title)
+                        }
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.tertiaryText)
                     }
                 }
             }
@@ -169,6 +329,7 @@ struct TodoSectionView: View {
             }
             .buttonStyle(.plain)
         }
+        .contentShape(Rectangle())
         .contextMenu {
             Button("编辑") { onEdit(item) }
             Button("删除", role: .destructive) {
