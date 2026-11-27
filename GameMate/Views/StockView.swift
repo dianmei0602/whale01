@@ -31,11 +31,13 @@ struct StockView: View {
     private enum SheetTarget: Identifiable {
         case detail(StockQuote)
         case reading(ReadingLink)
+        case voice
 
         var id: String {
             switch self {
             case .detail(let quote): return "detail-" + quote.code
             case .reading(let link): return "read-" + link.id
+            case .voice: return "voice"
             }
         }
     }
@@ -65,6 +67,12 @@ struct StockView: View {
             case .reading(let link):
                 SafariView(url: link.url)
                     .ignoresSafeArea()
+            case .voice:
+                // 说完把话填进搜索框，命中一只就直接加进自选
+                VoiceInputSheet(hint: "说出股票名称或代码，比如「贵州茅台」") { spoken in
+                    draft = spoken
+                    Task { await performLookup() }
+                }
             }
         }
     }
@@ -249,6 +257,18 @@ struct StockView: View {
     private var addSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
+                Button {
+                    sheet = .voice
+                } label: {
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Theme.cardHigh))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("语音搜索股票")
+
                 TextField("搜名字或输代码，如 茅台 / 600519", text: $draft)
                     .font(.gmBody)
                     .autocorrectionDisabled()
