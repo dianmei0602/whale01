@@ -242,6 +242,15 @@ struct SettingsView: View {
                         .pickerStyle(.segmented)
                     }
 
+                    Toggle("语音连续对话", isOn: settings.binding(\.continuousVoice))
+                        .font(.footnote)
+
+                    if settings.continuousVoice {
+                        Text("它说完一句会自动再开麦听下一句；说话时点一下麦克风就能打断它。")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.tertiaryText)
+                    }
+
                     if memoryFacts.isEmpty {
                         Text("助手还没有记住任何信息，你可以直接说「记住我不吃辣」")
                             .font(.caption2)

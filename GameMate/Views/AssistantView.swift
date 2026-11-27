@@ -328,6 +328,20 @@ struct AssistantView: View {
             speakReply: settings.speakReplies,
             speaker: speaker
         )
+
+        // 连续对话：等它把话说完，再自动开麦听下一句
+        guard settings.continuousVoice, settings.speakReplies, model.errorMessage == nil else { return }
+        await waitForSpeechToFinish()
+        guard !Task.isCancelled else { return }
+        showVoice = true
+    }
+
+    private func waitForSpeechToFinish() async {
+        var waited: Double = 0
+        while speaker.isSpeaking && waited < 60 {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            waited += 0.3
+        }
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {

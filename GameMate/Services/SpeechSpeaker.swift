@@ -19,4 +19,6 @@ final class SpeechSpeaker {
     func stop() {
         synthesizer.stopSpeaking(at: .immediate)
     }
+
+    var isSpeaking: Bool { synthesizer.isSpeaking }
 }

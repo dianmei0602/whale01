@@ -77,6 +77,7 @@ final class SettingsStore {
         static let eveningMinutes = "gm.eveningMinutes.v1"
         static let assistantName = "gm.assistantName.v1"
         static let assistantTone = "gm.assistantTone.v1"
+        static let continuousVoice = "gm.continuousVoice.v1"
     }
 
     var place: Place
@@ -93,6 +94,7 @@ final class SettingsStore {
     var eveningMinutes: Int
     var assistantName: String
     var assistantTone: AssistantTone
+    var continuousVoice: Bool
 
     init() {
         let defaults = UserDefaults.standard
@@ -115,6 +117,7 @@ final class SettingsStore {
         eveningMinutes = defaults.object(forKey: Keys.eveningMinutes) as? Int ?? 21 * 60 + 30
         assistantName = defaults.string(forKey: Keys.assistantName) ?? ""
         assistantTone = AssistantTone(rawValue: defaults.string(forKey: Keys.assistantTone) ?? "") ?? .warm
+        continuousVoice = defaults.object(forKey: Keys.continuousVoice) as? Bool ?? false
     }
 
     func save() {
@@ -133,6 +136,7 @@ final class SettingsStore {
         defaults.set(eveningMinutes, forKey: Keys.eveningMinutes)
         defaults.set(assistantName, forKey: Keys.assistantName)
         defaults.set(assistantTone.rawValue, forKey: Keys.assistantTone)
+        defaults.set(continuousVoice, forKey: Keys.continuousVoice)
     }
 
     func binding<T>(_ keyPath: ReferenceWritableKeyPath<SettingsStore, T>) -> Binding<T> {
