@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Combine
 
 struct AssistantView: View {
@@ -59,7 +60,7 @@ struct AssistantView: View {
                 .onChange(of: model.toolNote) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.streamingText) { _, _ in scrollToBottom(proxy) }
             }
-            .background(AppBackground())
+            .background(chatBackground)
             .safeAreaInset(edge: .bottom) { inputBar }
             .navigationTitle("助手")
             .navigationBarTitleDisplayMode(.inline)
@@ -101,6 +102,24 @@ struct AssistantView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .assistantKeyChanged)) { _ in
             hasKey = model.hasAPIKey
+        }
+    }
+
+    // MARK: - 背景
+
+    @ViewBuilder
+    private var chatBackground: some View {
+        if let image = ChatBackgroundStore.image() {
+            ZStack {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .ignoresSafeArea()
+                Color.black.opacity(0.12)
+                    .ignoresSafeArea()
+            }
+        } else {
+            ChatBackgroundView(theme: settings.chatTheme)
         }
     }
 

@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import UIKit
 
 struct SettingsView: View {
     @Environment(SettingsStore.self) private var settings
@@ -16,6 +18,12 @@ struct SettingsView: View {
     @State private var tavilyDraft = ""
     @State private var hasTavilyKey = false
     @State private var memoryFacts: [AssistantMemoryFact] = []
+    @State private var chatPhotoItem: PhotosPickerItem?
+    @State private var hasChatPhoto = ChatBackgroundStore.hasImage
+    @State private var showWeather = false
+    @State private var showFeed = false
+    @State private var showAssistant = false
+    @State private var showDiagnostics = false
     @State private var testingKey = false
     @State private var keyTestResult: String?
     @State private var keyTestOK = false
@@ -34,6 +42,64 @@ struct SettingsView: View {
                     Text("外观")
                 } footer: {
                     Text("默认跟随系统的浅色/深色。")
+                        .font(.caption2)
+                }
+
+                Section {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: Space.m) {
+                            ForEach(ChatTheme.allCases) { theme in
+                                Button {
+                                    settings.chatTheme = theme
+                                    settings.save()
+                                    ChatBackgroundStore.remove()
+                                    hasChatPhoto = false
+                                } label: {
+                                    VStack(spacing: 5) {
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .fill(
+                                                LinearGradient(
+                                                    colors: theme.colors ?? [Theme.cardHigh, Theme.card],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                )
+                                            )
+                                            .frame(width: 54, height: 54)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                    .strokeBorder(
+                                                        settings.chatTheme == theme ? Theme.accent : Theme.stroke,
+                                                        lineWidth: settings.chatTheme == theme ? 2 : 1
+                                                    )
+                                            )
+                                        Text(theme.title)
+                                            .font(.caption2)
+                                            .foregroundStyle(settings.chatTheme == theme ? Theme.accent : Theme.secondaryText)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .scrollIndicators(.hidden)
+
+                    PhotosPicker(selection: $chatPhotoItem, matching: .images) {
+                        Label(hasChatPhoto ? "换一张背景图" : "用相册里的图片做背景", systemImage: "photo")
+                            .font(.footnote)
+                    }
+
+                    if hasChatPhoto {
+                        Button("移除背景图", role: .destructive) {
+                            ChatBackgroundStore.remove()
+                            hasChatPhoto = false
+                        }
+                        .font(.footnote)
+                    }
+                } header: {
+                    Text("聊天背景")
+                } footer: {
+                    Text("只影响助手页。选颜色会用纯色渐变，跟系统深浅色无关；选图片会盖在上面。")
                         .font(.caption2)
                 }
 
@@ -58,6 +124,9 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    disclosureRow("天气与定位", isOpen: $showWeather)
+
+                    if showWeather {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 12))
@@ -125,14 +194,13 @@ struct SettingsView: View {
 
                     Toggle("启动时尝试获取当前定位", isOn: settings.binding(\.useCurrentLocation))
                         .font(.footnote)
-                } header: {
-                    Text("天气与定位")
-                } footer: {
-                    Text("定位只用于获取天气，不会上传到别的地方。")
-                        .font(.caption2)
+                    }
                 }
 
                 Section {
+                    disclosureRow("新闻与关键词", isOpen: $showFeed)
+
+                    if showFeed {
                     HStack {
                         Text("新闻关键词")
                             .font(.footnote)
@@ -142,14 +210,13 @@ struct SettingsView: View {
                             .multilineTextAlignment(.trailing)
                             .autocorrectionDisabled()
                     }
-                } header: {
-                    Text("新闻与关键词")
-                } footer: {
-                    Text("只在问助手「AI 圈有什么新东西」时用：拿它去搜 Hacker News，另外固定抓取 Hugging Face 博客。")
-                        .font(.caption2)
+                    }
                 }
 
                 Section {
+                    disclosureRow("AI 助手", isOpen: $showAssistant)
+
+                    if showAssistant {
                     HStack {
                         Text("API Key")
                             .font(.footnote)
@@ -280,11 +347,7 @@ struct SettingsView: View {
                         }
                         .font(.footnote)
                     }
-                } header: {
-                    Text("AI 助手")
-                } footer: {
-                    Text("Key 只存在这台设备的 Keychain 里，不写进代码也不同步。DeepSeek Key 在 platform.deepseek.com 申请；Tavily Key 用于联网搜索（tavily.com），不填就搜不了网。")
-                        .font(.caption2)
+                    }
                 }
 
                 Section("榜单区域") {
@@ -304,6 +367,9 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    disclosureRow("数据来源", isOpen: $showDiagnostics)
+
+                    if showDiagnostics {
                     sourceRow("天气", "Open-Meteo 天气 + 空气质量，免费无需 Key")
                     sourceRow("游戏新闻", "GameSpot / PC Gamer / RPS 的 RSS")
                     sourceRow("AI 资讯", "Hacker News 搜索 API + Hugging Face 博客")
@@ -312,14 +378,11 @@ struct SettingsView: View {
                     sourceRow("Steam", "Steam 商店 featuredcategories 接口")
                     sourceRow("热搜", "微博实时热搜 + 知乎热榜接口")
                     sourceRow("音乐", "本机媒体库 + 文件导入")
-                } header: {
-                    Text("数据来源")
-                } footer: {
-                    Text("全部为公开免费接口，可能因对方调整而失效；接口变动时可在对应页面看到错误提示。")
-                        .font(.caption2)
+                    }
                 }
 
                 Section {
+                    if showDiagnostics {
                     if FileManager.default.fileExists(atPath: AppLog.fileURL.path) {
                         ShareLink(item: AppLog.fileURL) {
                             Label("导出诊断日志", systemImage: "square.and.arrow.up")
@@ -334,11 +397,7 @@ struct SettingsView: View {
                             .font(.caption2)
                             .foregroundStyle(Theme.tertiaryText)
                     }
-                } header: {
-                    Text("诊断日志")
-                } footer: {
-                    Text("记录请求地址和错误，不含 API Key。出问题时可以把日志发出来。")
-                        .font(.caption2)
+                    }
                 }
 
                 Section {
@@ -352,6 +411,17 @@ struct SettingsView: View {
                     }
                 } header: {
                     Text("关于")
+                }
+            }
+            .onChange(of: chatPhotoItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        ChatBackgroundStore.save(image)
+                        hasChatPhoto = true
+                    }
+                    chatPhotoItem = nil
                 }
             }
             .scrollContentBackground(.hidden)
@@ -393,6 +463,25 @@ struct SettingsView: View {
                 .foregroundStyle(Theme.tertiaryText)
         }
         .padding(.vertical, 1)
+    }
+
+    private func disclosureRow(_ title: String, isOpen: Binding<Bool>) -> some View {
+        Button {
+            withAnimation(.snappy) { isOpen.wrappedValue.toggle() }
+        } label: {
+            HStack {
+                Text(title)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.textPrimary)
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .rotationEffect(.degrees(isOpen.wrappedValue ? 180 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func briefBinding(_ keyPath: ReferenceWritableKeyPath<SettingsStore, Bool>) -> Binding<Bool> {

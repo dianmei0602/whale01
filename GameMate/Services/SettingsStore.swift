@@ -78,6 +78,7 @@ final class SettingsStore {
         static let assistantName = "gm.assistantName.v1"
         static let assistantTone = "gm.assistantTone.v1"
         static let continuousVoice = "gm.continuousVoice.v1"
+        static let chatTheme = "gm.chatTheme.v1"
     }
 
     var place: Place
@@ -95,6 +96,7 @@ final class SettingsStore {
     var assistantName: String
     var assistantTone: AssistantTone
     var continuousVoice: Bool
+    var chatTheme: ChatTheme
 
     init() {
         let defaults = UserDefaults.standard
@@ -118,6 +120,7 @@ final class SettingsStore {
         assistantName = defaults.string(forKey: Keys.assistantName) ?? ""
         assistantTone = AssistantTone(rawValue: defaults.string(forKey: Keys.assistantTone) ?? "") ?? .warm
         continuousVoice = defaults.object(forKey: Keys.continuousVoice) as? Bool ?? false
+        chatTheme = ChatTheme(rawValue: defaults.string(forKey: Keys.chatTheme) ?? "") ?? .system
     }
 
     func save() {
@@ -137,6 +140,7 @@ final class SettingsStore {
         defaults.set(assistantName, forKey: Keys.assistantName)
         defaults.set(assistantTone.rawValue, forKey: Keys.assistantTone)
         defaults.set(continuousVoice, forKey: Keys.continuousVoice)
+        defaults.set(chatTheme.rawValue, forKey: Keys.chatTheme)
     }
 
     func binding<T>(_ keyPath: ReferenceWritableKeyPath<SettingsStore, T>) -> Binding<T> {
