@@ -185,6 +185,14 @@ enum AssistantToolbox {
         if let address = await reverseGeocode(current) {
             payload["address"] = address
         }
+
+        PlaceRegistry.add(.make(
+            name: "我的位置",
+            address: payload["address"] as? String,
+            coordinate: current.coordinate,
+            distanceMeters: 0
+        ))
+
         return json(payload)
     }
 
@@ -259,12 +267,14 @@ enum AssistantToolbox {
             return entry
         }
 
-        if let first = ordered.first, let spot = first.placemark.location {
-            let coordinate = spot.coordinate
-            let title = "在地图上看「\(query)」附近"
-            if let url = URL(string: "https://maps.apple.com/?ll=\(coordinate.latitude),\(coordinate.longitude)&q=\(first.name ?? query)") {
-                SourceRegistry.add(title: title, url: url)
-            }
+        for item in ordered.prefix(6) {
+            guard let spot = item.placemark.location else { continue }
+            PlaceRegistry.add(.make(
+                name: item.name ?? query,
+                address: item.placemark.title,
+                coordinate: spot.coordinate,
+                distanceMeters: Int(userLocation.distance(from: spot))
+            ))
         }
 
         return json([

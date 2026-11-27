@@ -37,6 +37,12 @@ struct AssistantView: View {
                                 dayDivider(message.date)
                             }
                             bubble(message)
+
+                            if message.role == .user,
+                               index == lastUserIndex,
+                               !model.places.isEmpty {
+                                PlaceCardView(places: model.places)
+                            }
                         }
 
                         if !model.streamingText.isEmpty {
@@ -301,6 +307,10 @@ struct AssistantView: View {
     }
 
     // MARK: - 输入条
+
+    private var lastUserIndex: Int? {
+        model.messages.lastIndex { $0.role == .user }
+    }
 
     private func dayDivider(_ date: Date) -> some View {
         Text(dayText(date))

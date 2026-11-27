@@ -16,6 +16,8 @@ final class AssistantViewModel {
     var errorMessage: String?
     /// 这一轮回答用到的网页来源
     var sources: [ChatSource] = []
+    /// 这一轮出现过的地方，聊天里画成地图卡片
+    var places: [ChatPlace] = []
     var toolNote: String?
     /// 流式回复正在逐字出现的内容
     var streamingText: String = ""
@@ -34,7 +36,7 @@ final class AssistantViewModel {
         需要实时数据时必须调用提供的工具，不要编造数据；拿不到就直说拿不到。
         凡是涉及新闻、价格、产品发布、赛程这类会变的信息，先用 web_search 联网查，不要凭记忆答；回答时顺口提一句来源（比如"据 MacRumors"）。搜到的内容和你的记忆冲突时，以搜到的为准。
         搜索摘要不够用时（比如要具体价格、具体日期），再用 fetch_url 读那一页的正文，不要猜。
-        问「附近」「周边」「最近的」这类问题时，用 search_nearby，不要用 web_search；把距离说成人能听懂的样子（比如 300 米、1.2 公里），并把 map_url 原样放进回答里，方便用户点开地图。用户问「我在哪」就调 get_my_location，它会返回地址。
+        问「附近」「周边」「最近的」这类问题时，用 search_nearby，不要用 web_search；把距离说成人能听懂的样子（比如 300 米、1.2 公里）。界面上会自动把这些地点画成地图卡片，所以回答里不用再贴链接，也不要重复列一遍经纬度。用户问「我在哪」就调 get_my_location，它会返回地址。
         用户让你记住某件事，或者提到稳定的偏好（常看的城市、喜欢的游戏、称呼、作息），用 remember 工具记下来，下次就能直接用。
         回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
         拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。
@@ -171,6 +173,8 @@ final class AssistantViewModel {
         errorMessage = nil
         SourceRegistry.reset()
         sources = []
+        PlaceRegistry.reset()
+        places = []
         contextSnapshot = AssistantContext.snapshot(todos: todos, diary: diary)
         personaNote = personaInstruction(settings)
         turnStart = history.count
@@ -222,6 +226,7 @@ final class AssistantViewModel {
                         "tool_call_id": call.id,
                         "content": result
                     ])
+                    places = PlaceRegistry.items
                 }
                 toolNote = nil
             }
