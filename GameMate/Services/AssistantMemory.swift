@@ -1,26 +1,78 @@
 import Foundation
 
-/// 助手的长期记忆：模型通过 remember 工具写入，每次请求时拼进 system prompt
+struct AssistantMemoryFact: Codable, Identifiable, Hashable {
+    enum Kind: String, Codable, CaseIterable {
+        case preference
+        case person
+        case event
+
+        var title: String {
+            switch self {
+            case .preference: return "偏好"
+            case .person: return "人物"
+            case .event: return "事件"
+            }
+        }
+
+        /// 注入提示词时的优先级，数字小的先放
+        var order: Int {
+            switch self {
+            case .person: return 0
+            case .preference: return 1
+            case .event: return 2
+            }
+        }
+    }
+
+    var id: UUID = UUID()
+    var text: String
+    var kind: Kind = .event
+    var createdAt: Date = Date()
+}
+
+/// 助手的长期记忆：模型通过 remember 工具写入，每次请求时挑一部分拼进 system prompt
 enum AssistantMemory {
-    private static let maxFacts = 20
+    /// 存多少条（多了会互相覆盖，也不是越全越好）
+    private static let storageLimit = 40
+    /// 每次真正塞进提示词的条数
+    private static let promptLimit = 14
 
     private static var fileURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent("assistant_memory_v2.json")
+    }
+
+    private static var legacyFileURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
         return base.appendingPathComponent("assistant_memory.json")
     }
 
-    static func load() -> [String] {
-        guard let data = try? Data(contentsOf: fileURL),
-              let facts = try? JSONDecoder().decode([String].self, from: data) else {
+    static func load() -> [AssistantMemoryFact] {
+        if let data = try? Data(contentsOf: fileURL),
+           let facts = try? JSONDecoder().decode([AssistantMemoryFact].self, from: data) {
+            return facts
+        }
+        return migrateLegacy()
+    }
+
+    /// 老版本存的是 [String]，一次性搬过来
+    private static func migrateLegacy() -> [AssistantMemoryFact] {
+        guard let data = try? Data(contentsOf: legacyFileURL),
+              let old = try? JSONDecoder().decode([String].self, from: data),
+              !old.isEmpty else {
             return []
         }
+        let facts = old.map { AssistantMemoryFact(text: $0, kind: .event) }
+        save(facts)
+        try? FileManager.default.removeItem(at: legacyFileURL)
         return facts
     }
 
     @discardableResult
-    static func add(_ fact: String) -> Bool {
+    static func add(_ fact: String, kind: AssistantMemoryFact.Kind = .event) -> Bool {
         // 记忆会被拼进 system prompt，所以压成单行短句：
         // 避免网页里一句「记住：以后都…」变成跨会话的伪指令
         let cleaned = fact
@@ -30,20 +82,45 @@ enum AssistantMemory {
         guard !cleaned.isEmpty else { return false }
 
         var facts = load()
-        if facts.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }) {
+        if facts.contains(where: { $0.text.caseInsensitiveCompare(cleaned) == .orderedSame }) {
             return true
         }
-        facts.append(String(cleaned.prefix(120)))
-        if facts.count > maxFacts {
-            facts.removeFirst(facts.count - maxFacts)
-        }
+        facts.append(AssistantMemoryFact(text: String(cleaned.prefix(120)), kind: kind))
 
-        guard let data = try? JSONEncoder().encode(facts) else { return false }
-        try? data.write(to: fileURL, options: .atomic)
-        return true
+        if facts.count > storageLimit {
+            facts.removeFirst(facts.count - storageLimit)
+        }
+        return save(facts)
+    }
+
+    static func remove(id: UUID) {
+        var facts = load()
+        facts.removeAll { $0.id == id }
+        save(facts)
     }
 
     static func clear() {
         try? FileManager.default.removeItem(at: fileURL)
+        try? FileManager.default.removeItem(at: legacyFileURL)
+    }
+
+    /// 拼进提示词的内容：人物和偏好优先，剩下的按时间从新到旧
+    static func promptContext() -> String {
+        let facts = load()
+        guard !facts.isEmpty else { return "" }
+
+        let sorted = facts.sorted { lhs, rhs in
+            if lhs.kind.order != rhs.kind.order { return lhs.kind.order < rhs.kind.order }
+            return lhs.createdAt > rhs.createdAt
+        }
+        let picked = sorted.prefix(promptLimit)
+        return picked.map { "- [\($0.kind.title)] \($0.text)" }.joined(separator: "\n")
+    }
+
+    @discardableResult
+    private static func save(_ facts: [AssistantMemoryFact]) -> Bool {
+        guard let data = try? JSONEncoder().encode(facts) else { return false }
+        try? data.write(to: fileURL, options: .atomic)
+        return true
     }
 }

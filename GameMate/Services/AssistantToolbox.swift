@@ -63,7 +63,8 @@ enum AssistantToolbox {
                 name: "remember",
                 description: "记住一条关于用户的长期信息：常看的城市、喜欢的游戏、称呼、作息等。下次对话会自动带上。",
                 properties: [
-                    "fact": ["type": "string", "description": "一句话，例如：用户常驻上海"] as [String: Any]
+                    "fact": ["type": "string", "description": "一句话，例如：用户常驻上海"] as [String: Any],
+                    "kind": ["type": "string", "enum": ["preference", "person", "event"], "description": "preference=长期偏好，person=用户身边的人或称呼，event=发生过的事"] as [String: Any]
                 ],
                 required: ["fact"]
             ),
@@ -75,11 +76,19 @@ enum AssistantToolbox {
                     "title": ["type": "string", "description": "新增时必填，待办内容"] as [String: Any]
                 ],
                 required: ["action"]
+            ),
+            function(
+                name: "read_diary",
+                description: "读用户最近写的日记。用户让你回顾、总结、或者聊到最近过得怎么样时用它；只读，不要编造内容，也别把原文整段念出来。",
+                properties: [
+                    "days": ["type": "integer", "description": "读最近多少天，默认 7，最大 30"] as [String: Any]
+                ],
+                required: []
             )
         ]
     }
 
-    static func execute(name: String, arguments: String, settings: SettingsStore, todos: TodoStore) async -> String {
+    static func execute(name: String, arguments: String, settings: SettingsStore, todos: TodoStore, diary: DiaryStore) async -> String {
         let parsed = (try? JSONSerialization.jsonObject(with: Data(arguments.utf8))) as? [String: Any] ?? [:]
 
         switch name {
@@ -99,6 +108,8 @@ enum AssistantToolbox {
             return remember(parsed)
         case "manage_todos":
             return manageTodos(parsed, todos: todos)
+        case "read_diary":
+            return readDiary(parsed, diary: diary)
         default:
             return json(["error": "未知工具 \(name)"])
         }
@@ -408,8 +419,36 @@ enum AssistantToolbox {
     private static func remember(_ args: [String: Any]) -> String {
         let fact = ((args["fact"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !fact.isEmpty else { return json(["error": "没有可记住的内容"]) }
-        let stored = AssistantMemory.add(fact)
+        let kind = AssistantMemoryFact.Kind(rawValue: (args["kind"] as? String) ?? "event") ?? .event
+        let stored = AssistantMemory.add(fact, kind: kind)
         return stored ? json(["remembered": fact]) : json(["error": "记忆写入失败"])
+    }
+
+    private static func readDiary(_ args: [String: Any], diary: DiaryStore) -> String {
+        let days = min(max((args["days"] as? Int) ?? 7, 1), 30)
+        guard let since = Calendar.current.date(byAdding: .day, value: -days, to: Date()) else {
+            return json(["error": "时间计算失败"])
+        }
+
+        let entries = diary.entries
+            .filter { $0.date >= since }
+            .sorted { $0.date > $1.date }
+
+        guard !entries.isEmpty else {
+            return json(["result": "最近 \(days) 天没有写日记"])
+        }
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+
+        let payload: [[String: Any]] = entries.prefix(12).map { entry in
+            [
+                "date": formatter.string(from: entry.date),
+                "text": String(entry.text.prefix(600))
+            ]
+        }
+        return json(["days": days, "count": entries.count, "entries": payload])
     }
 
     private static func manageTodos(_ args: [String: Any], todos: TodoStore) -> String {

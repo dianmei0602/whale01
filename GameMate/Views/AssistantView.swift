@@ -4,6 +4,7 @@ import Combine
 struct AssistantView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
+    @Environment(DiaryStore.self) private var diary
 
     @State private var model = AssistantViewModel()
     @State private var input = ""
@@ -155,8 +156,8 @@ struct AssistantView: View {
     private var hints: [String] {
         [
             "今天上海天气怎么样？",
-            "GitHub 上现在什么最火？",
-            "微博热搜第一是什么",
+            "我还有什么没做完的？",
+            "回顾一下我这周写的日记",
             "帮我记一条待办：晚上八点打副本"
         ]
     }
@@ -323,6 +324,7 @@ struct AssistantView: View {
             text,
             settings: settings,
             todos: todos,
+            diary: diary,
             speakReply: settings.speakReplies,
             speaker: speaker
         )

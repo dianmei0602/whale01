@@ -13,7 +13,7 @@ struct SettingsView: View {
     @State private var hasAssistantKey = false
     @State private var tavilyDraft = ""
     @State private var hasTavilyKey = false
-    @State private var memoryFacts: [String] = []
+    @State private var memoryFacts: [AssistantMemoryFact] = []
     @State private var testingKey = false
     @State private var keyTestResult: String?
     @State private var keyTestOK = false
@@ -204,12 +204,22 @@ struct SettingsView: View {
                             .font(.caption2)
                             .foregroundStyle(Theme.tertiaryText)
                     } else {
-                        VStack(alignment: .leading, spacing: 2) {
-                            ForEach(memoryFacts.prefix(6), id: \.self) { fact in
-                                Text("· \(fact)")
-                                    .font(.caption2)
-                                    .foregroundStyle(Theme.secondaryText)
-                                    .lineLimit(1)
+                        ForEach(memoryFacts) { fact in
+                            HStack(alignment: .top, spacing: Space.s) {
+                                Text(fact.kind.title)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Theme.accentAlt)
+                                    .frame(width: 30, alignment: .leading)
+                                Text(fact.text)
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.textPrimary)
+                                    .lineLimit(2)
+                            }
+                            .swipeActions {
+                                Button("删除", role: .destructive) {
+                                    AssistantMemory.remove(id: fact.id)
+                                    memoryFacts = AssistantMemory.load()
+                                }
                             }
                         }
                         Button("清除记忆", role: .destructive) {
