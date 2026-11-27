@@ -44,7 +44,7 @@ struct StockView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            ChipBar(items: Segment.allCases, title: { $0.rawValue }, selection: $segment)
+            SegmentedBar(items: Segment.allCases, title: { $0.rawValue }, selection: $segment)
 
             switch segment {
             case .market:
@@ -89,19 +89,7 @@ struct StockView: View {
     }
 
     private var marketSection: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("大盘")
-                    .font(.gmSection)
-                    .foregroundStyle(Theme.textPrimary)
-                Spacer()
-                if let lastUpdated {
-                    Text(Format.relative(lastUpdated))
-                        .font(.gmMeta)
-                        .foregroundStyle(Theme.tertiaryText)
-                }
-            }
-
+        SectionBox("大盘", note: lastUpdated.map { Format.relative($0) }) {
             if indices.isEmpty {
                 if let errorMessage {
                     ErrorCard(message: errorMessage) {
@@ -113,38 +101,16 @@ struct StockView: View {
             } else {
                 HStack(spacing: Space.s) {
                     ForEach(indices) { quote in
-                        indexCard(quote)
+                        StatTile(
+                            label: quote.name,
+                            value: quote.priceText,
+                            detail: quote.percentText,
+                            tint: GainColor.of(quote.change)
+                        )
                     }
                 }
             }
         }
-    }
-
-    private func indexCard(_ quote: StockQuote) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(quote.name)
-                .font(.gmMeta)
-                .foregroundStyle(Theme.secondaryText)
-                .lineLimit(1)
-            Text(quote.priceText)
-                .font(.system(size: 20, weight: .semibold, design: .rounded))
-                .foregroundStyle(changeColor(quote))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(quote.percentText)
-                .font(.gmMeta.weight(.medium))
-                .foregroundStyle(changeColor(quote))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Space.m)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Theme.card)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Theme.stroke.opacity(0.6), lineWidth: 1)
-        )
     }
 
     // MARK: - 板块
@@ -152,18 +118,14 @@ struct StockView: View {
     @ViewBuilder
     private var sectorSection: some View {
         if !sectors.isEmpty {
-            VStack(alignment: .leading, spacing: Space.s) {
-                Text("板块")
-                    .font(.gmSection)
-                    .foregroundStyle(Theme.textPrimary)
-
+            SectionBox("板块") {
                 GroupCard {
                     let top = Array(sectors.prefix(5))
                     ForEach(Array(top.enumerated()), id: \.element.id) { index, sector in
                         GroupRow(showDivider: index < top.count - 1) {
                             HStack(spacing: Space.m) {
                                 Text(sector.name)
-                                    .font(.gmBody)
+                                    .font(.gmBody.weight(.medium))
                                     .foregroundStyle(Theme.textPrimary)
                                     .lineLimit(1)
                                 Spacer(minLength: Space.s)
@@ -175,7 +137,8 @@ struct StockView: View {
                                 }
                                 Text(percentText(sector.changePercent))
                                     .font(.gmBody.weight(.semibold))
-                                    .foregroundStyle(percentColor(sector.changePercent))
+                                    .monospacedDigit()
+                                    .foregroundStyle(GainColor.of(sector.changePercent))
                             }
                         }
                     }
@@ -187,11 +150,7 @@ struct StockView: View {
     // MARK: - 自选
 
     private var watchSection: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text("自选股")
-                .font(.gmSection)
-                .foregroundStyle(Theme.textPrimary)
-
+        SectionBox("自选股") {
             if store.isEmpty {
                 HStack(spacing: Space.s) {
                     Image(systemName: "star")
@@ -241,10 +200,10 @@ struct StockView: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(quote.priceText)
                     .font(.gmBody.weight(.semibold))
-                    .foregroundStyle(changeColor(quote))
+                    .foregroundStyle(GainColor.of(quote.change))
                 Text(quote.percentText)
                     .font(.gmMeta)
-                    .foregroundStyle(changeColor(quote))
+                    .foregroundStyle(GainColor.of(quote.change))
             }
             Image(systemName: "chevron.right")
                 .font(.system(size: 12, weight: .semibold))
@@ -269,7 +228,7 @@ struct StockView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("语音搜索股票")
 
-                TextField("搜名字或输代码，如 茅台 / 600519", text: $draft)
+                TextField("搜名字或代码", text: $draft)
                     .font(.gmBody)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -490,19 +449,6 @@ struct StockView: View {
             return
         }
         watchQuotes = (try? await StockService.quotes(for: store.codes)) ?? []
-    }
-
-    /// 中国市场习惯：红涨绿跌
-    private func changeColor(_ quote: StockQuote) -> Color {
-        if quote.isUp { return Color(red: 0.85, green: 0.22, blue: 0.20) }
-        if quote.isDown { return Color(red: 0.09, green: 0.60, blue: 0.34) }
-        return Theme.secondaryText
-    }
-
-    private func percentColor(_ value: Double) -> Color {
-        if value > 0 { return Color(red: 0.85, green: 0.22, blue: 0.20) }
-        if value < 0 { return Color(red: 0.09, green: 0.60, blue: 0.34) }
-        return Theme.secondaryText
     }
 
     private func percentText(_ value: Double) -> String {

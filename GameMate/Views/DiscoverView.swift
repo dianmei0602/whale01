@@ -88,7 +88,6 @@ struct DiscoverView: View {
                     header
                     ChipBar(items: DiscoverSource.allCases, title: { $0.rawValue }, selection: $source)
                     controls
-                    lastUpdatedLine
                     content
                 }
                 .padding(.horizontal, Space.l)
@@ -122,16 +121,7 @@ struct DiscoverView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("发现")
-                .font(.gmDisplay)
-                .foregroundStyle(Theme.textPrimary)
-            Text("资讯、榜单、热搜和行情")
-                .font(.gmMeta)
-                .foregroundStyle(Theme.secondaryText)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Space.xs)
+        PageHeader(title: "发现", subtitle: "资讯、榜单、热搜和行情")
     }
 
     // MARK: - 二级页签
@@ -140,29 +130,13 @@ struct DiscoverView: View {
     private var controls: some View {
         switch source {
         case .games:
-            ChipBar(items: GameTab.allCases, title: { $0.rawValue }, selection: $gameTab)
+            SegmentedBar(items: GameTab.allCases, title: { $0.rawValue }, selection: $gameTab)
 
         case .news:
-            ChipBar(items: NewsTab.allCases, title: { $0.rawValue }, selection: $newsTab)
+            SegmentedBar(items: NewsTab.allCases, title: { $0.rawValue }, selection: $newsTab)
 
-        case .weibo:
-            infoLine(icon: "flame.fill", text: "微博实时热搜榜")
-
-        case .zhihu:
-            infoLine(icon: "flame.fill", text: "知乎热榜 · 每小时更新")
-
-        case .stock:
+        case .weibo, .zhihu, .stock:
             EmptyView()
-        }
-    }
-
-    @ViewBuilder
-    private var lastUpdatedLine: some View {
-        if let updated = activeLastUpdated {
-            Text("更新于 \(Format.relative(updated))")
-                .font(.gmMeta)
-                .foregroundStyle(Theme.tertiaryText)
-                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
@@ -205,20 +179,26 @@ struct DiscoverView: View {
         case .games:
             switch gameTab {
             case .feed:
-                newsContent(games)
+                sectionBody("最新") { newsContent(games) }
             case .grossing:
-                appContent(appGrossing)
+                sectionBody("畅销榜") { appContent(appGrossing) }
             case .steam:
-                steamContent
+                sectionBody("Steam") { steamContent }
             }
         case .news:
-            newsContent(newsTab == .auto ? autoNews : aiNews)
+            sectionBody("最新") { newsContent(newsTab == .auto ? autoNews : aiNews) }
         case .weibo:
-            hotContent(hotWeibo)
+            sectionBody("微博热搜") { hotContent(hotWeibo) }
         case .zhihu:
-            hotContent(hotZhihu)
+            sectionBody("知乎热榜") { hotContent(hotZhihu) }
         case .stock:
             StockView()
+        }
+    }
+
+    private func sectionBody<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
+        SectionBox(title, note: activeLastUpdated.map { Format.relative($0) }) {
+            content()
         }
     }
 

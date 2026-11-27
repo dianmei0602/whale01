@@ -7,11 +7,11 @@ struct SectionHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
-                .font(.headline)
+                .font(.gmSection)
                 .foregroundStyle(Theme.textPrimary)
             if let subtitle {
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.gmMeta)
                     .foregroundStyle(Theme.tertiaryText)
             }
             Spacer(minLength: 0)
@@ -236,12 +236,12 @@ struct GroupCard<Content: View>: View {
             content
         }
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Theme.card)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Theme.stroke, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Theme.stroke.opacity(0.6), lineWidth: 1)
         )
     }
 }
