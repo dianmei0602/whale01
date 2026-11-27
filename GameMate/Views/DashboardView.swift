@@ -166,102 +166,83 @@ struct DashboardView: View {
     // MARK: - 天气
 
     private var weatherCard: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.xs) {
-                Image(systemName: "location.fill")
-                    .font(.system(size: 10))
-                Text(weather.placeName.isEmpty ? settings.place.name : weather.placeName)
-                    .font(.gmMeta.weight(.semibold))
-                Spacer()
-                Button {
-                    location.request()
-                } label: {
-                    Image(systemName: "location.circle")
-                        .font(.system(size: 15))
-                }
-                .buttonStyle(.plain)
-                Button {
-                    Task { await weather.refresh() }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 14))
-                }
-                .buttonStyle(.plain)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.7))
-            }
-            .foregroundStyle(.white.opacity(0.85))
+        Button {
+            if weather.snapshot != nil { sheet = .weather }
+        } label: {
+            HStack(alignment: .center, spacing: Space.m) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "location.fill")
+                            .font(.system(size: 10))
+                        Text(weather.placeName.isEmpty ? settings.place.name : weather.placeName)
+                            .font(.gmMeta.weight(.semibold))
+                    }
+                    .foregroundStyle(.white.opacity(0.85))
 
-            if let snapshot = weather.snapshot {
-                HStack(alignment: .top, spacing: Space.m) {
-                    VStack(alignment: .leading, spacing: Space.xs) {
+                    if let snapshot = weather.snapshot {
                         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                             Text("\(Int(snapshot.current.temperature.rounded()))°")
-                                .font(.gmHero)
+                                .font(.system(size: 40, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
                             Text(WeatherCode.describe(snapshot.current.code))
                                 .font(.gmTitle)
-                                .foregroundStyle(.white.opacity(0.92))
+                                .foregroundStyle(.white.opacity(0.95))
+                            if let today = snapshot.daily.first {
+                                Text("\(Int(today.low.rounded()))° / \(Int(today.high.rounded()))°")
+                                    .font(.gmMeta)
+                                    .foregroundStyle(.white.opacity(0.75))
+                            }
                         }
-                        weatherMeta(snapshot)
+
+                        Text(weatherMetaLine(snapshot))
+                            .font(.gmMeta)
+                            .foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    } else if weather.isLoading {
+                        ProgressView()
+                            .tint(.white)
+                            .padding(.vertical, Space.s)
+                    } else {
+                        Text(weather.errorMessage ?? "天气加载失败")
+                            .font(.gmMeta)
+                            .foregroundStyle(.white.opacity(0.9))
                     }
-                    Spacer(minLength: 0)
+                }
+
+                Spacer(minLength: Space.s)
+
+                if let snapshot = weather.snapshot {
                     Image(systemName: WeatherCode.symbol(snapshot.current.code, isDay: snapshot.current.isDay))
                         .font(.system(size: 38))
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(.white)
-                        .padding(.top, Space.xs)
                 }
 
-                Rectangle()
-                    .fill(Color.white.opacity(0.14))
-                    .frame(height: 1)
-
-                forecastStrip(snapshot)
-            } else if weather.isLoading {
-                ProgressView()
-                    .tint(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Space.xl)
-            } else {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Text(weather.errorMessage ?? "天气加载失败")
-                        .font(.gmMeta)
-                        .foregroundStyle(.white.opacity(0.9))
-                    Button("重新加载") {
-                        Task { await weather.refresh() }
-                    }
-                    .font(.gmSection)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, Space.m)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Color.white.opacity(0.18)))
-                    .buttonStyle(.plain)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, Space.m)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.55))
             }
+            .padding(Space.l)
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Theme.cardGradient)
+            )
+        }
+        .buttonStyle(.plain)
+    }
 
-            if let message = location.errorMessage {
-                Text(message)
-                    .font(.gmMeta)
-                    .foregroundStyle(.white.opacity(0.7))
-            }
+    private func weatherMetaLine(_ snapshot: WeatherSnapshot) -> String {
+        var parts: [String] = ["体感 \(Int(snapshot.current.apparent.rounded()))°"]
+        if let direction = snapshot.current.windDirection {
+            parts.append("\(WindScale.direction(direction)) \(WindScale.force(snapshot.current.wind)) 级")
+        } else {
+            parts.append("风速 \(Int(snapshot.current.wind.rounded())) km/h")
         }
-        .padding(Space.l)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Theme.cardGradient)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .onTapGesture {
-            if weather.snapshot != nil { sheet = .weather }
+        if let air = snapshot.airQuality {
+            parts.append("空气 \(air.aqi) \(air.shortLevel)")
         }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: - 行情
@@ -292,55 +273,6 @@ struct DashboardView: View {
                 }
             }
             .card(padding: Space.m)
-        }
-    }
-
-    private func weatherMeta(_ snapshot: WeatherSnapshot) -> some View {
-        var parts: [(String, Color)] = [
-            ("体感 \(Int(snapshot.current.apparent.rounded()))°", Color.white.opacity(0.75)),
-            ("湿度 \(Int(snapshot.current.humidity.rounded()))%", Color.white.opacity(0.75))
-        ]
-        if let direction = snapshot.current.windDirection {
-            let force = WindScale.force(snapshot.current.wind)
-            parts.append(("\(WindScale.direction(direction)) \(force)级", Color.white.opacity(0.75)))
-        } else {
-            parts.append(("风速 \(Int(snapshot.current.wind.rounded())) km/h", Color.white.opacity(0.75)))
-        }
-        if let air = snapshot.airQuality {
-            parts.append(("空气 \(air.aqi) \(air.shortLevel)", aqiColor(air.aqi)))
-        }
-        return InlineMeta(parts: parts)
-    }
-
-    private func forecastStrip(_ snapshot: WeatherSnapshot) -> some View {
-        HStack(spacing: 0) {
-            ForEach(Array(snapshot.daily.prefix(5))) { day in
-                VStack(spacing: 3) {
-                    Text(Format.weekdayLabel(day.day))
-                        .font(.gmMeta)
-                        .foregroundStyle(.white.opacity(0.65))
-                    Image(systemName: WeatherCode.symbol(day.code, isDay: true))
-                        .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.9))
-                    Text("\(Int(day.high.rounded()))° / \(Int(day.low.rounded()))°")
-                        .font(.gmMeta.weight(.medium))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-    }
-
-    private func aqiColor(_ aqi: Int) -> Color {
-        switch aqi {
-        case ..<51: return Color(red: 0.45, green: 0.90, blue: 0.55)
-        case 51...100: return Color(red: 0.95, green: 0.87, blue: 0.35)
-        case 101...150: return Color(red: 1.00, green: 0.68, blue: 0.30)
-        case 151...200: return Color(red: 1.00, green: 0.45, blue: 0.40)
-        case 201...300: return Color(red: 0.85, green: 0.45, blue: 0.85)
-        default: return Color(red: 0.90, green: 0.35, blue: 0.45)
         }
     }
 

@@ -31,7 +31,11 @@ struct AssistantView: View {
                             emptyHint
                         }
 
-                        ForEach(model.messages) { message in
+                        ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
+                            if index == 0
+                                || !Calendar.current.isDate(message.date, inSameDayAs: model.messages[index - 1].date) {
+                                dayDivider(message.date)
+                            }
                             bubble(message)
                         }
 
@@ -292,6 +296,24 @@ struct AssistantView: View {
     }
 
     // MARK: - 输入条
+
+    private func dayDivider(_ date: Date) -> some View {
+        Text(dayText(date))
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.tertiaryText)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
+    }
+
+    private func dayText(_ date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "今天" }
+        if calendar.isDateInYesterday(date) { return "昨天" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+        return formatter.string(from: date)
+    }
 
     private var sourcesCard: some View {
         VStack(alignment: .leading, spacing: Space.s) {

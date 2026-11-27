@@ -99,7 +99,6 @@ struct DiscoverView: View {
                 VStack(alignment: .leading, spacing: Space.m) {
                     header
                     ChipBar(items: DiscoverSource.allCases, title: { $0.rawValue }, selection: $source)
-                    controls
                     content
                 }
                 .padding(.horizontal, Space.l)
@@ -139,24 +138,49 @@ struct DiscoverView: View {
     }
 
     private var header: some View {
-        PageHeader(title: "发现", subtitle: "资讯、榜单、热搜和行情")
+        PageHeader(title: "发现", subtitle: "资讯、榜单、热搜和行情") {
+            subTabAccessory
+        }
     }
 
-    // MARK: - 二级页签
-
     @ViewBuilder
-    private var controls: some View {
+    private var subTabAccessory: some View {
         switch source {
         case .games:
-            SegmentedBar(items: GameTab.allCases, title: { $0.rawValue }, selection: $gameTab)
-
+            Menu {
+                ForEach(GameTab.allCases) { tab in
+                    Button(tab.rawValue) { gameTab = tab }
+                }
+            } label: {
+                subTabPill(gameTab.rawValue)
+            }
         case .news:
-            SegmentedBar(items: NewsTab.allCases, title: { $0.rawValue }, selection: $newsTab)
-
+            Menu {
+                ForEach(NewsTab.allCases) { tab in
+                    Button(tab.rawValue) { newsTab = tab }
+                }
+            } label: {
+                subTabPill(newsTab.rawValue)
+            }
         case .weibo, .zhihu, .stock:
             EmptyView()
         }
     }
+
+    private func subTabPill(_ title: String) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .font(.gmSection)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 11, weight: .semibold))
+        }
+        .foregroundStyle(Theme.accent)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, 7)
+        .background(Capsule().fill(Theme.accent.opacity(0.12)))
+    }
+
+    // MARK: - 二级页签
 
     private var activeLastUpdated: Date? {
         switch source {

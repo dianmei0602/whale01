@@ -114,10 +114,6 @@ struct StatTile: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Theme.card)
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Theme.stroke.opacity(0.6), lineWidth: 1)
-        )
     }
 }
 

@@ -73,15 +73,18 @@ struct TodoSectionView: View {
         let done = todos.completed.count
         let progress = total == 0 ? 0.0 : Double(done) / Double(total)
 
-        return VStack(alignment: .leading, spacing: Space.m) {
+        return VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text("\(todos.active.count)")
-                    .font(.gmDisplay)
+                Text("\(todos.active.count) 件进行中")
+                    .font(.gmSection)
                     .foregroundStyle(Theme.textPrimary)
-                Text("件待办进行中")
-                    .font(.gmBody)
+                Text("本周完成 \(todos.completedThisWeek) 条")
+                    .font(.gmMeta)
                     .foregroundStyle(Theme.secondaryText)
-                Spacer()
+                Spacer(minLength: Space.s)
+                if !todos.todayItems.isEmpty {
+                    TagPill(text: "\(todos.todayItems.count) 件今天到期", color: .orange)
+                }
                 Button {
                     withAnimation(.snappy) {
                         showSearch.toggle()
@@ -89,8 +92,9 @@ struct TodoSectionView: View {
                     }
                 } label: {
                     Image(systemName: showSearch ? "xmark.circle.fill" : "magnifyingglass")
-                        .font(.system(size: 16))
+                        .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(Theme.tertiaryText)
+                        .frame(width: 30, height: 30)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(showSearch ? "关闭搜索" : "搜索待办")
@@ -105,23 +109,9 @@ struct TodoSectionView: View {
                         .frame(width: max(0, geometry.size.width * progress))
                 }
             }
-            .frame(height: 6)
-
-            HStack(spacing: Space.xs) {
-                Text("完成 \(done) / \(total)")
-                if todos.completedThisWeek > 0 {
-                    Text("· 本周完成 \(todos.completedThisWeek) 条")
-                }
-                Spacer(minLength: 0)
-                if !todos.todayItems.isEmpty {
-                    TagPill(text: "\(todos.todayItems.count) 件今天到期", color: .orange)
-                }
-            }
-            .font(.gmMeta)
-            .foregroundStyle(Theme.tertiaryText)
+            .frame(height: 4)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+        .padding(.horizontal, Space.xs)
     }
 
     private var searchField: some View {
