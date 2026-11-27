@@ -14,6 +14,8 @@ final class AssistantViewModel {
     var messages: [ChatMessage] = []
     var isThinking = false
     var errorMessage: String?
+    /// 这一轮回答用到的网页来源
+    var sources: [ChatSource] = []
     var toolNote: String?
     /// 流式回复正在逐字出现的内容
     var streamingText: String = ""
@@ -166,6 +168,8 @@ final class AssistantViewModel {
         }
 
         errorMessage = nil
+        SourceRegistry.reset()
+        sources = []
         contextSnapshot = AssistantContext.snapshot(todos: todos, diary: diary)
         personaNote = personaInstruction(settings)
         turnStart = history.count
@@ -179,8 +183,8 @@ final class AssistantViewModel {
         do {
             // 最多执行 5 轮工具调用，第 6 次请求用来拿最终回答。
             // 搜索 → 读页 → 再搜 这种链子 3 轮不够用
+            streamingText = ""
             for round in 0..<6 {
-                streamingText = ""
                 let reply = try await DeepSeekService.completeStreamed(
                     apiKey: apiKey,
                     messages: requestMessages,
@@ -197,9 +201,6 @@ final class AssistantViewModel {
                     }
                     break
                 }
-
-                // 这一轮是去调工具，已经流出来的字先清掉
-                streamingText = ""
 
                 if round == 5 {
                     throw DeepSeekError.toolLoopExceeded
@@ -227,6 +228,7 @@ final class AssistantViewModel {
             toolNote = nil
             isThinking = false
             streamingText = ""
+            sources = SourceRegistry.items
 
             guard let finalText, !finalText.isEmpty else {
                 throw DeepSeekError.emptyReply
@@ -239,6 +241,19 @@ final class AssistantViewModel {
         } catch {
             toolNote = nil
             isThinking = false
+
+            // 用户点了停止：把已经吐出来的半截回答留下，不报错
+            if Task.isCancelled || (error as? URLError)?.code == .cancelled {
+                let partial = streamingText.trimmingCharacters(in: .whitespacesAndNewlines)
+                streamingText = ""
+                sources = SourceRegistry.items
+                if !partial.isEmpty {
+                    messages.append(ChatMessage(role: .assistant, text: partial))
+                    saveChat()
+                }
+                return
+            }
+
             streamingText = ""
             let message = (error as? DeepSeekError)?.errorDescription ?? FriendlyError.text(error)
             errorMessage = message

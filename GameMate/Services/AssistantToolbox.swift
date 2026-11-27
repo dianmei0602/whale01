@@ -297,6 +297,13 @@ enum AssistantToolbox {
             if items.isEmpty {
                 return json(["error": "没有搜到结果，换个关键词试试"])
             }
+
+            // 顺手把这轮用到的网页记下来，界面上会列成「来源」
+            for item in items {
+                guard let link = (item["url"] as? String).flatMap(URL.init(string:)) else { continue }
+                SourceRegistry.add(title: item["title"] as? String ?? "", url: link)
+            }
+
             return json(["query": query, "results": items])
         } catch {
             return json(["error": "搜索失败：\(FriendlyError.text(error))"])
@@ -377,6 +384,7 @@ enum AssistantToolbox {
 
             let title = firstMatch(html, pattern: "<title[^>]*>([\\s\\S]*?)</title>")
                 .map { HTMLText.plain($0) } ?? (url.host ?? url.absoluteString)
+                SourceRegistry.add(title: title, url: url)
 
             // 先去掉导航、页眉页脚这类结构性噪声，否则前几千字全是菜单
             var cleaned = html

@@ -10,6 +10,8 @@ struct AssistantView: View {
     @State private var model = AssistantViewModel()
     @State private var input = ""
     @State private var showVoice = false
+    @State private var reading: ReadingLink?
+    @State private var sendTask: Task<Void, Never>?
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
@@ -45,6 +47,10 @@ struct AssistantView: View {
                             thinkingRow
                         }
 
+                        if !model.isThinking && !model.sources.isEmpty {
+                            sourcesCard
+                        }
+
                         Color.clear
                             .frame(height: 1)
                             .id("bottom")
@@ -61,6 +67,10 @@ struct AssistantView: View {
                 .onChange(of: model.streamingText) { _, _ in scrollToBottom(proxy) }
             }
             .background(chatBackground)
+            .environment(\.openURL, OpenURLAction { url in
+                reading = ReadingLink(url)
+                return .handled
+            })
             .safeAreaInset(edge: .bottom) { inputBar }
             .navigationTitle("助手")
             .navigationBarTitleDisplayMode(.inline)
@@ -82,8 +92,12 @@ struct AssistantView: View {
             }
             .sheet(isPresented: $showVoice) {
                 VoiceInputSheet(hint: "说出你的问题，说完自动发送") { text in
-                    Task { await send(text) }
+                    send(text)
                 }
+            }
+            .sheet(item: $reading) { link in
+                SafariView(url: link.url)
+                    .ignoresSafeArea()
             }
         }
         .task {
@@ -94,7 +108,7 @@ struct AssistantView: View {
             if hasKey,
                let question = AssistantViewModel.launchQuestion,
                model.messages.last?.text != question {
-                await send(question)
+                send(question)
             }
         }
         .onChange(of: showSettings) { _, presented in
@@ -205,7 +219,7 @@ struct AssistantView: View {
                 .font(.gmMeta)
                 .foregroundStyle(Theme.tertiaryText)
 
-            Text(message.text)
+            Text(LinkText.attributed(message.text))
                 .font(.body)
                 .lineSpacing(3)
                 .foregroundStyle(isUser ? Color.white : Theme.textPrimary)
@@ -231,7 +245,10 @@ struct AssistantView: View {
     private var streamingBubble: some View {
         HStack(alignment: .top, spacing: Space.s) {
             QQAvatar(kind: .assistant, size: 42)
-            Text(model.streamingText)
+            TimelineView(.periodic(from: .now, by: 0.55)) { context in
+                let showCaret = Int(context.date.timeIntervalSinceReferenceDate / 0.55) % 2 == 0
+                Text(LinkText.attributed(model.streamingText) + AttributedString(showCaret ? "▍" : " "))
+            }
                 .font(.body)
                 .lineSpacing(3)
                 .foregroundStyle(Theme.textPrimary)
@@ -276,6 +293,46 @@ struct AssistantView: View {
 
     // MARK: - 输入条
 
+    private var sourcesCard: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text("来源")
+                .font(.gmMeta)
+                .foregroundStyle(Theme.secondaryText)
+
+            ForEach(model.sources) { source in
+                Button {
+                    reading = ReadingLink(source.url)
+                } label: {
+                    HStack(spacing: Space.s) {
+                        Image(systemName: "link")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.accent)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(source.title)
+                                .font(.gmMeta.weight(.medium))
+                                .foregroundStyle(Theme.textPrimary)
+                                .lineLimit(1)
+                            Text(source.url.host ?? "")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.tertiaryText)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, Space.m)
+                    .padding(.vertical, Space.s)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Theme.card)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, Space.xs)
+    }
+
     private var inputBar: some View {
         VStack(spacing: 0) {
             if let error = model.errorMessage {
@@ -315,19 +372,33 @@ struct AssistantView: View {
                     )
                     .disabled(!hasKey)
 
-                Button {
-                    let text = input
-                    input = ""
-                    Task { await send(text) }
-                } label: {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(canSend ? Theme.accent : Theme.cardHigh))
+                if model.isThinking {
+                    Button {
+                        stopGenerating()
+                    } label: {
+                        Image(systemName: "stop.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Theme.textPrimary)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(Theme.cardHigh))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("停止生成")
+                } else {
+                    Button {
+                        let text = input
+                        input = ""
+                        send(text)
+                    } label: {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(canSend ? Theme.accent : Theme.cardHigh))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSend)
                 }
-                .buttonStyle(.plain)
-                .disabled(!canSend)
             }
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
@@ -337,22 +408,34 @@ struct AssistantView: View {
 
     // MARK: - 动作
 
-    private func send(_ text: String) async {
-        speaker.stop()
-        await model.send(
-            text,
-            settings: settings,
-            todos: todos,
-            diary: diary,
-            speakReply: settings.speakReplies,
-            speaker: speaker
-        )
+    private func send(_ text: String) {
+        sendTask?.cancel()
+        sendTask = Task { @MainActor in
+            speaker.stop()
+            await model.send(
+                text,
+                settings: settings,
+                todos: todos,
+                diary: diary,
+                speakReply: settings.speakReplies,
+                speaker: speaker
+            )
 
-        // 连续对话：等它把话说完，再自动开麦听下一句
-        guard settings.continuousVoice, settings.speakReplies, model.errorMessage == nil else { return }
-        await waitForSpeechToFinish()
-        guard !Task.isCancelled else { return }
-        showVoice = true
+            // 连续对话：等它把话说完，再自动开麦听下一句
+            guard !Task.isCancelled,
+                  settings.continuousVoice,
+                  settings.speakReplies,
+                  model.errorMessage == nil else { return }
+            await waitForSpeechToFinish()
+            guard !Task.isCancelled else { return }
+            showVoice = true
+        }
+    }
+
+    private func stopGenerating() {
+        sendTask?.cancel()
+        sendTask = nil
+        speaker.stop()
     }
 
     private func waitForSpeechToFinish() async {
