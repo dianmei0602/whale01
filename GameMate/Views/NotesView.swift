@@ -92,7 +92,7 @@ struct NotesView: View {
                 }
                 .padding(.horizontal, Space.l)
                 .padding(.top, Space.s)
-                .padding(.bottom, 40)
+                .padding(.bottom, 100)
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())
