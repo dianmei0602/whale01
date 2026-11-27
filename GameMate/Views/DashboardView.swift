@@ -11,17 +11,15 @@ struct DashboardView: View {
         case settings
         case player
         case weather
+        case library
 
         var id: String { rawValue }
     }
 
     @StateObject private var location = LocationProvider()
     @State private var weather = WeatherViewModel()
-    @State private var steam = SteamViewModel()
-    @State private var news = NewsFeedViewModel(kind: .games)
-    @State private var hotWeibo = HotListViewModel(source: .weibo)
     @State private var indexQuotes: [StockQuote] = []
-    @State private var reading: ReadingLink?
+    @State private var selectedSlot: DailyQuotes.Slot = DailyQuotes.currentSlot()
     @State private var sheet: SheetTarget? = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
 
     var body: some View {
@@ -33,7 +31,7 @@ struct DashboardView: View {
                     marketStrip
                     musicCard
                     todoSection
-                    highlightSection
+                    dailySection
                 }
                 .padding(.horizontal, Space.l)
                 .padding(.top, Space.xs)
@@ -51,6 +49,8 @@ struct DashboardView: View {
                     SettingsView()
                 case .player:
                     MusicView()
+                case .library:
+                    QuoteLibraryView()
                 case .weather:
                     if let snapshot = weather.snapshot {
                         WeatherDetailView(
@@ -60,20 +60,12 @@ struct DashboardView: View {
                     }
                 }
             }
-            .sheet(item: $reading) { link in
-                SafariView(url: link.url)
-                    .ignoresSafeArea()
-            }
         }
         .task {
             await refreshAll()
         }
         .onChange(of: settings.place) { _, newPlace in
             Task { await weather.load(place: newPlace) }
-        }
-        .onChange(of: settings.steamRegion) { _, newRegion in
-            // 在设置里改了区域，首页那条 Steam 速览要跟着换
-            Task { await steam.load(region: newRegion, force: true) }
         }
         .onChange(of: location.location) { _, newLocation in
             guard let newLocation else { return }
@@ -326,115 +318,67 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - 速览
+    // MARK: - 每日醍醐灌顶
 
-    private var highlightSection: some View {
-        SectionBox("你可能想看") {
-            let rows = highlightRows
+    private var dailySection: some View {
+        let quote = DailyQuotes.quote(slot: selectedSlot)
 
-            if rows.isEmpty {
-                GroupCard {
-                    GroupRow(showDivider: false) {
-                        HStack(spacing: Space.s) {
-                            Text(highlightFailed ? "内容加载失败" : "数据加载中…")
-                                .font(.gmBody)
-                                .foregroundStyle(Theme.tertiaryText)
-                            Spacer()
-                            if highlightFailed {
-                                Button("重试") {
-                                    Task { await refreshAll() }
-                                }
-                                .font(.gmSection)
-                                .foregroundStyle(Theme.accentAlt)
-                                .buttonStyle(.plain)
-                            }
+        return SectionBox(
+            "每日醍醐灌顶",
+            note: "下一次 \(clockText(DailyQuotes.nextChange())) 更换",
+            actionTitle: "文库",
+            action: { sheet = .library }
+        ) {
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(spacing: Space.s) {
+                    ForEach(DailyQuotes.Slot.allCases) { slot in
+                        Button {
+                            withAnimation(.snappy) { selectedSlot = slot }
+                        } label: {
+                            Text(slot.title)
+                                .font(.gmMeta.weight(.semibold))
+                                .foregroundStyle(selectedSlot == slot ? Color.white : Theme.secondaryText)
+                                .frame(width: 36, height: 26)
+                                .background(
+                                    Capsule().fill(selectedSlot == slot ? Theme.accent : Theme.cardHigh)
+                                )
                         }
+                        .buttonStyle(.plain)
                     }
+                    Spacer(minLength: 0)
+                    Text(dayText)
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.tertiaryText)
                 }
-            } else {
-                GroupCard {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                        GroupRow(showDivider: index < rows.count - 1) {
-                            Button {
-                                if let link = row.link { reading = ReadingLink(link) }
-                            } label: {
-                                HStack(spacing: Space.m) {
-                                    Image(systemName: row.icon)
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(row.tint)
-                                        .frame(width: 28, height: 28)
-                                        .background(Circle().fill(row.tint.opacity(0.14)))
-                                    Text(row.title)
-                                        .font(.gmBody.weight(.medium))
-                                        .foregroundStyle(Theme.textPrimary)
-                                        .lineLimit(1)
-                                    Spacer(minLength: Space.s)
-                                    Text(row.detail)
-                                        .font(.gmMeta)
-                                        .foregroundStyle(Theme.secondaryText)
-                                        .lineLimit(1)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
+
+                Text("「\(quote.text)」")
+                    .font(.system(size: 19, weight: .medium, design: .serif))
+                    .lineSpacing(7)
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+
+                Text("—— \(quote.source)")
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.secondaryText)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
         }
     }
 
-    private struct HighlightRow {
-        let icon: String
-        let tint: Color
-        let title: String
-        let detail: String
-        let link: URL?
+    private var dayText: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+        return formatter.string(from: Date())
     }
 
-    private var highlightFailed: Bool {
-        news.errorMessage != nil && hotWeibo.errorMessage != nil && steam.errorMessage != nil
-    }
-
-    private var highlightRows: [HighlightRow] {
-        var rows: [HighlightRow] = []
-
-        if let first = news.items.first {
-            rows.append(
-                HighlightRow(
-                    icon: "newspaper.fill",
-                    tint: Theme.accentAlt,
-                    title: first.title,
-                    detail: first.source,
-                    link: first.link
-                )
-            )
-        }
-
-        if let topic = hotWeibo.topics.first {
-            rows.append(
-                HighlightRow(
-                    icon: "flame.fill",
-                    tint: Color(red: 1.0, green: 0.42, blue: 0.35),
-                    title: topic.title,
-                    detail: "微博热搜 第 \(topic.rank) 名",
-                    link: topic.link
-                )
-            )
-        }
-
-        if let game = steam.sections[.topSellers]?.first {
-            rows.append(
-                HighlightRow(
-                    icon: "flame.fill",
-                    tint: Color(red: 1.0, green: 0.55, blue: 0.3),
-                    title: game.name,
-                    detail: "Steam 第 \(game.rank) 名",
-                    link: URL(string: "https://store.steampowered.com/app/\(game.id)")
-                )
-            )
-        }
-
-        return rows
+    private func clockText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
     }
 
     // MARK: - 数据
@@ -444,16 +388,10 @@ struct DashboardView: View {
             location.request()
         }
         let weatherTask = Task { await weather.load(place: settings.place) }
-        let steamTask = Task { await steam.load(region: settings.steamRegion) }
-        let newsTask = Task { await news.load() }
-        let hotTask = Task { await hotWeibo.load() }
         let indexTask = Task { @MainActor in
             indexQuotes = (try? await StockService.quotes(for: StockService.indexCodes)) ?? []
         }
         _ = await weatherTask.value
-        _ = await steamTask.value
-        _ = await newsTask.value
-        _ = await hotTask.value
         _ = await indexTask.value
     }
 }
