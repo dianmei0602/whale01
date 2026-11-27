@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import MapKit
 
 @MainActor
 enum AssistantToolbox {
@@ -16,6 +17,15 @@ enum AssistantToolbox {
                 name: "get_my_location",
                 description: "获取用户当前所在的经纬度，需要用户授权定位。",
                 properties: [:]
+            ),
+            function(
+                name: "search_nearby",
+                description: "按用户当前位置搜索附近的店或地点（咖啡、便利店、地铁站、医院等）。凡是问「附近」「周边」「最近的」就用它，不要用 web_search。返回名称、地址、距离（米）和地图链接。",
+                properties: [
+                    "query": ["type": "string", "description": "要找什么，比如：咖啡、便利店、洗手间"] as [String: Any],
+                    "radius_m": ["type": "integer", "description": "搜索半径（米），默认 2000，最大 5000"] as [String: Any]
+                ],
+                required: ["query"]
             ),
             function(
                 name: "get_news",
@@ -96,6 +106,8 @@ enum AssistantToolbox {
             return await weather(parsed, settings: settings)
         case "get_my_location":
             return await location()
+        case "search_nearby":
+            return await nearby(parsed)
         case "get_news":
             return await news(parsed, settings: settings)
         case "get_rankings":
@@ -163,14 +175,104 @@ enum AssistantToolbox {
     }
 
     private static func location() async -> String {
-        guard let coordinate = await OneShotLocation().request() else {
+        guard let current = await OneShotLocation().request() else {
             return json(["error": "拿不到定位，可能是没有授权"])
         }
-        let payload: [String: Any] = [
-            "latitude": coordinate.coordinate.latitude,
-            "longitude": coordinate.coordinate.longitude
+        var payload: [String: Any] = [
+            "latitude": current.coordinate.latitude,
+            "longitude": current.coordinate.longitude
         ]
+        if let address = await reverseGeocode(current) {
+            payload["address"] = address
+        }
         return json(payload)
+    }
+
+    /// 把坐标换成「上海市黄浦区南京东路」这种能直接说给人听的地址
+    private static func reverseGeocode(_ location: CLLocation) async -> String? {
+        await withCheckedContinuation { continuation in
+            CLGeocoder().reverseGeocodeLocation(location) { placemarks, _ in
+                guard let placemark = placemarks?.first else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                let parts = [
+                    placemark.locality,
+                    placemark.subLocality,
+                    placemark.thoroughfare,
+                    placemark.name
+                ].compactMap { $0 }
+                continuation.resume(returning: parts.isEmpty ? nil : parts.joined(separator: " "))
+            }
+        }
+    }
+
+    /// 系统地图的本地搜索：不需要任何 Key，直接用当前位置找附近的店
+    private static func nearby(_ args: [String: Any]) async -> String {
+        let query = ((args["query"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else {
+            return json(["error": "缺少要找的东西，比如「咖啡」"])
+        }
+        guard let current = await OneShotLocation().request() else {
+            return json(["error": "拿不到当前位置，可以让用户说一个地名再查"])
+        }
+
+        let center = current.coordinate
+        let span = Double(min(max((args["radius_m"] as? Int) ?? 2000, 500), 5000))
+
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+        request.region = MKCoordinateRegion(
+            center: center,
+            latitudinalMeters: span,
+            longitudinalMeters: span
+        )
+
+        let response = await withCheckedContinuation { (continuation: CheckedContinuation<MKLocalSearch.Response?, Never>) in
+            MKLocalSearch(request: request).start { result, _ in
+                continuation.resume(returning: result)
+            }
+        }
+
+        guard let response, !response.mapItems.isEmpty else {
+            return json(["error": "附近没有搜到「\(query)」，可以换个说法或者扩大范围"])
+        }
+
+        let userLocation = CLLocation(latitude: center.latitude, longitude: center.longitude)
+        let ordered = response.mapItems.sorted { lhs, rhs in
+            let left = lhs.placemark.location.map { userLocation.distance(from: $0) } ?? .greatestFiniteMagnitude
+            let right = rhs.placemark.location.map { userLocation.distance(from: $0) } ?? .greatestFiniteMagnitude
+            return left < right
+        }
+
+        let items: [[String: Any]] = ordered.prefix(6).map { item in
+            var entry: [String: Any] = ["name": item.name ?? ""]
+            entry["address"] = item.placemark.title ?? ""
+            if let spot = item.placemark.location {
+                entry["distance_m"] = Int(userLocation.distance(from: spot))
+                let coordinate = spot.coordinate
+                entry["map_url"] = "https://maps.apple.com/?ll=\(coordinate.latitude),\(coordinate.longitude)&q=\(item.name ?? query)"
+            }
+            if let phone = item.phoneNumber, !phone.isEmpty {
+                entry["phone"] = phone
+            }
+            return entry
+        }
+
+        if let first = ordered.first, let spot = first.placemark.location {
+            let coordinate = spot.coordinate
+            let title = "在地图上看「\(query)」附近"
+            if let url = URL(string: "https://maps.apple.com/?ll=\(coordinate.latitude),\(coordinate.longitude)&q=\(first.name ?? query)") {
+                SourceRegistry.add(title: title, url: url)
+            }
+        }
+
+        return json([
+            "query": query,
+            "lat": center.latitude,
+            "lon": center.longitude,
+            "results": items
+        ])
     }
 
     private static func news(_ args: [String: Any], settings: SettingsStore) async -> String {

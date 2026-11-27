@@ -72,7 +72,12 @@ struct AssistantView: View {
             }
             .background(chatBackground)
             .environment(\.openURL, OpenURLAction { url in
-                reading = ReadingLink(url)
+                // 地图链接直接交给系统地图，别的走内置浏览器
+                if url.host?.contains("maps.apple.com") == true {
+                    UIApplication.shared.open(url)
+                } else {
+                    reading = ReadingLink(url)
+                }
                 return .handled
             })
             .safeAreaInset(edge: .bottom) { inputBar }
