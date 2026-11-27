@@ -19,7 +19,7 @@ struct GameMateApp: App {
                 .environment(todos)
                 .environment(diary)
                 .environment(player)
-                .preferredColorScheme(AppearanceOverride.forced)
+                .preferredColorScheme(AppearanceOverride.forced ?? settings.appearance.colorScheme)
                 .tint(Theme.accent)
         }
     }

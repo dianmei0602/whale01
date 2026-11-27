@@ -46,6 +46,7 @@ final class SettingsStore {
         static let aiKeywords = "gm.aiKeywords.v1"
         static let githubSince = "gm.githubSince.v1"
         static let speakReplies = "gm.speakReplies.v1"
+        static let appearance = "gm.appearance.v1"
     }
 
     var place: Place
@@ -55,6 +56,7 @@ final class SettingsStore {
     var aiKeywords: String
     var githubSince: String
     var speakReplies: Bool
+    var appearance: AppearanceMode
 
     init() {
         let defaults = UserDefaults.standard
@@ -70,6 +72,7 @@ final class SettingsStore {
         aiKeywords = defaults.string(forKey: Keys.aiKeywords) ?? "LLM"
         githubSince = defaults.string(forKey: Keys.githubSince) ?? "daily"
         speakReplies = defaults.object(forKey: Keys.speakReplies) as? Bool ?? true
+        appearance = AppearanceMode(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
     }
 
     func save() {
@@ -81,6 +84,7 @@ final class SettingsStore {
         defaults.set(aiKeywords, forKey: Keys.aiKeywords)
         defaults.set(githubSince, forKey: Keys.githubSince)
         defaults.set(speakReplies, forKey: Keys.speakReplies)
+        defaults.set(appearance.rawValue, forKey: Keys.appearance)
     }
 
     func binding<T>(_ keyPath: ReferenceWritableKeyPath<SettingsStore, T>) -> Binding<T> {

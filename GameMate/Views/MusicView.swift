@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 struct MusicView: View {
     enum Mode: String, CaseIterable, Identifiable {
-        case library = "手机音乐"
+        case albums = "专辑"
         case files = "导入文件"
 
         var id: String { rawValue }
@@ -15,25 +15,27 @@ struct MusicView: View {
 
     @State private var library = MusicLibraryService()
     @State private var imports = ImportedMusicStore()
-    @State private var mode: Mode = .library
+    @State private var mode: Mode = .albums
     @State private var showImporter = false
     @State private var searchText = ""
     @State private var playStartedAt = Date()
     @State private var angleAtPause: Double = 0
 
+    private let columns = [
+        GridItem(.flexible(), spacing: 14),
+        GridItem(.flexible(), spacing: 14)
+    ]
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    if player.source != .none {
-                        nowPlayingCard
-                    }
-
+                VStack(alignment: .leading, spacing: Space.l) {
+                    nowPlaying
                     SegmentedBar(items: Mode.allCases, title: { $0.rawValue }, selection: $mode)
 
                     switch mode {
-                    case .library:
-                        libraryContent
+                    case .albums:
+                        albumsContent
                     case .files:
                         filesContent
                     }
@@ -44,7 +46,7 @@ struct MusicView: View {
             .scrollIndicators(.hidden)
             .background(AppBackground())
             .navigationTitle("音乐")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
@@ -52,8 +54,8 @@ struct MusicView: View {
                 }
             }
             .task {
-                if library.isAuthorized && library.songs.isEmpty {
-                    library.loadSongs()
+                if library.isAuthorized && library.albums.isEmpty {
+                    library.loadAlbums()
                 }
             }
             .fileImporter(
@@ -75,78 +77,79 @@ struct MusicView: View {
 
     // MARK: - 正在播放
 
-    private var nowPlayingCard: some View {
+    private var nowPlaying: some View {
         VStack(spacing: Space.m) {
             spinningVinyl
 
-            HStack(spacing: Space.m) {
-                Image(systemName: player.isPlaying ? "waveform" : "pause.circle")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Theme.accentAlt)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Theme.accentAlt.opacity(0.15)))
+            VStack(spacing: 2) {
+                Text(player.title.isEmpty ? "还没开始播放" : player.title)
+                    .font(.gmTitle)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                Text(player.subtitle.isEmpty ? "选一张专辑，或者导入音频" : player.subtitle)
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+            }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(player.title.isEmpty ? "未在播放" : player.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(1)
-                    Text(player.subtitle)
-                        .font(.caption2)
-                        .foregroundStyle(Theme.tertiaryText)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 4)
-
-                Button {
+            HStack(spacing: Space.xl) {
+                controlButton(icon: "backward.fill", size: 20) {
                     player.previous()
-                } label: {
-                    Image(systemName: "backward.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Theme.textPrimary)
                 }
-                .buttonStyle(.plain)
+                .disabled(player.source == .none)
 
                 Button {
                     player.togglePlayPause()
                 } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 62, height: 62)
                         .background(Circle().fill(Theme.accent))
                 }
                 .buttonStyle(.plain)
+                .disabled(player.source == .none)
+                .opacity(player.source == .none ? 0.4 : 1)
 
-                Button {
+                controlButton(icon: "forward.fill", size: 20) {
                     player.next()
-                } label: {
-                    Image(systemName: "forward.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Theme.textPrimary)
                 }
-                .buttonStyle(.plain)
+                .disabled(player.source == .none)
             }
 
-            Slider(
-                value: Binding(
-                    get: { player.currentTime },
-                    set: { player.seek(to: $0) }
-                ),
-                in: 0...max(player.duration, 0.01)
-            )
-            .tint(Theme.accentAlt)
+            if player.duration > 0 {
+                VStack(spacing: 2) {
+                    Slider(
+                        value: Binding(
+                            get: { player.currentTime },
+                            set: { player.seek(to: $0) }
+                        ),
+                        in: 0...max(player.duration, 0.01)
+                    )
+                    .tint(Theme.accentAlt)
 
-            HStack {
-                Text(timeString(player.currentTime))
-                Spacer()
-                Text(timeString(player.duration))
+                    HStack {
+                        Text(timeString(player.currentTime))
+                        Spacer()
+                        Text(timeString(player.duration))
+                    }
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.tertiaryText)
+                }
             }
-            .font(.caption2)
-            .foregroundStyle(Theme.tertiaryText)
         }
-        .card()
+        .frame(maxWidth: .infinity)
+        .padding(.top, Space.s)
+    }
+
+    private func controlButton(icon: String, size: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: size))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 黑胶
@@ -158,8 +161,7 @@ struct MusicView: View {
             vinylDisc
                 .rotationEffect(.degrees(angle))
         }
-        .frame(width: 210, height: 210)
-        .padding(.top, Space.s)
+        .frame(width: 230, height: 230)
         .onChange(of: player.isPlaying) { _, playing in
             if playing {
                 playStartedAt = Date()
@@ -182,16 +184,16 @@ struct MusicView: View {
             ForEach(1..<5) { ring in
                 Circle()
                     .strokeBorder(Color.white.opacity(0.05), lineWidth: 1.5)
-                    .padding(CGFloat(ring) * 13)
+                    .padding(CGFloat(ring) * 15)
             }
 
             vinylCover
-                .frame(width: 108, height: 108)
+                .frame(width: 118, height: 118)
                 .clipShape(Circle())
 
             Circle()
                 .fill(Color(red: 0.045, green: 0.045, blue: 0.055))
-                .frame(width: 14, height: 14)
+                .frame(width: 15, height: 15)
         }
         .overlay(
             Circle().strokeBorder(Color.white.opacity(0.07), lineWidth: 1)
@@ -208,50 +210,45 @@ struct MusicView: View {
             ZStack {
                 Theme.gradient
                 Image(systemName: "music.note")
-                    .font(.system(size: 30))
+                    .font(.system(size: 32))
                     .foregroundStyle(.white.opacity(0.85))
             }
         }
     }
 
-    // MARK: - 音乐资料库
+    // MARK: - 专辑
 
     @ViewBuilder
-    private var libraryContent: some View {
+    private var albumsContent: some View {
         if library.isAuthorized {
-            if !library.songs.isEmpty {
-                TextField("搜索歌曲或歌手", text: $searchText)
-                    .font(.footnote)
+            if !library.albums.isEmpty {
+                TextField("搜索专辑或歌手", text: $searchText)
+                    .font(.gmBody)
+                    .autocorrectionDisabled()
                     .padding(.horizontal, Space.m)
                     .padding(.vertical, Space.s)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.cardHigh))
-                    .autocorrectionDisabled()
-
-                Text("共 \(library.songs.count) 首已下载歌曲")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.tertiaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Theme.cardHigh)
+                    )
             }
 
-            if filteredSongs.isEmpty {
+            if filteredAlbums.isEmpty {
                 EmptyStateView(
-                    icon: "music.note.list",
-                    title: "没有可播放的歌曲",
-                    message: library.errorMessage ?? "手机里还没有下载到「音乐」App 的歌曲"
+                    icon: "square.stack",
+                    title: "没有可播放的专辑",
+                    message: library.errorMessage ?? "手机里还没有下载到「音乐」App 的专辑"
                 )
                 .card()
             } else {
-                let songs = filteredSongs
-                GroupCard {
-                    ForEach(Array(songs.enumerated()), id: \.element.persistentID) { index, item in
-                        GroupRow(showDivider: index < songs.count - 1) {
-                            Button {
-                                player.playLibrary(songs, startIndex: index)
-                            } label: {
-                                libraryRow(item)
-                            }
-                            .buttonStyle(.plain)
+                LazyVGrid(columns: columns, spacing: Space.l) {
+                    ForEach(filteredAlbums) { album in
+                        Button {
+                            play(album)
+                        } label: {
+                            albumCell(album)
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -260,15 +257,15 @@ struct MusicView: View {
                 Image(systemName: "lock.shield")
                     .font(.system(size: 28))
                     .foregroundStyle(Theme.tertiaryText)
-                Text("允许访问音乐资料库后，就能直接播放手机里已下载的歌曲")
-                    .font(.footnote)
+                Text("允许访问音乐资料库后，就能直接播放手机里已下载的专辑")
+                    .font(.gmBody)
                     .foregroundStyle(Theme.secondaryText)
                     .multilineTextAlignment(.center)
                 Button {
                     Task { await library.requestAccess() }
                 } label: {
                     Text("授权访问")
-                        .font(.footnote.weight(.semibold))
+                        .font(.gmSection)
                         .padding(.horizontal, Space.l)
                         .padding(.vertical, Space.s)
                         .background(Capsule().fill(Theme.accent))
@@ -277,7 +274,7 @@ struct MusicView: View {
                 .buttonStyle(.plain)
                 if let message = library.errorMessage {
                     Text(message)
-                        .font(.caption2)
+                        .font(.gmMeta)
                         .foregroundStyle(Theme.tertiaryText)
                         .multilineTextAlignment(.center)
                 }
@@ -288,53 +285,49 @@ struct MusicView: View {
         }
     }
 
-    private var filteredSongs: [MPMediaItem] {
-        guard !searchText.isEmpty else { return library.songs }
-        return library.songs.filter { item in
-            (item.title ?? "").localizedCaseInsensitiveContains(searchText)
-                || (item.artist ?? "").localizedCaseInsensitiveContains(searchText)
-                || (item.albumTitle ?? "").localizedCaseInsensitiveContains(searchText)
-        }
-    }
+    private func albumCell(_ album: MusicLibraryService.Album) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            albumArtwork(album)
+                .aspectRatio(1, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
-    private func libraryRow(_ item: MPMediaItem) -> some View {
-        HStack(spacing: Space.m) {
-            artworkView(item)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title ?? "未知歌曲")
-                    .font(.gmBody.weight(.medium))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                Text(item.artist ?? "未知艺人")
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.tertiaryText)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: Space.xs)
-            Text(timeString(item.playbackDuration))
+            Text(album.title)
+                .font(.gmBody.weight(.medium))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+            Text("\(album.artist) · \(album.count) 首")
                 .font(.gmMeta)
                 .foregroundStyle(Theme.tertiaryText)
+                .lineLimit(1)
         }
     }
 
     @ViewBuilder
-    private func artworkView(_ item: MPMediaItem) -> some View {
-        if let artwork = item.artwork, let image = artwork.image(at: CGSize(width: 88, height: 88)) {
+    private func albumArtwork(_ album: MusicLibraryService.Album) -> some View {
+        if let image = album.artwork?.image(at: CGSize(width: 400, height: 400)) {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFill()
-                .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         } else {
             ZStack {
-                Theme.cardHigh
-                Image(systemName: "music.note")
-                    .font(.system(size: 16))
-                    .foregroundStyle(Theme.tertiaryText)
+                Theme.gradient
+                Image(systemName: "opticaldisc")
+                    .font(.system(size: 34))
+                    .foregroundStyle(.white.opacity(0.85))
             }
-            .frame(width: 44, height: 44)
-            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
+    }
+
+    private var filteredAlbums: [MusicLibraryService.Album] {
+        guard !searchText.isEmpty else { return library.albums }
+        return library.albums.filter { album in
+            album.title.localizedCaseInsensitiveContains(searchText)
+                || album.artist.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    private func play(_ album: MusicLibraryService.Album) {
+        player.playLibrary(album.items, startIndex: 0)
     }
 
     // MARK: - 导入的文件

@@ -22,6 +22,20 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    Picker("外观", selection: settings.binding(\.appearance)) {
+                        ForEach(AppearanceMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("外观")
+                } footer: {
+                    Text("默认跟随系统的浅色/深色。")
+                        .font(.caption2)
+                }
+
+                Section {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 12))
@@ -90,7 +104,7 @@ struct SettingsView: View {
                     Toggle("启动时尝试获取当前定位", isOn: settings.binding(\.useCurrentLocation))
                         .font(.footnote)
                 } header: {
-                    Text("天气")
+                    Text("天气与定位")
                 } footer: {
                     Text("定位只用于获取天气，不会上传到别的地方。")
                         .font(.caption2)
@@ -107,7 +121,7 @@ struct SettingsView: View {
                             .autocorrectionDisabled()
                     }
                 } header: {
-                    Text("AI 资讯")
+                    Text("新闻与关键词")
                 } footer: {
                     Text("只在问助手「AI 圈有什么新东西」时用：拿它去搜 Hacker News，另外固定抓取 Hugging Face 博客。")
                         .font(.caption2)
@@ -259,7 +273,7 @@ struct SettingsView: View {
                             .foregroundStyle(Theme.tertiaryText)
                     }
                 } header: {
-                    Text("诊断")
+                    Text("诊断日志")
                 } footer: {
                     Text("记录请求地址和错误，不含 API Key。出问题时可以把日志发出来。")
                         .font(.caption2)
@@ -274,6 +288,8 @@ struct SettingsView: View {
                             .font(.footnote)
                             .foregroundStyle(Theme.tertiaryText)
                     }
+                } header: {
+                    Text("关于")
                 }
             }
             .scrollContentBackground(.hidden)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Foundation
 
 struct DashboardView: View {
@@ -27,6 +28,7 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: Space.l) {
                     header
                     weatherCard
+                    musicCard
                     todoSection
                     highlightSection
                 }
@@ -40,11 +42,6 @@ struct DashboardView: View {
                 await refreshAll()
             }
             .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom) {
-                if player.source != .none {
-                    miniPlayer
-                }
-            }
             .sheet(item: $sheet) { target in
                 switch target {
                 case .settings:
@@ -100,25 +97,23 @@ struct DashboardView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - 迷你播放器
+    // MARK: - 音乐
 
-    private var miniPlayer: some View {
+    private var musicCard: some View {
         HStack(spacing: Space.m) {
             Button {
                 sheet = .player
             } label: {
                 HStack(spacing: Space.m) {
-                    Image(systemName: "waveform")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.accentAlt)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(player.title.isEmpty ? "正在播放" : player.title)
-                            .font(.gmMeta.weight(.semibold))
+                    musicArtwork
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(player.source == .none ? "听点什么" : (player.title.isEmpty ? "正在播放" : player.title))
+                            .font(.gmBody.weight(.semibold))
                             .foregroundStyle(Theme.textPrimary)
                             .lineLimit(1)
-                        Text(player.subtitle)
+                        Text(player.source == .none ? "打开播放器，选专辑或导入音频" : player.subtitle)
                             .font(.gmMeta)
-                            .foregroundStyle(Theme.tertiaryText)
+                            .foregroundStyle(Theme.secondaryText)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -128,34 +123,40 @@ struct DashboardView: View {
             .buttonStyle(.plain)
 
             Button {
-                player.togglePlayPause()
+                if player.source == .none {
+                    sheet = .player
+                } else {
+                    player.togglePlayPause()
+                }
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 32, height: 32)
+                    .frame(width: 38, height: 38)
                     .background(Circle().fill(Theme.accent))
             }
             .buttonStyle(.plain)
-
-            // 没有这个按钮的话，音乐库里的歌放完或暂停后就再也关不掉迷你播放器
-            Button {
-                player.stop()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.tertiaryText)
-                    .frame(width: 28, height: 28)
-            }
-            .buttonStyle(.plain)
         }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.s)
-        .background(Theme.card)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(Theme.stroke)
-                .frame(height: 1)
+        .card(padding: Space.m)
+    }
+
+    @ViewBuilder
+    private var musicArtwork: some View {
+        if let image = player.artwork {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 46, height: 46)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        } else {
+            ZStack {
+                Theme.gradient
+                Image(systemName: "music.note")
+                    .font(.system(size: 18))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 46, height: 46)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 
