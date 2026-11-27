@@ -204,7 +204,16 @@ enum NewsService {
 
     /// 新浪科技滚动新闻（含汽车、智驾等内容，中文自媒体/门户混合）
     static func fetchSinaTechNews() async throws -> [NewsItem] {
-        guard let url = URL(string: "https://feed.mix.sina.com.cn/api/roll/get?pageid=153&lid=2515&num=30&page=1") else {
+        try await fetchSinaRoll(lid: 2515, fallbackSource: "新浪科技")
+    }
+
+    /// 新浪财经滚动新闻，给股市页用
+    static func fetchFinanceNews() async throws -> [NewsItem] {
+        try await fetchSinaRoll(lid: 2516, fallbackSource: "新浪财经")
+    }
+
+    private static func fetchSinaRoll(lid: Int, fallbackSource: String) async throws -> [NewsItem] {
+        guard let url = URL(string: "https://feed.mix.sina.com.cn/api/roll/get?pageid=153&lid=\(lid)&num=30&page=1") else {
             throw NewsError.badURL
         }
         let data = try await HTTP.get(url, timeout: 20)
@@ -233,7 +242,7 @@ enum NewsService {
                 image = URL(string: first)
             }
 
-            let media = (row["media_name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "新浪科技"
+            let media = (row["media_name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? fallbackSource
             let intro = HTMLText.plain((row["intro"] as? String) ?? "")
 
             return NewsItem(
@@ -344,6 +353,7 @@ final class NewsFeedViewModel {
         case nvidia
         case autoNews
         case aiTech
+        case finance
     }
 
     let kind: Kind
@@ -363,7 +373,7 @@ final class NewsFeedViewModel {
     func load(keywords: String = "LLM", force: Bool = false) async {
         let cacheMatches: Bool
         switch kind {
-        case .games, .nvidia, .autoNews, .aiTech:
+        case .games, .nvidia, .autoNews, .aiTech, .finance:
             cacheMatches = true
         case .llm:
             cacheMatches = (loadedKeywords == keywords)
@@ -418,6 +428,12 @@ final class NewsFeedViewModel {
             } catch {
                 failure = "加载失败：\(FriendlyError.text(error))"
             }
+        case .finance:
+            do {
+                loaded = try await NewsService.fetchFinanceNews()
+            } catch {
+                failure = "加载失败：\(FriendlyError.text(error))"
+            }
         }
 
         guard token == loadToken else { return }
@@ -440,6 +456,7 @@ final class NewsFeedViewModel {
         case .nvidia: return "news.nvidia"
         case .autoNews: return "news.auto"
         case .aiTech: return "news.aitech"
+        case .finance: return "news.finance"
         case .llm: return "news.llm.\(keywords.lowercased())"
         }
     }
