@@ -33,7 +33,9 @@ enum StockService {
     }
 
     static func quotes(for codes: [String]) async throws -> [StockQuote] {
-        let unique = Array(Set(codes)).filter { !$0.isEmpty }
+        // 去重但保留调用方给的顺序（Array(Set(...)) 会把顺序打乱）
+        var seen = Set<String>()
+        let unique = codes.filter { !$0.isEmpty && seen.insert($0).inserted }
         guard !unique.isEmpty else { return [] }
         guard let url = URL(string: "https://qt.gtimg.cn/q=" + unique.joined(separator: ",")) else {
             throw StockError.badResponse
