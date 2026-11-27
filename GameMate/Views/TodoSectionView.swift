@@ -49,9 +49,11 @@ struct TodoSectionView: View {
                     )
                     .card()
                 } else {
-                    ForEach(groups) { group in
-                        SectionBox(group.title, note: "\(group.items.count) 条") {
-                            rowList(group.items, swipable: true)
+                    VStack(alignment: .leading, spacing: Space.l) {
+                        ForEach(groups) { group in
+                            SectionBox(group.title, note: "\(group.items.count) 条") {
+                                rowList(group.items, swipable: true)
+                            }
                         }
                     }
                 }
@@ -213,7 +215,7 @@ struct TodoSectionView: View {
                     ) {
                         rowContent(item)
                             .padding(.horizontal, Space.l)
-                            .padding(.vertical, Space.m)
+                            .padding(.vertical, Space.m + 2)
                     }
                 } else {
                     GroupRow(showDivider: index < items.count - 1) {
@@ -276,14 +278,14 @@ struct TodoSectionView: View {
                 }
             } label: {
                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20))
+                    .font(.system(size: 23))
                     .foregroundStyle(item.isDone ? Theme.accentAlt : item.priority.color)
             }
             .buttonStyle(.plain)
 
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(item.priority.color.opacity(item.isDone ? 0.35 : 1))
-                .frame(width: 3, height: 32)
+                .frame(width: 4, height: 38)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title)
@@ -329,6 +331,7 @@ struct TodoSectionView: View {
             }
             .buttonStyle(.plain)
         }
+        .frame(minHeight: 52, alignment: .leading)
         .contentShape(Rectangle())
         .contextMenu {
             Button("编辑") { onEdit(item) }

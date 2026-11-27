@@ -1,101 +1,243 @@
 import SwiftUI
+import PhotosUI
+import UIKit
 
+/// 参考 iOS 备忘录：标题在上、正文在下、可以插图
 struct DiaryEditorView: View {
     @Environment(DiaryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
-    @State private var text: String
+    @State private var title: String
+    @State private var bodyText: String
+    @State private var images: [String]
+    @State private var pickedItems: [PhotosPickerItem] = []
     @State private var showVoice = false
+
+    /// 本次新加进来的图片，取消时要删掉，别在磁盘上留垃圾
+    @State private var addedImages: [String] = []
+    @State private var saved = false
 
     private let original: DiaryEntry?
 
     init(entry: DiaryEntry?) {
-        _text = State(initialValue: entry?.text ?? "")
+        let base = entry ?? DiaryEntry()
+        let lines = base.text.components(separatedBy: .newlines)
+        let titleIndex = lines.firstIndex { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+
+        if let titleIndex {
+            _title = State(initialValue: lines[titleIndex])
+            _bodyText = State(
+                initialValue: lines
+                    .dropFirst(titleIndex + 1)
+                    .joined(separator: "\n")
+                    .trimmingCharacters(in: .newlines)
+            )
+        } else {
+            _title = State(initialValue: "")
+            _bodyText = State(initialValue: "")
+        }
+
+        _images = State(initialValue: base.images)
         original = entry
     }
 
     private var isEditing: Bool { original != nil }
 
-    private var trimmedText: String {
-        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    private var trimmedTitle: String {
+        title.trimmingCharacters(in: .whitespacesAndNewlines)
     }
+
+    private var trimmedBody: String {
+        bodyText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSave: Bool { !trimmedTitle.isEmpty || !trimmedBody.isEmpty || !images.isEmpty }
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: Space.m) {
-                ZStack(alignment: .topLeading) {
-                    TextEditor(text: $text)
-                        .scrollContentBackground(.hidden)
-                        .font(.gmBody)
-                        .padding(Space.s)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(Theme.card)
-                        )
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    TextField("标题", text: $title, axis: .vertical)
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
 
-                    if text.isEmpty {
-                        Text("今天发生了什么？可以点下面的麦克风说")
-                            .font(.gmBody)
-                            .foregroundStyle(Theme.tertiaryText)
-                            .padding(.horizontal, Space.m)
-                            .padding(.vertical, Space.m + 2)
-                            .allowsHitTesting(false)
+                    Text(dateLine)
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.tertiaryText)
+
+                    Rectangle()
+                        .fill(Theme.stroke.opacity(0.5))
+                        .frame(height: 1)
+
+                    TextField("正文…", text: $bodyText, axis: .vertical)
+                        .font(.body)
+                        .lineSpacing(4)
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(minHeight: 200, alignment: .topLeading)
+
+                    if !images.isEmpty {
+                        imageGrid
                     }
-                }
 
-                Button {
-                    showVoice = true
-                } label: {
-                    HStack(spacing: Space.xs) {
-                        Image(systemName: "mic.fill")
-                        Text("语音输入")
+                    HStack(spacing: Space.m) {
+                        Button {
+                            showVoice = true
+                        } label: {
+                            toolLabel("语音输入", icon: "mic.fill")
+                        }
+                        .buttonStyle(.plain)
+
+                        PhotosPicker(selection: $pickedItems, maxSelectionCount: 6, matching: .images) {
+                            toolLabel("添加照片", icon: "photo")
+                        }
+                        .buttonStyle(.plain)
+
+                        Spacer(minLength: 0)
                     }
-                    .font(.gmSection)
-                    .foregroundStyle(Theme.textPrimary)
-                    .padding(.horizontal, Space.m)
-                    .padding(.vertical, Space.s)
-                    .background(Capsule().fill(Theme.cardHigh))
+                    .padding(.top, Space.s)
                 }
-                .buttonStyle(.plain)
-
-                Spacer(minLength: 0)
+                .padding(Space.l)
             }
-            .padding(Space.l)
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .dismissKeyboardOnTap()
             .background(AppBackground())
-            .navigationTitle(isEditing ? "编辑日记" : "写日记")
+            .navigationTitle(isEditing ? "编辑日记" : "新日记")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") {
+                        discardUnsavedImages()
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
-                        save()
+                    Button("保存") { save() }
+                        .fontWeight(.semibold)
+                        .disabled(!canSave)
+                }
+            }
+            .sheet(isPresented: $showVoice) {
+                VoiceInputSheet(hint: "说说今天发生了什么，说完写进正文") { spoken in
+                    append(spoken)
+                }
+            }
+            .onChange(of: pickedItems) { _, items in
+                guard !items.isEmpty else { return }
+                Task { await importImages(items) }
+            }
+            .onDisappear {
+                if !saved { discardUnsavedImages() }
+            }
+        }
+    }
+
+    private var dateLine: String {
+        let date = original?.date ?? Date()
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月d日 HH:mm"
+        return formatter.string(from: date)
+    }
+
+    private func toolLabel(_ text: String, icon: String) -> some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: icon)
+            Text(text)
+        }
+        .font(.gmSection)
+        .foregroundStyle(Theme.accent)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .background(Capsule().fill(Theme.accent.opacity(0.12)))
+    }
+
+    private var imageGrid: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 96), spacing: Space.s)],
+            spacing: Space.s
+        ) {
+            ForEach(images, id: \.self) { name in
+                ZStack(alignment: .topTrailing) {
+                    if let image = UIImage(contentsOfFile: DiaryImageStore.url(for: name).path) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 104, height: 104)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    } else {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Theme.cardHigh)
+                            .frame(width: 104, height: 104)
                     }
-                    .fontWeight(.semibold)
-                    .disabled(trimmedText.isEmpty)
+
+                    Button {
+                        removeImage(name)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, Color.black.opacity(0.55))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(4)
                 }
             }
         }
-        .sheet(isPresented: $showVoice) {
-            VoiceInputSheet(hint: "说说今天发生了什么，说完自动写进日记") { spoken in
-                text += (text.isEmpty ? "" : "\n") + spoken
-            }
+        .padding(.top, Space.s)
+    }
+
+    // MARK: - 动作
+
+    private func importImages(_ items: [PhotosPickerItem]) async {
+        for item in items {
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                  let image = UIImage(data: data),
+                  let name = DiaryImageStore.save(image) else { continue }
+            images.append(name)
+            addedImages.append(name)
         }
-        .presentationDetents([.large])
+        pickedItems = []
+    }
+
+    private func removeImage(_ name: String) {
+        images.removeAll { $0 == name }
+        if addedImages.contains(name) {
+            addedImages.removeAll { $0 == name }
+            DiaryImageStore.delete(name)
+        }
+    }
+
+    private func discardUnsavedImages() {
+        DiaryImageStore.delete(names: addedImages)
+        addedImages = []
+    }
+
+    private func append(_ spoken: String) {
+        if bodyText.isEmpty {
+            bodyText = spoken
+        } else {
+            bodyText += "\n" + spoken
+        }
     }
 
     private func save() {
+        let combined = [trimmedTitle, trimmedBody]
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
+
         var entry = original ?? DiaryEntry()
-        entry.text = trimmedText
+        entry.text = combined
+        entry.images = images
+
         if isEditing {
             store.update(entry)
         } else {
             entry.date = Date()
             store.add(entry)
         }
+
+        saved = true
         dismiss()
     }
 }
