@@ -24,6 +24,7 @@ struct StockView: View {
     @State private var hits: [StockService.SearchHit] = []
     @State private var isSearching = false
     @State private var addError: String?
+    @FocusState private var inputFocused: Bool
 
     @State private var sheet: SheetTarget?
 
@@ -253,7 +254,11 @@ struct StockView: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .submitLabel(.search)
-                    .onSubmit { Task { await performLookup() } }
+                    .focused($inputFocused)
+                    .onSubmit {
+                        inputFocused = false
+                        Task { await performLookup() }
+                    }
                     .padding(.horizontal, Space.m)
                     .padding(.vertical, Space.s)
                     .background(
@@ -311,12 +316,41 @@ struct StockView: View {
                 }
             }
         }
+        // 边打边搜：输入停顿 300ms 再发请求，避免每敲一个字都查一次
+        .task(id: draft) {
+            let query = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !query.isEmpty else {
+                hits = []
+                addError = nil
+                return
+            }
+            guard query.contains(where: { !$0.isNumber }) else {
+                hits = []
+                return
+            }
+            addError = nil
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+
+            isSearching = true
+            defer { isSearching = false }
+            do {
+                let found = try await StockService.search(query)
+                guard !Task.isCancelled else { return }
+                hits = found
+                if found.isEmpty {
+                    addError = "没搜到「\(query)」，换个名字试试"
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                addError = FriendlyError.text(error)
+            }
+        }
     }
 
     /// 纯数字直接加；有汉字就去搜索，让用户点一下
     private func performLookup() async {
         addError = nil
-        hits = []
         let input = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty else { return }
 
@@ -329,19 +363,26 @@ struct StockView: View {
             return
         }
 
+        // 列表已经出来了就让用户自己点，只有一个候选才替他们加
+        if hits.count == 1 {
+            finishAdd(hits[0].code)
+            return
+        }
+        if !hits.isEmpty {
+            inputFocused = false
+            return
+        }
+
         isSearching = true
         defer { isSearching = false }
-        do {
-            let found = try await StockService.search(input)
-            if found.isEmpty {
-                addError = "没搜到「\(input)」，换个名字试试"
-            } else if found.count == 1 {
-                finishAdd(found[0].code)
-            } else {
-                hits = found
-            }
-        } catch {
-            addError = FriendlyError.text(error)
+        let found = (try? await StockService.search(input)) ?? []
+        if found.isEmpty {
+            addError = "没搜到「\(input)」，换个名字试试"
+        } else if found.count == 1 {
+            finishAdd(found[0].code)
+        } else {
+            hits = found
+            inputFocused = false
         }
     }
 
@@ -353,6 +394,7 @@ struct StockView: View {
         if let message = store.add(code) {
             addError = message
         } else {
+            inputFocused = false
             draft = ""
             hits = []
             Task { await loadWatchQuotes() }

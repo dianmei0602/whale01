@@ -96,6 +96,7 @@ struct DiscoverView: View {
                 .padding(.bottom, 100)
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.immediately)
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {
