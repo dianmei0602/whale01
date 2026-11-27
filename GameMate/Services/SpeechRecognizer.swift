@@ -9,6 +9,8 @@ final class SpeechRecognizer {
     var isRecording = false
     var transcript = ""
     var errorMessage: String?
+    /// 0…1 的实时音量，界面上的光球靠它起伏
+    var level: Double = 0
 
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN"))
     private let audioEngine = AVAudioEngine()
@@ -16,6 +18,12 @@ final class SpeechRecognizer {
     private var task: SFSpeechRecognitionTask?
     private var tapInstalled = false
     private var sessionActive = false
+    private var startedAt = Date()
+    private var lastVoiceAt = Date()
+    private var silenceTask: Task<Void, Never>?
+
+    /// 说完这么久没有新声音就自动收尾，像 Siri 那样不用手动点
+    private let silenceInterval: TimeInterval = 1.5
 
     func start() async {
         guard !isRecording else { return }
@@ -49,8 +57,22 @@ final class SpeechRecognizer {
 
             let input = audioEngine.inputNode
             let format = input.inputFormat(forBus: 0)
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
                 request.append(buffer)
+                guard let channel = buffer.floatChannelData?[0] else { return }
+                let frames = Int(buffer.frameLength)
+                guard frames > 0 else { return }
+                var sum: Float = 0
+                for index in 0..<frames {
+                    let sample = channel[index]
+                    sum += sample * sample
+                }
+                let rms = sqrt(sum / Float(frames))
+                // 说话时 rms 大致在 0.01…0.15，乘一个系数压到 0…1 给光球用
+                let normalized = min(1, Double(rms) * 9)
+                Task { @MainActor in
+                    self?.applyLevel(normalized)
+                }
             }
             tapInstalled = true
 
@@ -69,7 +91,10 @@ final class SpeechRecognizer {
                 }
             }
 
+            startedAt = Date()
+            lastVoiceAt = Date()
             isRecording = true
+            startSilenceMonitor()
         } catch {
             errorMessage = "录音启动失败：\(FriendlyError.text(error))"
             finishRecording()
@@ -84,6 +109,9 @@ final class SpeechRecognizer {
     }
 
     private func finishRecording() {
+        silenceTask?.cancel()
+        silenceTask = nil
+        level = 0
         if audioEngine.isRunning {
             audioEngine.stop()
         }
@@ -102,6 +130,35 @@ final class SpeechRecognizer {
         if sessionActive {
             sessionActive = false
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    private func applyLevel(_ value: Double) {
+        level = value
+        if value > 0.12 { lastVoiceAt = Date() }
+    }
+
+    /// 说完了就自动收尾：有内容且安静 Siri 那么久，或者开了口半天没人说话
+    private func startSilenceMonitor() {
+        silenceTask?.cancel()
+        silenceTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                guard let self, self.isRecording else { return }
+
+                let quiet = Date().timeIntervalSince(self.lastVoiceAt)
+                let elapsed = Date().timeIntervalSince(self.startedAt)
+                let spokeSomething = !self.transcript.isEmpty
+
+                if spokeSomething && quiet > self.silenceInterval {
+                    self.finishRecording()
+                    return
+                }
+                if elapsed > 8 {
+                    self.finishRecording()
+                    return
+                }
+            }
         }
     }
 

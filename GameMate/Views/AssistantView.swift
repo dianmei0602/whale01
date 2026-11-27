@@ -7,8 +7,7 @@ struct AssistantView: View {
 
     @State private var model = AssistantViewModel()
     @State private var input = ""
-    @State private var voiceMode = false
-    @State private var recognizer = SpeechRecognizer()
+    @State private var showVoice = false
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
@@ -44,13 +43,6 @@ struct AssistantView: View {
                             thinkingRow
                         }
 
-                        if let speechError = recognizer.errorMessage {
-                            Text(speechError)
-                                .font(.gmMeta)
-                                .foregroundStyle(.orange)
-                                .frame(maxWidth: .infinity)
-                        }
-
                         Color.clear
                             .frame(height: 1)
                             .id("bottom")
@@ -63,13 +55,6 @@ struct AssistantView: View {
                 .onChange(of: model.isThinking) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.toolNote) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.streamingText) { _, _ in scrollToBottom(proxy) }
-                .onChange(of: recognizer.isRecording) { _, recording in
-                    guard !recording, voiceMode else { return }
-                    let text = recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !text.isEmpty else { return }
-                    recognizer.transcript = ""
-                    Task { await send(text) }
-                }
             }
             .background(AppBackground())
             .safeAreaInset(edge: .bottom) { inputBar }
@@ -80,9 +65,6 @@ struct AssistantView: View {
                     Menu {
                         Button("清空对话", role: .destructive) {
                             speaker.stop()
-                            if recognizer.isRecording {
-                                recognizer.stop()
-                            }
                             model.clear()
                         }
                         .disabled(model.messages.isEmpty)
@@ -93,6 +75,11 @@ struct AssistantView: View {
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
+            }
+            .sheet(isPresented: $showVoice) {
+                VoiceInputSheet(hint: "说出你的问题，说完自动发送") { text in
+                    Task { await send(text) }
+                }
             }
         }
         .task {
@@ -284,68 +271,41 @@ struct AssistantView: View {
 
             HStack(alignment: .bottom, spacing: Space.s) {
                 Button {
-                    if recognizer.isRecording {
-                        recognizer.stop()
-                    }
-                    voiceMode.toggle()
-                    if !voiceMode { speaker.stop() }
+                    speaker.stop()
+                    showVoice = true
                 } label: {
-                    Image(systemName: voiceMode ? "keyboard" : "mic.fill")
+                    Image(systemName: "mic.fill")
                         .font(.system(size: 17))
-                        .foregroundStyle(voiceMode ? Theme.accentAlt : Theme.secondaryText)
+                        .foregroundStyle(Theme.accent)
                         .frame(width: 34, height: 34)
                 }
                 .buttonStyle(.plain)
                 .disabled(!hasKey)
 
-                if voiceMode {
-                    Button {
-                        Task {
-                            if recognizer.isRecording {
-                                recognizer.stop()
-                            } else {
-                                speaker.stop()
-                                await recognizer.start()
-                            }
-                        }
-                    } label: {
-                        Text(recognizer.isRecording ? "正在听… 点一下结束" : "点一下说话")
-                            .font(.gmBody.weight(.medium))
-                            .foregroundStyle(recognizer.isRecording ? Color.white : Theme.textPrimary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Space.s)
-                            .background(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .fill(recognizer.isRecording ? Theme.accent : Theme.cardHigh)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    TextField("说点什么…", text: $input, axis: .vertical)
-                        .font(.gmBody)
-                        .lineLimit(1...4)
-                        .padding(.horizontal, Space.m)
-                        .padding(.vertical, Space.s)
-                        .background(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(Theme.cardHigh)
-                        )
-                        .disabled(!hasKey)
+                TextField("说点什么…", text: $input, axis: .vertical)
+                    .font(.gmBody)
+                    .lineLimit(1...4)
+                    .padding(.horizontal, Space.m)
+                    .padding(.vertical, Space.s)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Theme.cardHigh)
+                    )
+                    .disabled(!hasKey)
 
-                    Button {
-                        let text = input
-                        input = ""
-                        Task { await send(text) }
-                    } label: {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(canSend ? Theme.accent : Theme.cardHigh))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!canSend)
+                Button {
+                    let text = input
+                    input = ""
+                    Task { await send(text) }
+                } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(canSend ? Theme.accent : Theme.cardHigh))
                 }
+                .buttonStyle(.plain)
+                .disabled(!canSend)
             }
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)

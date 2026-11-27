@@ -1,123 +1,155 @@
 import SwiftUI
+import UIKit
 
-/// 统一的语音输入弹窗：打开就开始听，说完把文字交回去
+/// 全 App 统一的语音输入：打开就听，说完自动结束并交回文字
 struct VoiceInputSheet: View {
-    var hint: String = "点下面的按钮开始说"
+    var hint: String = "说点什么"
     let onResult: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var recognizer = SpeechRecognizer()
+    @State private var hasStarted = false
+    @State private var delivered = false
 
     private var transcript: String {
         recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var needsPermission: Bool {
+        guard let error = recognizer.errorMessage else { return false }
+        return error.contains("权限")
+    }
+
+    private var statusText: String {
+        if let error = recognizer.errorMessage { return error }
+        if recognizer.isRecording {
+            return transcript.isEmpty ? "在听…" : "说完会自动结束"
+        }
+        return transcript.isEmpty ? "没听到内容，再说一次" : "已停止"
+    }
+
     var body: some View {
         VStack(spacing: Space.l) {
-            HStack {
-                Text("语音输入")
-                    .font(.gmTitle)
-                    .foregroundStyle(Theme.textPrimary)
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.tertiaryText)
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(Theme.cardHigh))
-                }
-                .buttonStyle(.plain)
-            }
+            Text(hint)
+                .font(.gmMeta)
+                .foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
+                .padding(.top, Space.l)
 
-            ZStack {
-                Circle()
-                    .fill(Theme.accent.opacity(recognizer.isRecording ? 0.22 : 0.10))
-                    .frame(width: 170, height: 170)
+            VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
+                .frame(width: 216, height: 216)
+                .contentShape(Circle())
+                .onTapGesture { finishNow() }
+                .accessibilityElement()
+                .accessibilityLabel(recognizer.isRecording ? "正在听，点一下结束" : "点一下开始说话")
+                .accessibilityAddTraits(.isButton)
 
-                Image(systemName: recognizer.isRecording ? "waveform" : "mic.slash")
-                    .font(.system(size: 50, weight: .semibold))
-                    .foregroundStyle(recognizer.isRecording ? Theme.accent : Theme.tertiaryText)
-            }
-            .padding(.top, Space.s)
-
-            Text(recognizer.isRecording ? "在听…" : "已停止")
-                .font(.gmSection)
-                .foregroundStyle(recognizer.isRecording ? Theme.accentAlt : Theme.secondaryText)
+            Text(statusText)
+                .font(.gmMeta)
+                .foregroundStyle(recognizer.errorMessage == nil ? Theme.secondaryText : Color.orange)
+                .multilineTextAlignment(.center)
 
             ScrollView {
-                Text(transcript.isEmpty ? hint : transcript)
-                    .font(.gmBody)
+                Text(transcript.isEmpty ? "试着说一句话" : transcript)
+                    .font(.gmTitle)
                     .foregroundStyle(transcript.isEmpty ? Theme.tertiaryText : Theme.textPrimary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, Space.s)
+                    .animation(.easeOut(duration: 0.15), value: transcript)
             }
-            .frame(maxHeight: 130)
+            .frame(maxHeight: 96)
+            .scrollIndicators(.hidden)
 
-            if let error = recognizer.errorMessage {
-                Text(error)
-                    .font(.gmMeta)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
-            }
+            Spacer(minLength: 0)
 
-            Button {
-                Task {
-                    if recognizer.isRecording {
-                        recognizer.stop()
-                    } else {
-                        await recognizer.start()
-                    }
-                }
-            } label: {
-                Text(recognizer.isRecording ? "点一下结束" : "点一下开始")
-                    .font(.gmSection)
-                    .foregroundStyle(recognizer.isRecording ? Color.white : Theme.textPrimary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Space.m)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(recognizer.isRecording ? Theme.accent : Theme.cardHigh)
-                    )
-            }
-            .buttonStyle(.plain)
-
-            HStack(spacing: Space.m) {
-                Button("取消") {
-                    dismiss()
-                }
-                .font(.gmSection)
-                .foregroundStyle(Theme.secondaryText)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Space.s)
-                .background(Capsule().fill(Theme.cardHigh))
-                .buttonStyle(.plain)
-
-                Button("用这段文字") {
-                    let text = transcript
-                    recognizer.stop()
-                    if !text.isEmpty { onResult(text) }
-                    dismiss()
-                }
-                .font(.gmSection)
-                .foregroundStyle(transcript.isEmpty ? Theme.textPrimary : Color.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Space.s)
-                .background(Capsule().fill(transcript.isEmpty ? Theme.cardHigh : Theme.accentAlt))
-                .buttonStyle(.plain)
-                .disabled(transcript.isEmpty)
-            }
+            bottomBar
+                .padding(.bottom, Space.l)
         }
-        .padding(Space.l)
+        .padding(.horizontal, Space.l)
         .background(AppBackground())
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(520)])
+        .presentationDragIndicator(.visible)
+        .sensoryFeedback(.success, trigger: delivered)
         .task {
+            guard !hasStarted else { return }
+            hasStarted = true
             await recognizer.start()
+        }
+        .onChange(of: recognizer.isRecording) { _, recording in
+            guard hasStarted, !recording else { return }
+            deliver(transcript)
         }
         .onDisappear {
             recognizer.stop()
         }
+    }
+
+    @ViewBuilder
+    private var bottomBar: some View {
+        HStack(spacing: Space.m) {
+            Button("取消") {
+                recognizer.stop()
+                dismiss()
+            }
+            .font(.gmSection)
+            .foregroundStyle(Theme.secondaryText)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Space.m)
+            .background(Capsule().fill(Theme.cardHigh))
+            .buttonStyle(.plain)
+
+            if needsPermission {
+                Button("去设置开启") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                .font(.gmSection)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Space.m)
+                .background(Capsule().fill(Theme.accent))
+                .buttonStyle(.plain)
+            } else if !recognizer.isRecording && transcript.isEmpty {
+                Button("重说") {
+                    Task { await recognizer.start() }
+                }
+                .font(.gmSection)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Space.m)
+                .background(Capsule().fill(Theme.accent))
+                .buttonStyle(.plain)
+            } else {
+                Button(recognizer.isRecording ? "说完了" : "用这段文字") {
+                    finishNow()
+                }
+                .font(.gmSection)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Space.m)
+                .background(Capsule().fill(Theme.accent))
+                .buttonStyle(.plain)
+                .disabled(transcript.isEmpty)
+                .opacity(transcript.isEmpty ? 0.5 : 1)
+            }
+        }
+    }
+
+    /// 轻点光球或点「说完了」：立刻收尾并把文字交回去
+    private func finishNow() {
+        let text = transcript
+        if recognizer.isRecording {
+            recognizer.stop()
+        }
+        deliver(text)
+    }
+
+    private func deliver(_ text: String) {
+        guard !delivered, !text.isEmpty else { return }
+        delivered = true
+        onResult(text)
+        dismiss()
     }
 }
