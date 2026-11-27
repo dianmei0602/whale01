@@ -93,6 +93,10 @@ struct AssistantView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        ShareLink(item: exportText) {
+                            Label("导出对话", systemImage: "square.and.arrow.down")
+                        }
+                        .disabled(model.messages.isEmpty)
                         Button {
                             showBackgroundSheet = true
                         } label: {
@@ -240,18 +244,51 @@ struct AssistantView: View {
                 .padding(.vertical, Space.s + 2)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(isUser ? Theme.accent : Theme.card)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(isUser ? Color.clear : Theme.stroke.opacity(0.7), lineWidth: 1)
+                        .fill(isUser ? Theme.accent : Theme.assistantBubble)
                 )
                 .textSelection(.enabled)
 
-            Text(timeText(message.date))
-                .font(.gmMeta)
-                .foregroundStyle(Theme.tertiaryText)
+            HStack(spacing: Space.s) {
+                Text(timeText(message.date))
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.tertiaryText)
+
+                if !isUser {
+                    assistantActions(message)
+                }
+            }
         }
+    }
+
+    private func assistantActions(_ message: ChatMessage) -> some View {
+        HStack(spacing: Space.m) {
+            ShareLink(item: message.text) {
+                Image(systemName: "square.and.arrow.up")
+            }
+            Button {
+                UIPasteboard.general.string = message.text
+            } label: {
+                Image(systemName: "doc.on.doc")
+            }
+            Menu {
+                Button {
+                    speaker.speak(message.text)
+                } label: {
+                    Label("朗读", systemImage: "speaker.wave.2")
+                }
+                Button(role: .destructive) {
+                    model.delete(message)
+                } label: {
+                    Label("删除这条", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+        }
+        .font(.system(size: 15))
+        .foregroundStyle(Theme.tertiaryText)
+        .buttonStyle(.plain)
+        .accessibilityLabel("回答操作")
     }
 
     private var streamingBubble: some View {
@@ -304,6 +341,17 @@ struct AssistantView: View {
     }
 
     // MARK: - 输入条
+
+    private var exportText: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return model.messages.map { message in
+            let who = message.role == .user ? "我" : "鲸"
+            return "[\(formatter.string(from: message.date))] \(who)：\(message.text)"
+        }
+        .joined(separator: "\n\n")
+    }
 
     private var lastUserIndex: Int? {
         model.messages.lastIndex { $0.role == .user }

@@ -146,6 +146,11 @@ final class AssistantViewModel {
         try? data.write(to: chatFileURL, options: .atomic)
     }
 
+    func delete(_ message: ChatMessage) {
+        messages.removeAll { $0.id == message.id }
+        saveChat()
+    }
+
     func clear() {
         messages = []
         history = []

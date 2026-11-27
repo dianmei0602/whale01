@@ -53,6 +53,12 @@ enum Theme {
     static let bg = Color(uiColor: .systemGroupedBackground)
     static let card = Color(uiColor: .secondarySystemGroupedBackground)
     static let cardHigh = Color(uiColor: .tertiarySystemGroupedBackground)
+    /// 助手回答的底色：浅色下是中性灰，深色下比卡片再亮一点
+    static let assistantBubble = Color(uiColor: UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(white: 0.22, alpha: 1)
+            : UIColor(white: 0.95, alpha: 1)
+    })
     static let stroke = Color(uiColor: .separator)
 
     /// 卡片正文
