@@ -4,6 +4,36 @@ import MediaPlayer
 import UIKit
 import Observation
 
+enum PlayMode: String, CaseIterable {
+    case order
+    case repeatOne
+    case shuffle
+
+    var title: String {
+        switch self {
+        case .order: return "列表循环"
+        case .repeatOne: return "单曲循环"
+        case .shuffle: return "随机播放"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .order: return "repeat"
+        case .repeatOne: return "repeat.1"
+        case .shuffle: return "shuffle"
+        }
+    }
+
+    var next: PlayMode {
+        switch self {
+        case .order: return .repeatOne
+        case .repeatOne: return .shuffle
+        case .shuffle: return .order
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class AudioPlayerService {
@@ -21,6 +51,10 @@ final class AudioPlayerService {
     var duration: Double = 0
     /// 当前曲目封面，黑胶盘面用
     var artwork: UIImage?
+    /// 播放模式，点界面上的模式按钮循环切换
+    var mode: PlayMode = .order {
+        didSet { applyMode() }
+    }
 
     private var audioPlayer: AVAudioPlayer?
     private var fileQueue: [URL] = []
@@ -88,6 +122,7 @@ final class AudioPlayerService {
         systemPlayer.nowPlayingItem = item
         systemPlayer.play()
         source = .library
+        applyMode()
         isPlaying = true
         artwork = item.artwork?.image(at: CGSize(width: 600, height: 600))
         title = item.title ?? "未知歌曲"
@@ -132,8 +167,14 @@ final class AudioPlayerService {
     func next() {
         switch source {
         case .file:
-            if fileIndex + 1 < fileQueue.count {
+            if mode == .shuffle, fileQueue.count > 1 {
+                fileIndex = Int.random(in: 0..<fileQueue.count)
+                playCurrentFile()
+            } else if fileIndex + 1 < fileQueue.count {
                 fileIndex += 1
+                playCurrentFile()
+            } else if mode == .order {
+                fileIndex = 0
                 playCurrentFile()
             } else {
                 stop()
@@ -197,6 +238,13 @@ final class AudioPlayerService {
 
     // MARK: - 内部
 
+    /// 系统播放器自己会处理循环和随机；本地文件在 next() 里手动处理
+    private func applyMode() {
+        guard source == .library else { return }
+        systemPlayer.repeatMode = mode == .repeatOne ? .one : .all
+        systemPlayer.shuffleMode = mode == .shuffle ? .songs : .off
+    }
+
     private func syncLibrary() {
         if let item = systemPlayer.nowPlayingItem {
             title = item.title ?? title
@@ -236,7 +284,13 @@ final class AudioPlayerService {
             duration = player.duration
             isPlaying = player.isPlaying
             if !player.isPlaying && duration > 0 && currentTime >= duration - 0.2 {
-                next()
+                if mode == .repeatOne {
+                    player.currentTime = 0
+                    player.play()
+                    isPlaying = true
+                } else {
+                    next()
+                }
             }
         case .library:
             if let item = systemPlayer.nowPlayingItem {
