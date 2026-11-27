@@ -20,6 +20,8 @@ struct AppRankItem: Identifiable, Hashable, Codable {
     let developer: String
     let artworkURL: URL?
     let link: URL?
+    /// App Store 的数字 id，用来查详情
+    var trackId: String? = nil
 }
 
 enum AppChart: String, CaseIterable, Identifiable {

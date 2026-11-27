@@ -42,7 +42,19 @@ struct DiscoverView: View {
     @State private var hotWeibo = HotListViewModel(source: .weibo)
     @State private var hotZhihu = HotListViewModel(source: .zhihu)
 
-    @State private var reading: ReadingLink?
+    @State private var sheet: SheetTarget?
+
+    private enum SheetTarget: Identifiable {
+        case reading(ReadingLink)
+        case app(AppRankItem)
+
+        var id: String {
+            switch self {
+            case .reading(let link): return "read-" + link.id
+            case .app(let item): return "app-" + item.id
+            }
+        }
+    }
 
     // 允许 `-startSource steam -startGame steam` 直接打开某个页，方便截图与调试
     private static var initialSource: DiscoverSource {
@@ -114,9 +126,14 @@ struct DiscoverView: View {
             .onChange(of: newsTab) { _, _ in
                 Task { await loadCurrent(force: false) }
             }
-            .sheet(item: $reading) { link in
-                SafariView(url: link.url)
-                    .ignoresSafeArea()
+            .sheet(item: $sheet) { target in
+                switch target {
+                case .reading(let link):
+                    SafariView(url: link.url)
+                        .ignoresSafeArea()
+                case .app(let item):
+                    AppDetailView(item: item, region: settings.appStoreRegion)
+                }
             }
         }
     }
@@ -217,7 +234,7 @@ struct DiscoverView: View {
         } else {
             ForEach(vm.items) { item in
                 NewsCard(item: item, store: translations) { url in
-                    reading = ReadingLink(url)
+                    sheet = .reading(ReadingLink(url))
                 }
             }
         }
@@ -239,7 +256,7 @@ struct DiscoverView: View {
 
             ForEach(vm.items) { item in
                 Button {
-                    if let link = item.link { reading = ReadingLink(link) }
+                    sheet = .app(item)
                 } label: {
                     HStack(spacing: Space.m) {
                         RankBadge(rank: item.rank)
@@ -291,7 +308,7 @@ struct DiscoverView: View {
             ForEach(steam.items) { item in
                 Button {
                     if let url = URL(string: "https://store.steampowered.com/app/\(item.id)") {
-                        reading = ReadingLink(url)
+                        sheet = .reading(ReadingLink(url))
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: Space.s) {
@@ -347,7 +364,7 @@ struct DiscoverView: View {
         } else {
             ForEach(vm.topics) { topic in
                 Button {
-                    if let link = topic.link { reading = ReadingLink(link) }
+                    if let link = topic.link { sheet = .reading(ReadingLink(link)) }
                 } label: {
                     HStack(alignment: .top, spacing: Space.m) {
                         RankBadge(rank: topic.rank)

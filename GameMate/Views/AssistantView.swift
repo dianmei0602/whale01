@@ -167,68 +167,68 @@ struct AssistantView: View {
     private func bubble(_ message: ChatMessage) -> some View {
         HStack(alignment: .top, spacing: Space.s) {
             if message.role == .assistant {
-                avatar(icon: "sparkles", tint: Theme.accent)
+                QQAvatar(kind: .assistant, size: 42)
                 bubbleBody(message)
-                Spacer(minLength: 36)
+                Spacer(minLength: 44)
             } else {
-                Spacer(minLength: 36)
+                Spacer(minLength: 44)
                 bubbleBody(message)
-                avatar(icon: "person.fill", tint: Theme.accentAlt)
+                QQAvatar(kind: .user, size: 42)
             }
         }
     }
 
     private func bubbleBody(_ message: ChatMessage) -> some View {
-        VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 3) {
+        let isUser = message.role == .user
+
+        return VStack(alignment: isUser ? .trailing : .leading, spacing: 4) {
+            Text(isUser ? "我" : "鲸")
+                .font(.gmMeta)
+                .foregroundStyle(Theme.tertiaryText)
+
             Text(message.text)
-                .font(.gmBody)
-                .foregroundStyle(message.role == .user ? Color.white : Theme.textPrimary)
+                .font(.body)
+                .lineSpacing(3)
+                .foregroundStyle(isUser ? Color.white : Theme.textPrimary)
                 .multilineTextAlignment(.leading)
-                .padding(.horizontal, Space.m)
-                .padding(.vertical, Space.s)
+                .padding(.horizontal, Space.m + 2)
+                .padding(.vertical, Space.s + 2)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(message.role == .user ? Theme.accent : Theme.card)
+                        .fill(isUser ? Theme.accent : Theme.card)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(message.role == .user ? Color.clear : Theme.stroke, lineWidth: 1)
+                        .strokeBorder(isUser ? Color.clear : Theme.stroke.opacity(0.7), lineWidth: 1)
                 )
                 .textSelection(.enabled)
 
             Text(timeText(message.date))
-                .font(.system(size: 10))
+                .font(.gmMeta)
                 .foregroundStyle(Theme.tertiaryText)
         }
     }
 
     private var streamingBubble: some View {
         HStack(alignment: .top, spacing: Space.s) {
-            avatar(icon: "sparkles", tint: Theme.accent)
+            QQAvatar(kind: .assistant, size: 42)
             Text(model.streamingText)
-                .font(.gmBody)
+                .font(.body)
+                .lineSpacing(3)
                 .foregroundStyle(Theme.textPrimary)
                 .multilineTextAlignment(.leading)
-                .padding(.horizontal, Space.m)
-                .padding(.vertical, Space.s)
+                .padding(.horizontal, Space.m + 2)
+                .padding(.vertical, Space.s + 2)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(Theme.card)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Theme.stroke, lineWidth: 1)
+                        .strokeBorder(Theme.stroke.opacity(0.7), lineWidth: 1)
                 )
-            Spacer(minLength: 36)
+            Spacer(minLength: 44)
         }
-    }
-
-    private func avatar(icon: String, tint: Color) -> some View {
-        Image(systemName: icon)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(tint)
-            .frame(width: 30, height: 30)
-            .background(Circle().fill(tint.opacity(0.16)))
     }
 
     private func toolNoteRow(_ note: String) -> some View {

@@ -133,9 +133,9 @@ struct NotesView: View {
     private func headerButton(icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
-                .frame(width: 40, height: 40)
+                .frame(width: 48, height: 48)
                 .background(Circle().fill(Theme.cardHigh))
         }
         .buttonStyle(.plain)

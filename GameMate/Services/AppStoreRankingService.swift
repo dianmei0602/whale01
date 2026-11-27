@@ -73,7 +73,8 @@ enum AppStoreRankingService {
                 name: name,
                 developer: developer,
                 artworkURL: imageURL,
-                link: link
+                link: link,
+                trackId: idString
             )
         }
     }
@@ -107,7 +108,8 @@ enum AppStoreRankingService {
                     name: name,
                     developer: artist,
                     artworkURL: artwork,
-                    link: link
+                    link: link,
+                    trackId: idString
                 )
             )
             if output.count >= 50 { break }
