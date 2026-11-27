@@ -28,17 +28,17 @@ struct RootView: View {
                 .tabItem { Label("首页", systemImage: "house.fill") }
                 .tag(Tab.home)
 
-            NotesView()
-                .tabItem { Label("记事", systemImage: "note.text") }
-                .tag(Tab.notes)
+            AssistantView()
+                .tabItem { Label("助手", systemImage: "bubble.left.and.bubble.right.fill") }
+                .tag(Tab.assistant)
 
             DiscoverView()
                 .tabItem { Label("发现", systemImage: "square.grid.2x2.fill") }
                 .tag(Tab.discover)
 
-            AssistantView()
-                .tabItem { Label("助手", systemImage: "bubble.left.and.bubble.right.fill") }
-                .tag(Tab.assistant)
+            NotesView()
+                .tabItem { Label("记事", systemImage: "note.text") }
+                .tag(Tab.notes)
         }
         .toolbarBackground(Theme.card, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
