@@ -35,8 +35,6 @@ struct RegionOption: Identifiable, Hashable {
     ]
 }
 
-@MainActor
-@Observable
 enum AssistantTone: String, CaseIterable, Identifiable {
     case concise
     case warm
@@ -61,6 +59,8 @@ enum AssistantTone: String, CaseIterable, Identifiable {
     }
 }
 
+@MainActor
+@Observable
 final class SettingsStore {
     private enum Keys {
         static let place = "gm.place.v1"

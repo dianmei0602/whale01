@@ -52,7 +52,7 @@ struct RootView: View {
         .task {
             await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase, initial: false) { _, phase in
             guard phase == .active else { return }
             Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
         }
