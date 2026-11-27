@@ -183,23 +183,65 @@ struct AssistantView: View {
     }
 
     private var emptyHint: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text("可以这样问我")
-                .font(.gmSection)
-                .foregroundStyle(Theme.textPrimary)
-            ForEach(hints, id: \.self) { hint in
-                HStack(spacing: Space.s) {
-                    Image(systemName: "bubble.left")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.accentAlt)
-                    Text(hint)
-                        .font(.gmMeta)
-                        .foregroundStyle(Theme.secondaryText)
+        VStack(spacing: Space.l) {
+            Button {
+                speaker.stop()
+                showVoice = true
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(Theme.accent.opacity(0.12))
+                        .frame(width: 104, height: 104)
+                    Circle()
+                        .strokeBorder(Theme.accent.opacity(0.25), lineWidth: 1)
+                        .frame(width: 124, height: 124)
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: 38, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
                 }
             }
+            .buttonStyle(.plain)
+            .disabled(!hasKey)
+            .accessibilityLabel("点一下说话")
+
+            VStack(spacing: 4) {
+                Text(hasKey ? "点一下说话" : "先在设置里填 DeepSeek Key")
+                    .font(.gmTitle)
+                    .foregroundStyle(Theme.textPrimary)
+                Text(hasKey ? "也可以直接在下面打字" : "填好之后就能开口问了")
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.secondaryText)
+            }
+
+            VStack(spacing: Space.s) {
+                ForEach(hints, id: \.self) { hint in
+                    Button {
+                        send(hint)
+                    } label: {
+                        HStack(spacing: Space.s) {
+                            Image(systemName: "bubble.left")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.accent)
+                            Text(hint)
+                                .font(.gmMeta)
+                                .foregroundStyle(Theme.secondaryText)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, Space.m)
+                        .padding(.vertical, Space.s + 2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Theme.card)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.top, Space.s)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+        .padding(.top, Space.xl)
+        .frame(maxWidth: .infinity)
     }
 
     private var hints: [String] {

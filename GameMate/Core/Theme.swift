@@ -86,25 +86,9 @@ enum Theme {
 }
 
 struct AppBackground: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        ZStack {
-            Theme.bg
-            RadialGradient(
-                colors: [Theme.accent.opacity(scheme == .dark ? 0.18 : 0.06), .clear],
-                center: .topLeading,
-                startRadius: 0,
-                endRadius: 420
-            )
-            RadialGradient(
-                colors: [Theme.accentAlt.opacity(scheme == .dark ? 0.12 : 0.04), .clear],
-                center: .bottomTrailing,
-                startRadius: 0,
-                endRadius: 520
-            )
-        }
-        .ignoresSafeArea()
+        Theme.bg
+            .ignoresSafeArea()
     }
 }
 
