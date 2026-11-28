@@ -55,4 +55,9 @@ final class DailyQuotesTests: XCTestCase {
     func testLibraryCoversAWholeDay() {
         XCTAssertGreaterThan(DailyQuotes.all.count, DailyQuotes.slotsPerDay)
     }
+
+    /// 1440 句的文库要真的从资源里读出来；退回兜底说明资源没打进包
+    func testLibraryComesFromResource() {
+        XCTAssertGreaterThanOrEqual(DailyQuotes.all.count, 1400)
+    }
 }
