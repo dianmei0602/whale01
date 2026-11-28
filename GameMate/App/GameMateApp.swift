@@ -7,6 +7,8 @@ struct GameMateApp: App {
     @State private var diary = DiaryStore()
     @State private var player = AudioPlayerService.shared
     @State private var stock = StockStore.shared
+    /// 助手是 App 级的：对话状态不该跟着某个页面重建
+    @State private var assistant = AssistantViewModel()
 
     init() {
         // CI 端到端测试用：只有带 -seedAPIKey 时才从环境变量读 Key
@@ -21,6 +23,7 @@ struct GameMateApp: App {
                 .environment(diary)
                 .environment(player)
                 .environment(stock)
+                .environment(assistant)
                 .preferredColorScheme(AppearanceOverride.forced ?? settings.appearance.colorScheme)
                 .tint(Theme.accent)
         }

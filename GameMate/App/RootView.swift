@@ -8,6 +8,7 @@ struct RootView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
     @Environment(DiaryStore.self) private var diary
+    @Environment(AssistantViewModel.self) private var assistant
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -34,6 +35,8 @@ struct RootView: View {
         .sensoryFeedback(.selection, trigger: router.tab)
         .task {
             routePendingCommand()
+            // 主动消息跟着 App 走，不再依赖用户点开对话页
+            await assistant.deliverBriefIfDue(todos: todos, diary: diary)
             await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
         }
         .onChange(of: bridge.pending) { _, _ in
@@ -41,7 +44,10 @@ struct RootView: View {
         }
         .onChange(of: scenePhase, initial: false) { _, phase in
             guard phase == .active else { return }
-            Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
+            Task {
+                await assistant.deliverBriefIfDue(todos: todos, diary: diary)
+                await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
+            }
         }
     }
 

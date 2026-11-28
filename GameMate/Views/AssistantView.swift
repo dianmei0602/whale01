@@ -7,7 +7,7 @@ struct AssistantView: View {
     @Environment(TodoStore.self) private var todos
     @Environment(DiaryStore.self) private var diary
 
-    @State private var model = AssistantViewModel()
+    @Environment(AssistantViewModel.self) private var model
     @State private var bridge = CommandBridge.shared
     @State private var input = ""
     @State private var showVoice = false
@@ -205,7 +205,6 @@ struct AssistantView: View {
         }
         .task {
             hasKey = model.hasAPIKey
-            await model.deliverBriefIfDue(todos: todos, diary: diary)
             consumePendingQuestion()
             // CI 端到端测试用：带 -askAssistant 时自动问一句。
             // 用「最后一条不是同一句」判断，而不是 messages.isEmpty——
