@@ -12,12 +12,26 @@ enum Space {
 
 extension Font {
     /// 全部走系统文本样式，跟随 iOS 设置里的「文字大小」
-    static let gmHero = Font.system(size: 52, weight: .bold, design: .rounded)
     static let gmDisplay = Font.system(.largeTitle).weight(.bold)
     static let gmTitle = Font.system(.title2).weight(.semibold)
     static let gmSection = Font.system(.headline)
     static let gmBody = Font.system(.body)
     static let gmMeta = Font.system(.footnote)
+}
+
+/// 天气、股价那种大数字：默认 52pt，跟随系统文字大小一起缩放
+struct ScaledHeroText: ViewModifier {
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 52
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: .bold, design: .rounded))
+    }
+}
+
+extension View {
+    func scaledHeroText() -> some View {
+        modifier(ScaledHeroText())
+    }
 }
 
 /// 外观偏好：默认跟随系统

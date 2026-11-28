@@ -152,7 +152,7 @@ struct RankBadge: View {
 
     var body: some View {
         Text("\(rank)")
-            .font(.system(size: 15, weight: .bold, design: .rounded))
+            .font(.system(.subheadline, design: .rounded).weight(.bold))
             .monospacedDigit()
             .foregroundStyle(tint)
             .frame(width: 26, alignment: .leading)

@@ -9,9 +9,13 @@ struct TodoSectionView: View {
 
     @State private var status: Status = .waiting
 
+    // 跟着系统文字大小一起放大，别让数字挤出圆环或时间列
+    @ScaledMetric(relativeTo: .title2) private var ringSize: CGFloat = 88
+    @ScaledMetric(relativeTo: .title2) private var ringLine: CGFloat = 9
+    @ScaledMetric(relativeTo: .footnote) private var timeColumn: CGFloat = 44
+
     enum Status: String, CaseIterable, Identifiable {
         case waiting = "待办"
-        case doing = "进行中"
         case done = "已完成"
 
         var id: String { rawValue }
@@ -54,24 +58,27 @@ struct TodoSectionView: View {
             HStack(spacing: Space.l) {
                 ZStack {
                     Circle()
-                        .stroke(Theme.stroke.opacity(0.5), lineWidth: 9)
+                        .stroke(Theme.stroke.opacity(0.5), lineWidth: ringLine)
                     Circle()
                         .trim(from: 0, to: progress)
-                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: ringLine, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(.snappy, value: progress)
 
                     VStack(spacing: 0) {
                         Text("\(Int((progress * 100).rounded()))%")
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .font(.system(.title3, design: .rounded).weight(.bold))
                             .foregroundStyle(Theme.textPrimary)
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                         Text("完成")
-                            .font(.system(size: 11))
+                            .font(.system(.caption2))
                             .foregroundStyle(Theme.secondaryText)
                     }
+                    .padding(ringLine)
                 }
-                .frame(width: 88, height: 88)
+                .frame(width: ringSize, height: ringSize)
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 5) {
@@ -114,9 +121,11 @@ struct TodoSectionView: View {
     private func stat(_ title: String, value: Int) -> some View {
         VStack(spacing: 3) {
             Text("\(value)")
-                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                .font(.system(.title3, design: .rounded).weight(.semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(title)
                 .font(.gmMeta)
                 .foregroundStyle(Theme.secondaryText)
@@ -156,31 +165,16 @@ struct TodoSectionView: View {
 
     private func count(of status: Status) -> Int {
         switch status {
-        case .waiting: return waitingItems.count
-        case .doing: return doingItems.count
+        case .waiting: return todos.active.count
         case .done: return todos.completed.count
         }
     }
 
     // MARK: - 列表
 
-    private var doingItems: [TodoItem] {
-        let endOfToday = Calendar.current.startOfDay(for: Date()).addingTimeInterval(24 * 60 * 60)
-        return sorted(todos.active.filter { item in
-            guard let due = item.dueDate else { return false }
-            return due < endOfToday
-        })
-    }
-
-    private var waitingItems: [TodoItem] {
-        let doing = Set(doingItems.map(\.id))
-        return sorted(todos.active.filter { !doing.contains($0.id) })
-    }
-
     private var rows: [TodoItem] {
         switch status {
-        case .waiting: return waitingItems
-        case .doing: return doingItems
+        case .waiting: return sorted(todos.active)
         case .done: return todos.completed
         }
     }
@@ -199,6 +193,7 @@ struct TodoSectionView: View {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                 SwipeRow(
                     onComplete: {
+                        if !item.isDone { TodoFeedback.completed() }
                         withAnimation(.snappy) { todos.toggle(item) }
                     },
                     onDelete: {
@@ -268,7 +263,6 @@ struct TodoSectionView: View {
     private var emptyTitle: String {
         switch status {
         case .waiting: return "还没有待办"
-        case .doing: return "今天没有要做的"
         case .done: return "还没有完成的任务"
         }
     }
@@ -276,7 +270,6 @@ struct TodoSectionView: View {
     private var emptyDetail: String {
         switch status {
         case .waiting: return "为新任务补充标题、描述和提醒时间，或者直接在底部输入一句话"
-        case .doing: return "今天和已逾期的任务会出现在这里，先歇一会儿"
         case .done: return "完成的任务会收在这里，方便回看"
         }
     }
@@ -287,7 +280,9 @@ struct TodoSectionView: View {
                 .font(.gmMeta.weight(.medium))
                 .monospacedDigit()
                 .foregroundStyle(item.isOverdue ? Color.orange : Theme.secondaryText)
-                .frame(width: 44, alignment: .trailing)
+                .frame(width: timeColumn, alignment: .trailing)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .padding(.leading, Space.m)
 
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
@@ -322,6 +317,7 @@ struct TodoSectionView: View {
             Spacer(minLength: Space.s)
 
             Button {
+                if !item.isDone { TodoFeedback.completed() }
                 withAnimation(.snappy) { todos.toggle(item) }
             } label: {
                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")

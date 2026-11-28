@@ -107,21 +107,21 @@ struct ConversationListView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Text(meta.title)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(.body).weight(.semibold))
                     .foregroundStyle(meta.id == model.activeConversationID ? Theme.accent : Theme.textPrimary)
                     .lineLimit(1)
 
                 Spacer(minLength: Space.s)
 
                 Text(timeText(meta.updatedAt))
-                    .font(.system(size: 15))
+                    .font(.system(.subheadline))
                     .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
             }
 
             if !meta.preview.isEmpty {
                 Text(meta.preview)
-                    .font(.system(size: 15))
+                    .font(.system(.subheadline))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
             }

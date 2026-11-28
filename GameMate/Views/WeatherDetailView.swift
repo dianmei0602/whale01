@@ -38,7 +38,7 @@ struct WeatherDetailView: View {
             HStack(alignment: .top, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(Int(snapshot.current.temperature.rounded()))°")
-                        .font(.gmHero)
+                        .scaledHeroText()
                         .foregroundStyle(Theme.textPrimary)
                     Text(WeatherCode.describe(snapshot.current.code))
                         .font(.gmTitle)
@@ -113,7 +113,7 @@ struct WeatherDetailView: View {
                                     .font(.gmBody.weight(.medium))
                                     .foregroundStyle(Theme.textPrimary)
                                 Text(hour.precipitation > 0 ? "\(Int(hour.precipitation))%" : " ")
-                                    .font(.system(size: 11))
+                                    .font(.system(.caption2))
                                     .foregroundStyle(Theme.accent)
                             }
                             .frame(width: 46)

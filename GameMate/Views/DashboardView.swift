@@ -173,7 +173,7 @@ struct DashboardView: View {
                     if let snapshot = weather.snapshot {
                         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                             Text("\(Int(snapshot.current.temperature.rounded()))°")
-                                .font(.system(size: 40, weight: .bold, design: .rounded))
+                                .font(.system(.largeTitle, design: .rounded).weight(.bold))
                                 .foregroundStyle(.white)
                             Text(WeatherCode.describe(snapshot.current.code))
                                 .font(.gmTitle)
@@ -289,6 +289,7 @@ struct DashboardView: View {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
                         GroupRow(showDivider: index < visible.count - 1) {
                             Button {
+                                if !item.isDone { TodoFeedback.completed() }
                                 withAnimation(.snappy) {
                                     todos.toggle(item)
                                 }
@@ -338,12 +339,12 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .top, spacing: Space.xs) {
                 Text("「")
-                    .font(.system(size: 40, weight: .bold, design: .serif))
+                    .font(.system(.largeTitle, design: .serif).weight(.bold))
                     .foregroundStyle(Theme.accent.opacity(0.32))
                     .offset(y: 4)
 
                 Text(quote.text)
-                    .font(.system(size: 23, weight: .medium, design: .serif))
+                    .font(.system(.title2, design: .serif).weight(.medium))
                     .lineSpacing(9)
                     .foregroundStyle(Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -358,7 +359,7 @@ struct DashboardView: View {
                 Spacer(minLength: 0)
 
                 Text(quote.category.rawValue)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(.caption2).weight(.medium))
                     .foregroundStyle(Theme.accentAlt)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)

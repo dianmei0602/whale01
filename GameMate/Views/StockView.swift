@@ -497,7 +497,7 @@ struct StockDetailView: View {
                 .foregroundStyle(Theme.tertiaryText)
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Text(quote.priceText)
-                    .font(.gmHero)
+                    .scaledHeroText()
                     .foregroundStyle(color)
                 Text("\(quote.changeText)  \(quote.percentText)")
                     .font(.gmSection)

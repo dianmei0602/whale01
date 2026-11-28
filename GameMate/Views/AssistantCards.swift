@@ -13,7 +13,7 @@ struct StockCardView: View {
                 Spacer(minLength: 0)
                 if let footnote = card.footnote {
                     Text(footnote)
-                        .font(.system(size: 11))
+                        .font(.system(.caption2))
                         .foregroundStyle(Theme.tertiaryText)
                         .monospacedDigit()
                 }
@@ -54,7 +54,7 @@ struct StockCardView: View {
 
                 if let note = row.note {
                     Text(note)
-                        .font(.system(size: 11))
+                        .font(.system(.caption2))
                         .foregroundStyle(GainColor.of(row.noteChange))
                         .lineLimit(1)
                 }
@@ -173,7 +173,7 @@ struct WeatherCardView: View {
                     .opacity(0.85)
 
                 Text("\(card.temperature)°")
-                    .font(.system(size: 34, weight: .semibold, design: .rounded))
+                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
 
                 Text(card.condition)
                     .font(.gmMeta)

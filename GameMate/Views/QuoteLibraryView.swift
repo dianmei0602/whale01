@@ -182,7 +182,7 @@ struct QuoteLibraryView: View {
     private func quoteCard(_ quote: DailyQuote) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text("「\(quote.text)」")
-                .font(.system(size: 17, weight: .medium, design: .serif))
+                .font(.system(.body, design: .serif).weight(.medium))
                 .lineSpacing(6)
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -194,7 +194,7 @@ struct QuoteLibraryView: View {
                     .foregroundStyle(Theme.secondaryText)
                 Spacer(minLength: 0)
                 Text(quote.category.rawValue)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(.caption2).weight(.medium))
                     .foregroundStyle(Theme.accentAlt)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)

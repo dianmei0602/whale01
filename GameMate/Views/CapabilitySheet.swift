@@ -39,7 +39,7 @@ struct CapabilitySheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             Text("让它做什么")
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(.title3).weight(.bold))
                 .foregroundStyle(Theme.textPrimary)
 
             LazyVGrid(columns: columns, spacing: Space.l) {
@@ -59,7 +59,7 @@ struct CapabilitySheet: View {
                                 )
 
                             Text(item.title)
-                                .font(.system(size: 11))
+                                .font(.system(.caption2))
                                 .foregroundStyle(Theme.textPrimary)
                         }
                         .frame(maxWidth: .infinity)

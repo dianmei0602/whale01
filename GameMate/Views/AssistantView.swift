@@ -22,6 +22,8 @@ struct AssistantView: View {
     @State private var inputHeight: CGFloat = 40
     /// 发送中的同步标记：回车连按两次也只发一条
     @State private var isSending = false
+    /// 顶栏名字：默认 24pt，跟随系统文字大小
+    @ScaledMetric(relativeTo: .title) private var chatTitleSize: CGFloat = 24
     /// 用户是不是正停在最新一条附近；回前台时据此决定要不要跳底
     @State private var isNearBottom = true
     @State private var speaker = SpeechSpeaker()
@@ -77,11 +79,11 @@ struct AssistantView: View {
     private var chatHeader: some View {
         HStack(spacing: Space.s) {
             Text("鲸鱼")
-                .font(.system(size: 24, weight: .bold))
+                .font(.system(size: chatTitleSize, weight: .bold))
                 .foregroundStyle(Theme.textPrimary)
 
             Text(statusLine)
-                .font(.system(size: 12))
+                .font(.system(.caption))
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
 
@@ -477,7 +479,7 @@ struct AssistantView: View {
                 .frame(width: 5, height: 5)
 
             Text(text)
-                .font(.system(size: 12))
+                .font(.system(.caption))
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
         }
@@ -649,7 +651,7 @@ struct AssistantView: View {
 
     private func dayDivider(_ date: Date) -> some View {
         Text("\(dayText(date)) \(timeText(date))")
-            .font(.system(size: 12))
+            .font(.system(.caption))
             .foregroundStyle(Theme.tertiaryText)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity)
@@ -681,7 +683,7 @@ struct AssistantView: View {
                 Image(systemName: "link")
                     .font(.system(size: 9, weight: .semibold))
                 Text(sources.count == 1 ? "引用 1 个来源" : "引用 \(sources.count) 个来源")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(.caption2).weight(.medium))
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8, weight: .semibold))
             }

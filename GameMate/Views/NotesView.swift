@@ -121,7 +121,7 @@ struct NotesView: View {
         HStack(alignment: .center, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(segment == .todos ? "待办" : "日记")
-                    .font(.system(size: 34, weight: .bold))
+                    .font(.system(.largeTitle).weight(.bold))
                     .foregroundStyle(Theme.textPrimary)
 
                 Text(todayLine)
@@ -134,19 +134,20 @@ struct NotesView: View {
             HStack(spacing: Space.s) {
                 if segment == .diary {
                     headerButton(icon: "wave.3.right.circle", iconSize: 26) { editor = .voice }
-                }
 
-                Button {
-                    editor = (segment == .todos) ? .newTodo : .newDiary
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 52, height: 52)
-                        .background(Circle().fill(Theme.accent))
+                    // 待办的加号在底部输入栏，顶栏只给日记留一个
+                    Button {
+                        editor = .newDiary
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 52, height: 52)
+                            .background(Circle().fill(Theme.accent))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("新建日记")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(segment == .todos ? "新建任务" : "新建日记")
             }
         }
     }

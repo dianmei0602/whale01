@@ -51,7 +51,7 @@ struct SwipeRow<Content: View>: View {
                 Image(systemName: icon)
                     .font(.system(size: 16, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 12))
+                    .font(.system(.caption))
             }
             .foregroundStyle(.white)
             .frame(width: actionWidth)

@@ -57,7 +57,7 @@ struct PlaceCardView: View {
         .frame(height: 168)
         .overlay(alignment: .bottomTrailing) {
             Text("地图")
-                .font(.system(size: 9))
+                .font(.system(.caption2))
                 .foregroundStyle(.secondary)
                 .padding(4)
         }
@@ -110,7 +110,7 @@ struct PlaceCardView: View {
                                 .lineLimit(1)
                             if let address = place.address {
                                 Text(address)
-                                    .font(.system(size: 11))
+                                    .font(.system(.caption2))
                                     .foregroundStyle(Theme.tertiaryText)
                                     .lineLimit(1)
                             }
@@ -118,7 +118,7 @@ struct PlaceCardView: View {
                         Spacer(minLength: Space.s)
                         if let distance = place.distanceText {
                             Text(distance.replacingOccurrences(of: "距你 ", with: ""))
-                                .font(.system(size: 11))
+                                .font(.system(.caption2))
                                 .foregroundStyle(Theme.secondaryText)
                         }
                     }
@@ -148,7 +148,7 @@ struct PlaceCardView: View {
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 Text(address)
-                    .font(.system(size: 11))
+                    .font(.system(.caption2))
                     .foregroundStyle(Theme.tertiaryText)
                     .lineLimit(2)
             }

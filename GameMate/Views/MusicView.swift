@@ -75,10 +75,10 @@ struct MusicView: View {
 
             VStack(spacing: 1) {
                 Text("正在播放")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(.caption).weight(.medium))
                     .foregroundStyle(.white.opacity(0.7))
                 Text(player.source == .none ? "还没开始" : (player.title.isEmpty ? "未知曲目" : player.title))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(.caption).weight(.semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
             }
@@ -168,11 +168,11 @@ struct MusicView: View {
     private var meta: some View {
         VStack(spacing: 4) {
             Text(player.title.isEmpty ? "还没开始播放" : player.title)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(.title3).weight(.semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
             Text(player.subtitle.isEmpty ? "点右上角打开曲库，选一张专辑" : player.subtitle)
-                .font(.system(size: 14))
+                .font(.system(.caption))
                 .foregroundStyle(.white.opacity(0.72))
                 .lineLimit(1)
         }
@@ -198,7 +198,7 @@ struct MusicView: View {
                 Spacer()
                 Text(timeString(player.duration))
             }
-            .font(.system(size: 12))
+            .font(.system(.caption))
             .foregroundStyle(.white.opacity(0.6))
             .monospacedDigit()
         }

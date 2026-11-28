@@ -98,7 +98,7 @@ struct StatTile: View {
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
             Text(value)
-                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                .font(.system(.title3, design: .rounded).weight(.semibold))
                 .foregroundStyle(tint)
                 .monospacedDigit()
                 .lineLimit(1)

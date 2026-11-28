@@ -564,10 +564,10 @@ private struct NewsCard: View {
                         .controlSize(.mini)
                 } else if store.didFail(item.id) {
                     Text("重试")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(.caption).weight(.medium))
                 } else {
                     Text(showTranslation ? "原文" : "翻译")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(.caption).weight(.medium))
                 }
             }
             .foregroundStyle(store.didFail(item.id) ? Color.orange : Theme.accentAlt)
