@@ -9,7 +9,7 @@ struct SettingsView: View {
     @Environment(DiaryStore.self) private var diary
     @Environment(\.dismiss) private var dismiss
 
-    @State private var showAppearance = false
+    @State private var showAppearance = true
     @State private var showReminder = false
     @State private var showAssistant = false
     @State private var showVoice = false
@@ -56,6 +56,7 @@ struct SettingsView: View {
                 dataSection
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(8)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.immediately)
             .dismissKeyboardOnTap()
