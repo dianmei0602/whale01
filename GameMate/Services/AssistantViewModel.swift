@@ -258,6 +258,8 @@ final class AssistantViewModel {
                     ["role": "user", "content": user]
                 ],
                 tools: [],
+                // 简报只是锦上添花，网络卡住就退回兜底文案，别拖二十秒以上
+                timeout: 20,
                 onDelta: { _ in }
             ) {
                 let trimmed = (reply.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

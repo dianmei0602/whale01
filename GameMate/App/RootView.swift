@@ -68,8 +68,13 @@ struct RootView: View {
 
             var item = TodoItem()
             item.title = trimmed
-            if let due, let date = NaturalDate.parse(due) {
-                item.dueDate = date
+            if let due, !due.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if let date = NaturalDate.parse(due) {
+                    item.dueDate = date
+                } else {
+                    // 解析不出也别丢：把原话记进备注，用户之后还能手动改
+                    item.notes = "时间：\(due)"
+                }
             }
             todos.add(item)
             router.tab = .notes

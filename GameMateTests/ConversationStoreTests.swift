@@ -62,6 +62,30 @@ final class ConversationStoreTests: XCTestCase {
         XCTAssertTrue(store.messages(for: second).isEmpty)
     }
 
+    /// 只有主动消息的会话也要有标题，不能一直叫「新对话」
+    func testAssistantOnlyConversationGetsATitle() {
+        let store = makeStore().store
+        let id = store.newConversation()
+
+        store.save([ChatMessage(role: .assistant, text: "早。今天有两件到期")], into: id)
+
+        XCTAssertEqual(store.metas.first { $0.id == id }?.title, "早。今天有两件到期")
+    }
+
+    /// 用户一开口，标题换成用户那句
+    func testUserMessageTakesOverTheTitle() {
+        let store = makeStore().store
+        let id = store.newConversation()
+
+        store.save([ChatMessage(role: .assistant, text: "早。今天有两件到期")], into: id)
+        store.save([
+            ChatMessage(role: .assistant, text: "早。今天有两件到期"),
+            ChatMessage(role: .user, text: "帮我找附近的咖啡")
+        ], into: id)
+
+        XCTAssertEqual(store.metas.first { $0.id == id }?.title, "帮我找附近的咖啡")
+    }
+
     /// 老版本的单文件对话要搬成第一条，并且把旧文件删掉
     func testLegacyChatIsMigrated() throws {
         let (_, root) = makeStore()

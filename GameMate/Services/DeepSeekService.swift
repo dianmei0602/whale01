@@ -106,6 +106,7 @@ enum DeepSeekService {
         apiKey: String,
         messages: [[String: Any]],
         tools: [[String: Any]],
+        timeout: TimeInterval = 90,
         onDelta: @MainActor (String) -> Void
     ) async throws -> DeepSeekReply {
         guard !apiKey.isEmpty else { throw DeepSeekError.missingKey }
@@ -126,7 +127,7 @@ enum DeepSeekService {
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 90
+        request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)

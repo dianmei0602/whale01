@@ -75,8 +75,9 @@ final class ConversationStore {
         }
 
         var meta = metas[index]
-        if let first = trimmed.first(where: { $0.role == .user }) {
-            meta.title = Self.shortTitle(first.text)
+        // 标题取用户的第一句话；只有主动消息时用那句兜底，别一直叫「新对话」
+        if let titleSource = trimmed.first(where: { $0.role == .user }) ?? trimmed.first {
+            meta.title = Self.shortTitle(titleSource.text)
         }
         if let last = trimmed.last {
             meta.preview = Self.shortPreview(last.text)
