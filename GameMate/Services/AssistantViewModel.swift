@@ -451,9 +451,29 @@ final class AssistantViewModel {
         }
     }
 
+    /// 这一轮做过什么，用一句话挂在回答上方
+    private func traceLine() -> String? {
+        var bits: [String] = []
+
+        if let place = PlaceRegistry.items.first {
+            bits.append("定位到「\(place.name)」")
+        }
+
+        let sources = SourceRegistry.items.count
+        if sources > 0 {
+            bits.append("搜索了 \(sources) 个来源")
+        }
+
+        return bits.isEmpty ? nil : bits.joined(separator: " · ")
+    }
+
     /// 文字在前，卡片、地图和来源按工具执行顺序跟在后面；顺序就是界面上从上到下的顺序
     private func parts(text: String) -> [ChatMessagePart] {
         var parts: [ChatMessagePart] = [.text(text)]
+
+        if let trace = traceLine() {
+            parts.append(.trace(trace))
+        }
 
         let cards = CardRegistry.items
         if !cards.isEmpty {

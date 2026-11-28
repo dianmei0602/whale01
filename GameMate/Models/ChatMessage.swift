@@ -4,6 +4,8 @@ import Foundation
 /// 不再靠界面去读全局的「这一轮出现过什么」。
 enum ChatMessagePart: Hashable {
     case text(String)
+    /// 这一轮做过什么：「定位到…· 搜索了 3 个来源」
+    case trace(String)
     case cards([ChatCard])
     case places([ChatPlace])
     case sources([ChatSource])
@@ -11,7 +13,7 @@ enum ChatMessagePart: Hashable {
 
 extension ChatMessagePart: Codable {
     private enum CodingKeys: String, CodingKey {
-        case type, text, cards, places, sources
+        case type, text, trace, cards, places, sources
     }
 
     init(from decoder: Decoder) throws {
@@ -19,6 +21,8 @@ extension ChatMessagePart: Codable {
         switch try container.decode(String.self, forKey: .type) {
         case "text":
             self = .text(try container.decode(String.self, forKey: .text))
+        case "trace":
+            self = .trace(try container.decode(String.self, forKey: .trace))
         case "cards":
             self = .cards(try container.decode([ChatCard].self, forKey: .cards))
         case "places":
@@ -40,6 +44,9 @@ extension ChatMessagePart: Codable {
         case .text(let text):
             try container.encode("text", forKey: .type)
             try container.encode(text, forKey: .text)
+        case .trace(let trace):
+            try container.encode("trace", forKey: .type)
+            try container.encode(trace, forKey: .trace)
         case .cards(let cards):
             try container.encode("cards", forKey: .type)
             try container.encode(cards, forKey: .cards)
@@ -81,6 +88,13 @@ struct ChatMessage: Identifiable, Codable {
         parts.reduce(into: []) { result, part in
             if case .cards(let value) = part { result += value }
         }
+    }
+
+    var trace: String? {
+        for part in parts {
+            if case .trace(let value) = part { return value }
+        }
+        return nil
     }
 
     var sources: [ChatSource] {

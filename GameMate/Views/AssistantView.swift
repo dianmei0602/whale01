@@ -307,9 +307,13 @@ struct AssistantView: View {
     /// 一条消息 = 气泡 + 它自己带的卡片 + 时间。卡片从消息里读，不再问当前这一轮出现过什么
     private func messageRow(_ message: ChatMessage) -> some View {
         let isUser = message.role == .user
-        let indent: CGFloat = 38
+        let indent: CGFloat = 34
 
         return VStack(alignment: isUser ? .trailing : .leading, spacing: Space.s) {
+            if let trace = message.trace {
+                traceRow(trace)
+            }
+
             bubble(message)
 
             if !message.cards.isEmpty {
@@ -344,16 +348,32 @@ struct AssistantView: View {
         }
     }
 
+    /// 回答上方那行痕迹：让用户看见它做过什么
+    private func traceRow(_ text: String) -> some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(Theme.accentAlt)
+                .frame(width: 5, height: 5)
+
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+        }
+        .padding(.leading, 34)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func bubble(_ message: ChatMessage) -> some View {
         HStack(alignment: .top, spacing: Space.s) {
             if message.role == .assistant {
-                QQAvatar(kind: .assistant, size: 30)
+                QQAvatar(kind: .assistant, size: 26)
                 bubbleBody(message)
-                Spacer(minLength: 38)
+                Spacer(minLength: 34)
             } else {
-                Spacer(minLength: 38)
+                Spacer(minLength: 34)
                 bubbleBody(message)
-                QQAvatar(kind: .user, size: 30)
+                QQAvatar(kind: .user, size: 26)
             }
         }
     }
@@ -380,30 +400,20 @@ struct AssistantView: View {
     private func assistantActions(_ message: ChatMessage) -> some View {
         HStack(spacing: Space.m) {
             ShareLink(item: message.text) {
-                Image(systemName: "square.and.arrow.up")
+                Text("分享")
             }
-            Button {
+            Button("复制") {
                 UIPasteboard.general.string = message.text
-            } label: {
-                Image(systemName: "doc.on.doc")
             }
-            Menu {
-                Button {
-                    speaker.speak(message.text)
-                } label: {
-                    Label("朗读", systemImage: "speaker.wave.2")
-                }
-                Button(role: .destructive) {
-                    model.delete(message)
-                } label: {
-                    Label("删除这条", systemImage: "trash")
-                }
-            } label: {
-                Image(systemName: "ellipsis")
+            Button("朗读") {
+                speaker.speak(message.text)
+            }
+            Button("删除") {
+                model.delete(message)
             }
         }
-        .font(.system(size: 15))
-        .foregroundStyle(Theme.tertiaryText)
+        .font(.system(size: 13))
+        .foregroundStyle(Theme.secondaryText)
         .buttonStyle(.plain)
         .accessibilityLabel("回答操作")
     }
@@ -430,12 +440,12 @@ struct AssistantView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.leading, 38)
+        .padding(.leading, 34)
     }
 
     private var streamingBubble: some View {
         HStack(alignment: .top, spacing: Space.s) {
-            QQAvatar(kind: .assistant, size: 30)
+            QQAvatar(kind: .assistant, size: 26)
             TimelineView(.periodic(from: .now, by: 0.55)) { context in
                 let showCaret = Int(context.date.timeIntervalSinceReferenceDate / 0.55) % 2 == 0
                 Text(LinkText.attributed(model.streamingText) + AttributedString(showCaret ? "▍" : " "))
@@ -454,7 +464,7 @@ struct AssistantView: View {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(Theme.stroke.opacity(0.7), lineWidth: 1)
                 )
-            Spacer(minLength: 38)
+            Spacer(minLength: 34)
         }
     }
 
@@ -496,7 +506,7 @@ struct AssistantView: View {
     }
 
     private func dayDivider(_ date: Date) -> some View {
-        Text(dayText(date))
+        Text("\(dayText(date)) \(timeText(date))")
             .font(.system(size: 12))
             .foregroundStyle(Theme.tertiaryText)
             .padding(.vertical, 6)

@@ -1,88 +1,142 @@
 import SwiftUI
 
-/// 对话记录：切换、删除、新建
+/// 对话记录：大标题、搜索、按天分组，和演示的第三屏一致
 struct ConversationListView: View {
     @Environment(\.dismiss) private var dismiss
 
     let model: AssistantViewModel
 
+    @State private var query = ""
+
+    private struct DaySection: Identifiable {
+        let id: String
+        let title: String
+        let items: [ConversationMeta]
+    }
+
+    private var sections: [DaySection] {
+        let calendar = Calendar.current
+        let filtered = model.conversations.metas.filter { meta in
+            guard !query.isEmpty else { return true }
+            return meta.title.localizedCaseInsensitiveContains(query)
+                || meta.preview.localizedCaseInsensitiveContains(query)
+        }
+
+        var today: [ConversationMeta] = []
+        var yesterday: [ConversationMeta] = []
+        var earlier: [ConversationMeta] = []
+
+        for meta in filtered {
+            if calendar.isDateInToday(meta.updatedAt) {
+                today.append(meta)
+            } else if calendar.isDateInYesterday(meta.updatedAt) {
+                yesterday.append(meta)
+            } else {
+                earlier.append(meta)
+            }
+        }
+
+        var result: [DaySection] = []
+        if !today.isEmpty { result.append(DaySection(id: "today", title: "今天", items: today)) }
+        if !yesterday.isEmpty { result.append(DaySection(id: "yesterday", title: "昨天", items: yesterday)) }
+        if !earlier.isEmpty { result.append(DaySection(id: "earlier", title: "更早", items: earlier)) }
+        return result
+    }
+
     var body: some View {
         NavigationStack {
             List {
-                Section {
+                ForEach(sections) { section in
+                    Section {
+                        ForEach(section.items) { meta in
+                            Button {
+                                model.switchTo(meta.id)
+                                dismiss()
+                            } label: {
+                                row(meta)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(model.isThinking)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button("删除", role: .destructive) {
+                                    model.deleteConversation(meta.id)
+                                }
+                            }
+                        }
+                    } header: {
+                        Text(section.title)
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .overlay {
+                if sections.isEmpty {
+                    ContentUnavailableView {
+                        Label(
+                            query.isEmpty ? "还没有对话" : "没有匹配的对话",
+                            systemImage: query.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass"
+                        )
+                    } description: {
+                        Text(query.isEmpty ? "问它一句话，这里就会留下记录" : "换个关键词试试")
+                    }
+                }
+            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索")
+            .navigationTitle("对话")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("完成") { dismiss() }
+                        .fontWeight(.semibold)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         model.startNewConversation()
                         dismiss()
                     } label: {
-                        Label("新对话", systemImage: "square.and.pencil")
-                            .font(.gmBody.weight(.medium))
+                        Image(systemName: "plus")
+                            .font(.system(size: 17, weight: .semibold))
                     }
                     .disabled(model.isThinking)
-                } footer: {
-                    if model.isThinking {
-                        Text("回答还没结束，等它说完再切换。")
-                    }
-                }
-
-                Section {
-                    ForEach(model.conversations.metas) { meta in
-                        Button {
-                            model.switchTo(meta.id)
-                            dismiss()
-                        } label: {
-                            row(meta)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(model.isThinking)
-                        .listRowBackground(
-                            meta.id == model.activeConversationID
-                                ? Theme.accent.opacity(0.10)
-                                : Color.clear
-                        )
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button("删除", role: .destructive) {
-                                model.deleteConversation(meta.id)
-                            }
-                        }
-                    }
-                } header: {
-                    Text("最近的对话")
-                }
-            }
-            .listStyle(.insetGrouped)
-            .navigationTitle("对话记录")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                        .fontWeight(.semibold)
                 }
             }
         }
     }
 
     private func row(_ meta: ConversationMeta) -> some View {
-        HStack(alignment: .top, spacing: Space.m) {
-            VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Text(meta.title)
-                    .font(.gmBody.weight(.medium))
-                    .foregroundStyle(Theme.textPrimary)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(meta.id == model.activeConversationID ? Theme.accent : Theme.textPrimary)
                     .lineLimit(1)
 
-                if !meta.preview.isEmpty {
-                    Text(meta.preview)
-                        .font(.gmMeta)
-                        .foregroundStyle(Theme.secondaryText)
-                        .lineLimit(1)
-                }
+                Spacer(minLength: Space.s)
+
+                Text(timeText(meta.updatedAt))
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.secondaryText)
+                    .monospacedDigit()
             }
 
-            Spacer(minLength: Space.s)
-
-            Text(Format.relative(meta.updatedAt))
-                .font(.gmMeta)
-                .foregroundStyle(Theme.tertiaryText)
+            if !meta.preview.isEmpty {
+                Text(meta.preview)
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+            }
         }
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
+    }
+
+    private func timeText(_ date: Date) -> String {
+        let calendar = Calendar.current
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = calendar.isDateInToday(date) || calendar.isDateInYesterday(date)
+            ? "HH:mm"
+            : "M月d日"
+        return formatter.string(from: date)
     }
 }
