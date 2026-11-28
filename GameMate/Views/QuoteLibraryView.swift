@@ -60,9 +60,15 @@ struct QuoteLibraryView: View {
         Set(quotes.map(bookName)).count
     }
 
-    /// 「《论语·学而》」归到「《论语》」；作者作品按中外分两类
+    /// 「《论语·学而》」归到「《论语》」；作者署名的归到作者名下
     private func bookName(_ quote: DailyQuote) -> String {
         let source = quote.source
+        for author in ["毛泽东", "王阳明", "朱熹", "马克·吐温"] where source.hasPrefix(author) {
+            return author
+        }
+        if source.hasPrefix("《毛泽东选集") {
+            return "毛泽东"
+        }
         if source.hasPrefix("《") {
             if let dot = source.range(of: "·") {
                 return source[source.startIndex..<dot.lowerBound] + "》"
