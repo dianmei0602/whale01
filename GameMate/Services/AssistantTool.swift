@@ -92,7 +92,10 @@ enum ToolRunner {
         do {
             return try await work.value
         } catch {
-            throw deadline.fired ? ToolError.timedOut : error
+            if deadline.fired {
+                throw ToolError.timedOut
+            }
+            throw error
         }
     }
 

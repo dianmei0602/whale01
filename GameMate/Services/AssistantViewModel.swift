@@ -17,6 +17,10 @@ final class AssistantViewModel {
     var toolNote: String?
     /// 流式回复正在逐字出现的内容
     var streamingText: String = ""
+    /// 攒到 80ms 再刷一次界面，别让每个 delta 都重排整段文字
+    private var streamBuffer = ""
+    private var lastStreamFlush = Date.distantPast
+    private var streamFlushTask: Task<Void, Never>?
 
     var conversations: ConversationStore { ConversationStore.shared }
     private var conversationID: UUID?
@@ -214,6 +218,39 @@ final class AssistantViewModel {
         continuation.resume(returning: approved)
     }
 
+    // MARK: - 流式显示
+
+    /// 每来一段先放进缓冲，最多 80ms 刷一次界面
+    private func pushDelta(_ chunk: String) {
+        streamBuffer += chunk
+
+        let elapsed = Date().timeIntervalSince(lastStreamFlush)
+        if elapsed >= 0.08 {
+            flushStream()
+            return
+        }
+
+        guard streamFlushTask == nil else { return }
+        let wait = UInt64((0.08 - elapsed) * 1_000_000_000)
+        streamFlushTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: wait)
+            guard !Task.isCancelled else { return }
+            self?.flushStream()
+        }
+    }
+
+    private func flushStream() {
+        streamFlushTask = nil
+        lastStreamFlush = Date()
+        guard streamingText != streamBuffer else { return }
+        streamingText = streamBuffer
+    }
+
+    private func stopStream() {
+        streamFlushTask?.cancel()
+        streamFlushTask = nil
+    }
+
     func send(
         _ text: String,
         settings: SettingsStore,
@@ -249,13 +286,15 @@ final class AssistantViewModel {
             // 最多执行 5 轮工具调用，第 6 次请求用来拿最终回答。
             // 搜索 → 读页 → 再搜 这种链子 3 轮不够用
             streamingText = ""
+            streamBuffer = ""
+            lastStreamFlush = .distantPast
             for round in 0..<6 {
                 let reply = try await DeepSeekService.completeStreamed(
                     apiKey: apiKey,
                     messages: requestMessages,
                     tools: AssistantToolbox.specs,
                     onDelta: { chunk in
-                        streamingText += chunk
+                        pushDelta(chunk)
                     }
                 )
 
@@ -290,7 +329,9 @@ final class AssistantViewModel {
 
             toolNote = nil
             isThinking = false
+            stopStream()
             streamingText = ""
+            streamBuffer = ""
             steps = []
 
             guard let finalText, !finalText.isEmpty else {
@@ -308,8 +349,10 @@ final class AssistantViewModel {
 
             // 用户点了停止：把已经吐出来的半截回答留下，不报错
             if Task.isCancelled || (error as? URLError)?.code == .cancelled {
-                let partial = streamingText.trimmingCharacters(in: .whitespacesAndNewlines)
+                stopStream()
+                let partial = streamBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
                 streamingText = ""
+                streamBuffer = ""
                 if !partial.isEmpty {
                     messages.append(ChatMessage(role: .assistant, parts: parts(text: partial)))
                     saveChat()
@@ -317,7 +360,9 @@ final class AssistantViewModel {
                 return
             }
 
+            stopStream()
             streamingText = ""
+            streamBuffer = ""
             let message = (error as? DeepSeekError)?.errorDescription ?? FriendlyError.text(error)
             errorMessage = message
             messages.append(ChatMessage(role: .assistant, text: "抱歉，出了点问题：\(message)"))

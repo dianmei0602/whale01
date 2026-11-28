@@ -3,20 +3,20 @@ import XCTest
 
 @MainActor
 final class ConversationStoreTests: XCTestCase {
-    private var tempDir: URL!
 
-    override func setUp() async throws {
-        tempDir = FileManager.default.temporaryDirectory
+    /// 每个用例一个临时目录，用完删掉
+    private func makeStore() -> (store: ConversationStore, root: URL) {
+        let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("conversations-test-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-    }
-
-    override func tearDown() async throws {
-        try? FileManager.default.removeItem(at: tempDir)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: root)
+        }
+        return (ConversationStore(root: root), root)
     }
 
     func testNewConversationBecomesCurrent() {
-        let store = ConversationStore(root: tempDir)
+        let store = makeStore().store
         let id = store.newConversation()
 
         XCTAssertEqual(store.currentID, id)
@@ -24,7 +24,7 @@ final class ConversationStoreTests: XCTestCase {
     }
 
     func testSavingMessagesFillsTitleAndPreview() throws {
-        let store = ConversationStore(root: tempDir)
+        let store = makeStore().store
         let id = store.newConversation()
 
         store.save([
@@ -40,7 +40,7 @@ final class ConversationStoreTests: XCTestCase {
 
     /// 刚用过的排到最前面，列表顺序跟着「最近」走
     func testSavingMovesConversationToTop() {
-        let store = ConversationStore(root: tempDir)
+        let store = makeStore().store
         let first = store.newConversation()
         let second = store.newConversation()
         XCTAssertEqual(store.metas.first?.id, second)
@@ -51,7 +51,7 @@ final class ConversationStoreTests: XCTestCase {
     }
 
     func testDeleteRemovesMessagesAndFallsBack() {
-        let store = ConversationStore(root: tempDir)
+        let store = makeStore().store
         let first = store.newConversation()
         let second = store.newConversation()
 
@@ -64,12 +64,13 @@ final class ConversationStoreTests: XCTestCase {
 
     /// 老版本的单文件对话要搬成第一条，并且把旧文件删掉
     func testLegacyChatIsMigrated() throws {
-        let legacy = tempDir.appendingPathComponent("assistant_chat.json")
+        let (_, root) = makeStore()
+        let legacy = root.appendingPathComponent("assistant_chat.json")
         try JSONEncoder()
             .encode([ChatMessage(role: .user, text: "老的对话")])
             .write(to: legacy)
 
-        let store = ConversationStore(root: tempDir)
+        let store = ConversationStore(root: root)
 
         XCTAssertEqual(store.metas.count, 1)
         XCTAssertEqual(store.metas.first?.title, "老的对话")

@@ -37,7 +37,10 @@ struct AssistantMemoryFact: Codable, Identifiable, Hashable {
 }
 
 /// 助手的长期记忆：模型通过 remember 工具写入，每次请求时挑一部分拼进 system prompt
+@MainActor
 enum AssistantMemory {
+    /// 进程内缓存：promptContext 每轮请求都会调，不该每次都读盘解码
+    private static var cached: [AssistantMemoryFact]?
     /// 存多少条（多了会互相覆盖，也不是越全越好）
     private static let storageLimit = 40
     /// 每次真正塞进提示词的条数
@@ -57,11 +60,17 @@ enum AssistantMemory {
     }
 
     static func load() -> [AssistantMemoryFact] {
+        if let cached { return cached }
+
         if let data = try? Data(contentsOf: fileURL),
            let facts = try? JSONDecoder().decode([AssistantMemoryFact].self, from: data) {
+            cached = facts
             return facts
         }
-        return migrateLegacy()
+
+        let migrated = migrateLegacy()
+        cached = migrated
+        return migrated
     }
 
     /// 老版本存的是 [String]，一次性搬过来
@@ -129,6 +138,7 @@ enum AssistantMemory {
     }
 
     static func clear() {
+        cached = []
         try? FileManager.default.removeItem(at: fileURL)
         try? FileManager.default.removeItem(at: legacyFileURL)
     }
@@ -148,6 +158,7 @@ enum AssistantMemory {
 
     @discardableResult
     private static func save(_ facts: [AssistantMemoryFact]) -> Bool {
+        cached = facts
         guard let data = try? JSONEncoder().encode(facts) else { return false }
         try? data.write(to: fileURL, options: .atomic)
         return true
