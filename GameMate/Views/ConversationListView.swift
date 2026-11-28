@@ -17,6 +17,11 @@ struct ConversationListView: View {
                         Label("新对话", systemImage: "square.and.pencil")
                             .font(.gmBody.weight(.medium))
                     }
+                    .disabled(model.isThinking)
+                } footer: {
+                    if model.isThinking {
+                        Text("回答还没结束，等它说完再切换。")
+                    }
                 }
 
                 Section {
@@ -28,6 +33,7 @@ struct ConversationListView: View {
                             row(meta)
                         }
                         .buttonStyle(.plain)
+                        .disabled(model.isThinking)
                         .listRowBackground(
                             meta.id == model.activeConversationID
                                 ? Theme.accent.opacity(0.10)
