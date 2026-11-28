@@ -25,7 +25,8 @@ final class DailyQuotesTests: XCTestCase {
 
     func testNextChangeIsTheNextBoundary() {
         let next = DailyQuotes.nextChange(now: time(10, 7))
-        let components = Calendar.current.dateComponents([.hour, .minute], from: next)
+        // 用同一个时区读回来：模拟器可能是 UTC，直接按本地时区断言会挂
+        let components = calendar.dateComponents([.hour, .minute], from: next)
 
         XCTAssertEqual(components.hour, 10)
         XCTAssertEqual(components.minute, 30)
