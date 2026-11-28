@@ -88,12 +88,15 @@ struct AssistantView: View {
                 if ProactiveBrief.isMutedToday() {
                     Button {
                         ProactiveBrief.unmute()
+                        Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
                     } label: {
                         Label("恢复今天的提醒", systemImage: "bell")
                     }
                 } else {
                     Button {
                         ProactiveBrief.muteToday()
+                        // 立刻撤掉已经排好的通知，不然晚上照样会响
+                        Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
                     } label: {
                         Label("今天别打扰", systemImage: "moon.zzz")
                     }

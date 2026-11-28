@@ -14,7 +14,7 @@ enum AssistantActionTools {
             access: .read,
             spec: function(
                 name: "get_stock",
-                description: "查股票行情：大盘三大指数、某只股票的实时价格、用户的自选股、行业板块涨跌。用户问「大盘怎么样」「茅台多少」「我的自选」「哪个板块涨得好」时用它。",
+                description: "查股票行情：大盘三大指数、某只股票的实时价格、用户的自选股、行业板块涨跌。用户问「大盘怎么样」「茅台多少」「我的自选」「哪个板块涨得好」时用它。股价、指数、涨跌幅一律用它，不要用 web_search。",
                 properties: [
                     "kind": [
                         "type": "string",
@@ -269,7 +269,7 @@ enum AssistantActionTools {
             access: .write,
             spec: function(
                 name: "update_todo",
-                description: "改一条已有的待办：标记完成、改时间、删除。用户说「周报做完了」「把买牛奶改到明天下午」「删掉那条」时用它。先用 manage_todos 的 list 确认标题，query 给标题里的关键词。",
+                description: "改一条已有的待办：标记完成、改时间、删除。用户说「周报做完了」「把买牛奶改到明天下午」「删掉那条」时用它。先用 manage_todos 的 list 确认标题，query 给标题里的关键词；命中多条时工具会返回候选，这时要问用户是哪一条。",
                 properties: [
                     "action": [
                         "type": "string",
@@ -302,11 +302,25 @@ enum AssistantActionTools {
         let query = ((args["query"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return json(["error": "要告诉我哪一条待办"]) }
 
-        guard let item = todos.active.first(where: {
-            $0.title.localizedCaseInsensitiveContains(query)
-        }) else {
+        let matches = TodoLookup.matches(query, in: todos.active)
+        guard !matches.isEmpty else {
             return json(["error": "没找到包含「\(query)」的待办"])
         }
+        // 命中多条时不要替用户挑：改错一条比多问一句贵得多
+        guard matches.count == 1 else {
+            let candidates: [[String: Any]] = matches.prefix(5).map { item in
+                [
+                    "title": item.title,
+                    "due": item.dueDate.map { dayTime($0) } ?? ""
+                ]
+            }
+            return json([
+                "error": "有多条待办都含有「\(query)」，先问清楚是哪一条，不要猜",
+                "candidates": candidates
+            ])
+        }
+
+        let item = matches[0]
 
         switch action {
         case "complete":
@@ -466,5 +480,14 @@ enum AssistantActionTools {
             return "{\"error\":\"结果编码失败\"}"
         }
         return text
+    }
+}
+
+/// 按标题找待办。单独抽出来，是为了能单测「命中多条」这条规则
+enum TodoLookup {
+    static func matches(_ query: String, in items: [TodoItem]) -> [TodoItem] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        return items.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
     }
 }
