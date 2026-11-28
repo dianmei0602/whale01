@@ -24,7 +24,7 @@ struct QuoteLibraryView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.m) {
+                LazyVStack(alignment: .leading, spacing: Space.m) {
                     searchField
                     categoryRow
 

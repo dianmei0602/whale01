@@ -15,7 +15,8 @@ struct DailyQuote: Identifiable, Hashable {
     let source: String
     let category: Category
 
-    var id: String { source + text.prefix(12) }
+    /// 出处 + 全文。文库里有同出处、开头十二字相同的一对，只用前缀会撞 id
+    var id: String { source + text }
 }
 
 /// 每日一语的文库。全部本地，不联网；每半小时换一句，按顺序轮转。

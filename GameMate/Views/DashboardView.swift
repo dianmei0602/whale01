@@ -320,14 +320,14 @@ struct DashboardView: View {
     // MARK: - 醍醐灌顶
 
     private var dailySection: some View {
-        SectionBox(
-            "醍醐灌顶",
-            note: "每半小时换一句 · 下次 \(clockText(DailyQuotes.nextChange()))",
-            actionTitle: "文库",
-            action: { sheet = .library }
-        ) {
-            // 每 30 秒看一次时间就够了：跨过半点和整点时会自动换句
-            TimelineView(.periodic(from: .now, by: 30)) { context in
+        // 整个区块跟着时钟走：句子和标题里的「下次」都会在跨过半点时一起更新
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            SectionBox(
+                "醍醐灌顶",
+                note: "每半小时换一句 · 下次 \(clockText(DailyQuotes.nextChange(now: context.date)))",
+                actionTitle: "文库",
+                action: { sheet = .library }
+            ) {
                 quoteBody(DailyQuotes.quote(now: context.date))
             }
         }

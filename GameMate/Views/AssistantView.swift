@@ -182,7 +182,13 @@ struct AssistantView: View {
                 .onChange(of: model.isThinking) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.toolNote) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.streamingText) { _, _ in scrollToBottom(proxy) }
-                .onChange(of: model.activeConversationID) { _, _ in jumpToBottom(proxy) }
+                .onChange(of: model.activeConversationID) { _, _ in
+                    // 等列表换完再跳，否则可能跳到上一段对话的底部
+                    Task {
+                        try? await Task.sleep(nanoseconds: 80_000_000)
+                        jumpToBottom(proxy)
+                    }
+                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { jumpToBottom(proxy) }
                 }

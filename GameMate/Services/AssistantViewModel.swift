@@ -467,11 +467,21 @@ final class AssistantViewModel {
         defer { toolNote = nil }
 
         let result = await ToolRunner.run(tool, arguments: arguments, context: context)
-        // 只有跑成功才记进痕迹——失败的不算「做过」
-        if !result.contains("\"error\"") {
+        // 只有跑成功才记进痕迹——失败的不算「做过」。
+        // 按 JSON 顶层的 error 字段判断，别用字符串包含：抓回来的网页里也可能有 "error"
+        if toolSucceeded(result) {
             recordTrace(call.name, arguments: arguments)
         }
         return result
+    }
+
+    /// 工具结果算不算成功：只看顶层有没有 error 字段，不做字符串匹配
+    private func toolSucceeded(_ result: String) -> Bool {
+        guard let data = result.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return true
+        }
+        return object["error"] == nil
     }
 
     /// 只有真正执行了才记进痕迹；被拒绝的调用不算做过
