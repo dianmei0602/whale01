@@ -20,80 +20,36 @@ struct DailyQuote: Identifiable, Hashable {
 
 /// 每日一语的文库。全部本地，不联网；早/午/晚三个时段各换一句，连续一个月不重复。
 enum DailyQuotes {
-    enum Slot: Int, CaseIterable, Identifiable {
-        case morning = 0
-        case noon = 1
-        case evening = 2
-
-        var id: Int { rawValue }
-
-        var title: String {
-            switch self {
-            case .morning: return "早"
-            case .noon: return "午"
-            case .evening: return "晚"
-            }
-        }
-
-        /// 这个时段的更换时间
-        var hour: Int {
-            switch self {
-            case .morning: return 6
-            case .noon: return 12
-            case .evening: return 20
-            }
-        }
-    }
+    /// 每半小时换一句
+    static let slotMinutes = 30
+    static let slotsPerDay = 24 * 60 / slotMinutes
 
     private static let epoch = DateComponents(calendar: .current, year: 2026, month: 1, day: 1).date ?? Date()
 
-    static var slotsPerDay: Int { Slot.allCases.count }
-
-    /// 现在处在哪个时段：6 点前算前一天的「晚」
-    static func currentSlot(now: Date = Date()) -> Slot {
-        let hour = Calendar.current.component(.hour, from: now)
-        if hour >= Slot.evening.hour { return .evening }
-        if hour >= Slot.noon.hour { return .noon }
-        if hour >= Slot.morning.hour { return .morning }
-        return .evening
+    /// 从起点算起，现在是第几个半小时
+    static func slotIndex(now: Date = Date(), calendar: Calendar = .current) -> Int {
+        let start = calendar.startOfDay(for: epoch)
+        let minutes = Int(now.timeIntervalSince(start) / 60)
+        return max(0, minutes / slotMinutes)
     }
 
-    /// 某个时段对应的那句：按「天 × 3 + 时段」顺推，30 天（90 句）之内不重复
-    static func quote(slot: Slot, now: Date = Date()) -> DailyQuote {
+    /// 当前这一档的句子：按顺序轮转，文库用尽才会回到开头
+    static func quote(now: Date = Date()) -> DailyQuote {
         guard !all.isEmpty else {
             return DailyQuote(text: "千里之行，始于足下。", source: "《道德经》", category: .cultivation)
         }
-
-        let calendar = Calendar.current
-        var day = calendar.startOfDay(for: now)
-        // 凌晨还没到 6 点，算前一天的晚上那一档
-        if slot == .evening, calendar.component(.hour, from: now) < Slot.morning.hour {
-            day = calendar.date(byAdding: .day, value: -1, to: day) ?? day
-        }
-
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: epoch), to: day).day ?? 0
-        let index = days * slotsPerDay + slot.rawValue
-        return all[((index % all.count) + all.count) % all.count]
+        let index = slotIndex(now: now) % all.count
+        return all[index]
     }
 
-    /// 今天三档分别是什么
-    static func todayQuotes(now: Date = Date()) -> [(slot: Slot, quote: DailyQuote)] {
-        Slot.allCases.map { ($0, quote(slot: $0, now: now)) }
-    }
-
-    /// 下一次更换的时刻，用来在界面上提示
+    /// 下一次更换的时刻：整点或半点
     static func nextChange(now: Date = Date()) -> Date {
         let calendar = Calendar.current
-        let day = calendar.startOfDay(for: now)
-
-        for slot in Slot.allCases {
-            if let date = calendar.date(byAdding: .hour, value: slot.hour, to: day), date > now {
-                return date
-            }
-        }
-        // 都过了，就是明天早上 6 点
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: day) ?? day
-        return calendar.date(byAdding: .hour, value: Slot.morning.hour, to: tomorrow) ?? tomorrow
+        let seconds = Double(slotMinutes * 60)
+        let start = calendar.startOfDay(for: epoch)
+        let elapsed = now.timeIntervalSince(start)
+        let next = (floor(elapsed / seconds) + 1) * seconds
+        return start.addingTimeInterval(next)
     }
 
     static func quotes(in category: DailyQuote.Category) -> [DailyQuote] {
@@ -277,5 +233,176 @@ enum DailyQuotes {
         DailyQuote(text: "战争是政治的延续。", source: "克劳塞维茨《战争论》", category: .statecraft),
         DailyQuote(text: "我们的晚餐并非来自屠夫、酿酒师和面包师的恩惠，而是来自他们对自身利益的关切。", source: "亚当·斯密《国富论》", category: .statecraft),
         DailyQuote(text: "骄傲在败坏以先，狂心在跌倒之前。", source: "《箴言》", category: .caution)
+        DailyQuote(text: "君子周而不比，小人比而不周。", source: "《论语·为政》", category: .cultivation),
+        DailyQuote(text: "君子欲讷于言而敏于行。", source: "《论语·里仁》", category: .cultivation),
+        DailyQuote(text: "巧言令色，鲜矣仁。", source: "《论语·学而》", category: .caution),
+        DailyQuote(text: "不愤不启，不悱不发。", source: "《论语·述而》", category: .cultivation),
+        DailyQuote(text: "君子耻其言而过其行。", source: "《论语·宪问》", category: .cultivation),
+        DailyQuote(text: "躬自厚而薄责于人，则远怨矣。", source: "《论语·卫灵公》", category: .cultivation),
+        DailyQuote(text: "居处恭，执事敬，与人忠。", source: "《论语·子路》", category: .cultivation),
+        DailyQuote(text: "多闻阙疑，慎言其余，则寡尤。", source: "《论语·为政》", category: .cultivation),
+        DailyQuote(text: "君子成人之美，不成人之恶。", source: "《论语·颜渊》", category: .cultivation),
+        DailyQuote(text: "老者安之，朋友信之，少者怀之。", source: "《论语·公冶长》", category: .statecraft),
+        DailyQuote(text: "质胜文则野，文胜质则史。文质彬彬，然后君子。", source: "《论语·雍也》", category: .cultivation),
+        DailyQuote(text: "知者乐水，仁者乐山。", source: "《论语·雍也》", category: .cultivation),
+        DailyQuote(text: "发愤忘食，乐以忘忧。", source: "《论语·述而》", category: .cultivation),
+        DailyQuote(text: "君子不以言举人，不以人废言。", source: "《论语·卫灵公》", category: .statecraft),
+        DailyQuote(text: "小不忍则乱大谋。", source: "《论语·卫灵公》", category: .caution),
+        DailyQuote(text: "当仁，不让于师。", source: "《论语·卫灵公》", category: .cultivation),
+        DailyQuote(text: "有教无类。", source: "《论语·卫灵公》", category: .cultivation),
+        DailyQuote(text: "不迁怒，不贰过。", source: "《论语·雍也》", category: .cultivation),
+        DailyQuote(text: "三军可夺帅也，匹夫不可夺志也。", source: "《论语·子罕》", category: .cultivation),
+        DailyQuote(text: "君子固穷，小人穷斯滥矣。", source: "《论语·卫灵公》", category: .caution),
+        DailyQuote(text: "道可道，非常道。", source: "《道德经·第一章》", category: .classics),
+        DailyQuote(text: "祸莫大于不知足。", source: "《道德经·第四十六章》", category: .caution),
+        DailyQuote(text: "少则得，多则惑。", source: "《道德经·第二十二章》", category: .caution),
+        DailyQuote(text: "曲则全，枉则直。", source: "《道德经·第二十二章》", category: .cultivation),
+        DailyQuote(text: "飘风不终朝，骤雨不终日。", source: "《道德经·第二十三章》", category: .caution),
+        DailyQuote(text: "企者不立，跨者不行。", source: "《道德经·第二十四章》", category: .caution),
+        DailyQuote(text: "自见者不明，自是者不彰。", source: "《道德经·第二十四章》", category: .caution),
+        DailyQuote(text: "江海所以能为百谷王者，以其善下之。", source: "《道德经·第六十六章》", category: .statecraft),
+        DailyQuote(text: "天下莫柔弱于水，而攻坚强者莫之能胜。", source: "《道德经·第七十八章》", category: .classics),
+        DailyQuote(text: "为学日益，为道日损。", source: "《道德经·第四十八章》", category: .cultivation),
+        DailyQuote(text: "大音希声，大象无形。", source: "《道德经·第四十一章》", category: .classics),
+        DailyQuote(text: "万物负阴而抱阳，冲气以为和。", source: "《道德经·第四十二章》", category: .classics),
+        DailyQuote(text: "如切如磋，如琢如磨。", source: "《诗经·卫风·淇奥》", category: .cultivation),
+        DailyQuote(text: "蒹葭苍苍，白露为霜。", source: "《诗经·秦风·蒹葭》", category: .classics),
+        DailyQuote(text: "桃之夭夭，灼灼其华。", source: "《诗经·周南·桃夭》", category: .classics),
+        DailyQuote(text: "投我以木桃，报之以琼瑶。", source: "《诗经·卫风·木瓜》", category: .cultivation),
+        DailyQuote(text: "知我者，谓我心忧；不知我者，谓我何求。", source: "《诗经·王风·黍离》", category: .classics),
+        DailyQuote(text: "靡不有初，鲜克有终。", source: "《诗经·大雅·荡》", category: .caution),
+        DailyQuote(text: "高山仰止，景行行止。", source: "《诗经·小雅·车舝》", category: .cultivation),
+        DailyQuote(text: "一日不见，如三秋兮。", source: "《诗经·王风·采葛》", category: .classics),
+        DailyQuote(text: "吾生也有涯，而知也无涯。", source: "《庄子·养生主》", category: .classics),
+        DailyQuote(text: "相濡以沫，不如相忘于江湖。", source: "《庄子·大宗师》", category: .classics),
+        DailyQuote(text: "井蛙不可语于海，夏虫不可语于冰。", source: "《庄子·秋水》", category: .caution),
+        DailyQuote(text: "君子之交淡如水，小人之交甘若醴。", source: "《庄子·山木》", category: .cultivation),
+        DailyQuote(text: "人生天地之间，若白驹过隙，忽然而已。", source: "《庄子·知北游》", category: .classics),
+        DailyQuote(text: "至人无己，神人无功，圣人无名。", source: "《庄子·逍遥游》", category: .classics),
+        DailyQuote(text: "用心若镜，不将不迎。", source: "《庄子·应帝王》", category: .cultivation),
+        DailyQuote(text: "不积跬步，无以至千里。", source: "《荀子·劝学》", category: .cultivation),
+        DailyQuote(text: "锲而舍之，朽木不折；锲而不舍，金石可镂。", source: "《荀子·劝学》", category: .cultivation),
+        DailyQuote(text: "青，取之于蓝，而青于蓝。", source: "《荀子·劝学》", category: .cultivation),
+        DailyQuote(text: "君子博学而日参省乎己，则知明而行无过矣。", source: "《荀子·劝学》", category: .cultivation),
+        DailyQuote(text: "天行有常，不为尧存，不为桀亡。", source: "《荀子·天论》", category: .classics),
+        DailyQuote(text: "赠人以言，重于金石珠玉。", source: "《荀子·非相》", category: .cultivation),
+        DailyQuote(text: "人有不为也，而后可以有为。", source: "《孟子·离娄下》", category: .cultivation),
+        DailyQuote(text: "爱人者，人恒爱之；敬人者，人恒敬之。", source: "《孟子·离娄下》", category: .cultivation),
+        DailyQuote(text: "人皆可以为尧舜。", source: "《孟子·告子下》", category: .cultivation),
+        DailyQuote(text: "得天下英才而教育之，三乐也。", source: "《孟子·尽心上》", category: .cultivation),
+        DailyQuote(text: "大人者，不失其赤子之心者也。", source: "《孟子·离娄下》", category: .cultivation),
+        DailyQuote(text: "以力服人者，非心服也；以德服人者，中心悦而诚服也。", source: "《孟子·公孙丑上》", category: .statecraft),
+        DailyQuote(text: "乐民之乐者，民亦乐其乐；忧民之忧者，民亦忧其忧。", source: "《孟子·梁惠王下》", category: .statecraft),
+        DailyQuote(text: "省刑罚，薄税敛。", source: "《孟子·梁惠王上》", category: .statecraft),
+        DailyQuote(text: "知止而后有定，定而后能静。", source: "《大学》", category: .cultivation),
+        DailyQuote(text: "物有本末，事有终始，知所先后，则近道矣。", source: "《大学》", category: .cultivation),
+        DailyQuote(text: "富润屋，德润身。", source: "《大学》", category: .cultivation),
+        DailyQuote(text: "君子必慎其独也。", source: "《大学》", category: .cultivation),
+        DailyQuote(text: "君子之道，暗然而日章。", source: "《中庸》", category: .cultivation),
+        DailyQuote(text: "人一能之，己百之；人十能之，己千之。", source: "《中庸》", category: .cultivation),
+        DailyQuote(text: "诚者，天之道也；诚之者，人之道也。", source: "《中庸》", category: .cultivation),
+        DailyQuote(text: "喜怒哀乐之未发，谓之中；发而皆中节，谓之和。", source: "《中庸》", category: .cultivation),
+        DailyQuote(text: "燕雀安知鸿鹄之志哉。", source: "《史记·陈涉世家》", category: .statecraft),
+        DailyQuote(text: "王侯将相宁有种乎。", source: "《史记·陈涉世家》", category: .statecraft),
+        DailyQuote(text: "大风起兮云飞扬。", source: "刘邦《大风歌》", category: .classics),
+        DailyQuote(text: "千人之诺诺，不如一士之谔谔。", source: "《史记·商君列传》", category: .statecraft),
+        DailyQuote(text: "仓廪实而知礼节，衣食足而知荣辱。", source: "《史记·管晏列传》", category: .statecraft),
+        DailyQuote(text: "良药苦口利于病，忠言逆耳利于行。", source: "《史记·留侯世家》", category: .caution),
+        DailyQuote(text: "智者千虑，必有一失；愚者千虑，必有一得。", source: "《史记·淮阴侯列传》", category: .caution),
+        DailyQuote(text: "当断不断，反受其乱。", source: "《史记·春申君列传》", category: .caution),
+        DailyQuote(text: "临渊羡鱼，不如退而结网。", source: "《汉书·董仲舒传》", category: .cultivation),
+        DailyQuote(text: "失之东隅，收之桑榆。", source: "《后汉书·冯异传》", category: .caution),
+        DailyQuote(text: "有志者事竟成。", source: "《后汉书·耿弇传》", category: .cultivation),
+        DailyQuote(text: "疾风知劲草。", source: "《后汉书·王霸传》", category: .caution),
+        DailyQuote(text: "精诚所至，金石为开。", source: "《后汉书·广陵思王荆传》", category: .cultivation),
+        DailyQuote(text: "长风破浪会有时，直挂云帆济沧海。", source: "李白《行路难》", category: .classics),
+        DailyQuote(text: "天生我材必有用，千金散尽还复来。", source: "李白《将进酒》", category: .classics),
+        DailyQuote(text: "安能摧眉折腰事权贵，使我不得开心颜。", source: "李白《梦游天姥吟留别》", category: .classics),
+        DailyQuote(text: "举杯邀明月，对影成三人。", source: "李白《月下独酌》", category: .classics),
+        DailyQuote(text: "会当凌绝顶，一览众山小。", source: "杜甫《望岳》", category: .classics),
+        DailyQuote(text: "读书破万卷，下笔如有神。", source: "杜甫《奉赠韦左丞丈二十二韵》", category: .cultivation),
+        DailyQuote(text: "随风潜入夜，润物细无声。", source: "杜甫《春夜喜雨》", category: .classics),
+        DailyQuote(text: "无边落木萧萧下，不尽长江滚滚来。", source: "杜甫《登高》", category: .classics),
+        DailyQuote(text: "露从今夜白，月是故乡明。", source: "杜甫《月夜忆舍弟》", category: .classics),
+        DailyQuote(text: "出师未捷身先死，长使英雄泪满襟。", source: "杜甫《蜀相》", category: .classics),
+        DailyQuote(text: "沉舟侧畔千帆过，病树前头万木春。", source: "刘禹锡《酬乐天扬州初逢席上见赠》", category: .classics),
+        DailyQuote(text: "山不在高，有仙则名；水不在深，有龙则灵。", source: "刘禹锡《陋室铭》", category: .cultivation),
+        DailyQuote(text: "千淘万漉虽辛苦，吹尽狂沙始到金。", source: "刘禹锡《浪淘沙》", category: .cultivation),
+        DailyQuote(text: "莫道桑榆晚，为霞尚满天。", source: "刘禹锡《酬乐天咏老见示》", category: .classics),
+        DailyQuote(text: "不畏浮云遮望眼，自缘身在最高层。", source: "王安石《登飞来峰》", category: .classics),
+        DailyQuote(text: "纸上得来终觉浅，绝知此事要躬行。", source: "陆游《冬夜读书示子聿》", category: .cultivation),
+        DailyQuote(text: "山重水复疑无路，柳暗花明又一村。", source: "陆游《游山西村》", category: .classics),
+        DailyQuote(text: "王师北定中原日，家祭无忘告乃翁。", source: "陆游《示儿》", category: .statecraft),
+        DailyQuote(text: "人生自古谁无死，留取丹心照汗青。", source: "文天祥《过零丁洋》", category: .statecraft),
+        DailyQuote(text: "粉身碎骨浑不怕，要留清白在人间。", source: "于谦《石灰吟》", category: .cultivation),
+        DailyQuote(text: "不要人夸颜色好，只留清气满乾坤。", source: "王冕《墨梅》", category: .cultivation),
+        DailyQuote(text: "咬定青山不放松，立根原在破岩中。", source: "郑燮《竹石》", category: .cultivation),
+        DailyQuote(text: "落红不是无情物，化作春泥更护花。", source: "龚自珍《己亥杂诗》", category: .classics),
+        DailyQuote(text: "我劝天公重抖擞，不拘一格降人才。", source: "龚自珍《己亥杂诗》", category: .statecraft),
+        DailyQuote(text: "苟利国家生死以，岂因祸福避趋之。", source: "林则徐《赴戍登程口占示家人》", category: .statecraft),
+        DailyQuote(text: "海内存知己，天涯若比邻。", source: "王勃《送杜少府之任蜀州》", category: .classics),
+        DailyQuote(text: "落霞与孤鹜齐飞，秋水共长天一色。", source: "王勃《滕王阁序》", category: .classics),
+        DailyQuote(text: "欲穷千里目，更上一层楼。", source: "王之涣《登鹳雀楼》", category: .classics),
+        DailyQuote(text: "大漠孤烟直，长河落日圆。", source: "王维《使至塞上》", category: .classics),
+        DailyQuote(text: "行到水穷处，坐看云起时。", source: "王维《终南别业》", category: .classics),
+        DailyQuote(text: "明月松间照，清泉石上流。", source: "王维《山居秋暝》", category: .classics),
+        DailyQuote(text: "劝君更尽一杯酒，西出阳关无故人。", source: "王维《送元二使安西》", category: .classics),
+        DailyQuote(text: "独在异乡为异客，每逢佳节倍思亲。", source: "王维《九月九日忆山东兄弟》", category: .classics),
+        DailyQuote(text: "野火烧不尽，春风吹又生。", source: "白居易《赋得古原草送别》", category: .classics),
+        DailyQuote(text: "同是天涯沦落人，相逢何必曾相识。", source: "白居易《琵琶行》", category: .classics),
+        DailyQuote(text: "文章合为时而著，歌诗合为事而作。", source: "白居易《与元九书》", category: .classics),
+        DailyQuote(text: "春蚕到死丝方尽，蜡炬成灰泪始干。", source: "李商隐《无题》", category: .classics),
+        DailyQuote(text: "身无彩凤双飞翼，心有灵犀一点通。", source: "李商隐《无题》", category: .classics),
+        DailyQuote(text: "停车坐爱枫林晚，霜叶红于二月花。", source: "杜牧《山行》", category: .classics),
+        DailyQuote(text: "商女不知亡国恨，隔江犹唱后庭花。", source: "杜牧《泊秦淮》", category: .caution),
+        DailyQuote(text: "但愿人长久，千里共婵娟。", source: "苏轼《水调歌头》", category: .classics),
+        DailyQuote(text: "竹杖芒鞋轻胜马，谁怕？一蓑烟雨任平生。", source: "苏轼《定风波》", category: .classics),
+        DailyQuote(text: "腹有诗书气自华。", source: "苏轼《和董传留别》", category: .cultivation),
+        DailyQuote(text: "黄沙百战穿金甲，不破楼兰终不还。", source: "王昌龄《从军行》", category: .statecraft),
+        DailyQuote(text: "洛阳亲友如相问，一片冰心在玉壶。", source: "王昌龄《芙蓉楼送辛渐》", category: .classics),
+        DailyQuote(text: "醉卧沙场君莫笑，古来征战几人回。", source: "王翰《凉州词》", category: .classics),
+        DailyQuote(text: "路漫漫其修远兮，吾将上下而求索。", source: "屈原《离骚》", category: .classics),
+        DailyQuote(text: "亦余心之所善兮，虽九死其犹未悔。", source: "屈原《离骚》", category: .classics),
+        DailyQuote(text: "举世皆浊我独清，众人皆醉我独醒。", source: "《楚辞·渔父》", category: .caution),
+        DailyQuote(text: "尺有所短，寸有所长。", source: "《楚辞·卜居》", category: .caution),
+        DailyQuote(text: "风声雨声读书声声声入耳，家事国事天下事事事关心。", source: "顾宪成", category: .statecraft),
+        DailyQuote(text: "天下兴亡，匹夫有责。", source: "顾炎武《日知录》", category: .statecraft),
+        DailyQuote(text: "为天地立心，为生民立命，为往圣继绝学，为万世开太平。", source: "张载", category: .statecraft),
+        DailyQuote(text: "问渠那得清如许？为有源头活水来。", source: "朱熹《观书有感》", category: .cultivation),
+        DailyQuote(text: "等闲识得东风面，万紫千红总是春。", source: "朱熹《春日》", category: .classics),
+        DailyQuote(text: "少年易老学难成，一寸光阴不可轻。", source: "朱熹《偶成》", category: .caution),
+        DailyQuote(text: "读书之法，在循序而渐进，熟读而精思。", source: "朱熹", category: .cultivation),
+        DailyQuote(text: "小疑则小进，大疑则大进。", source: "陆九渊", category: .cultivation),
+        DailyQuote(text: "采菊东篱下，悠然见南山。", source: "陶渊明《饮酒》", category: .classics),
+        DailyQuote(text: "盛年不重来，一日难再晨。", source: "陶渊明《杂诗》", category: .caution),
+        DailyQuote(text: "好读书，不求甚解。", source: "陶渊明《五柳先生传》", category: .cultivation),
+        DailyQuote(text: "不戚戚于贫贱，不汲汲于富贵。", source: "陶渊明《五柳先生传》", category: .cultivation),
+        DailyQuote(text: "咬得菜根，百事可做。", source: "《菜根谭》", category: .cultivation),
+        DailyQuote(text: "交友须带三分侠气，做人要存一点素心。", source: "《菜根谭》", category: .cultivation),
+        DailyQuote(text: "处世让一步为高，退步即进步的张本。", source: "《菜根谭》", category: .cultivation),
+        DailyQuote(text: "施恩勿念，受恩勿忘。", source: "《菜根谭》", category: .cultivation),
+        DailyQuote(text: "花看半开，酒饮微醺。", source: "《菜根谭》", category: .caution),
+        DailyQuote(text: "闲时要有吃紧的心思，忙处要有悠闲的趣味。", source: "《菜根谭》", category: .cultivation),
+        DailyQuote(text: "人是万物的尺度。", source: "普罗泰戈拉", category: .world),
+        DailyQuote(text: "认识你自己。", source: "德尔斐神谕", category: .world),
+        DailyQuote(text: "人不能两次踏进同一条河流。", source: "赫拉克利特", category: .world),
+        DailyQuote(text: "美德即知识。", source: "苏格拉底", category: .world),
+        DailyQuote(text: "幸福是灵魂合于德性的活动。", source: "亚里士多德《尼各马可伦理学》", category: .world),
+        DailyQuote(text: "人天生是政治动物。", source: "亚里士多德《政治学》", category: .world),
+        DailyQuote(text: "怀疑是智慧的开端。", source: "笛卡尔", category: .world),
+        DailyQuote(text: "习惯是第二天性。", source: "西塞罗", category: .world),
+        DailyQuote(text: "如果冬天来了，春天还会远吗？", source: "雪莱《西风颂》", category: .world),
+        DailyQuote(text: "我们唯一需要恐惧的，是恐惧本身。", source: "罗斯福", category: .world),
+        DailyQuote(text: "不要问国家能为你做什么，要问你能为国家做什么。", source: "肯尼迪", category: .world),
+        DailyQuote(text: "我有一个梦想。", source: "马丁·路德·金", category: .world),
+        DailyQuote(text: "如果你正在经历地狱，那就继续走。", source: "丘吉尔", category: .world),
+        DailyQuote(text: "成功是屡败屡战而不失热情。", source: "丘吉尔", category: .world),
+        DailyQuote(text: "天才就是百分之一的灵感加百分之九十九的汗水。", source: "爱迪生", category: .world),
+        DailyQuote(text: "我们必须知道，我们必将知道。", source: "希尔伯特", category: .world),
+        DailyQuote(text: "科学没有国界，科学家却有祖国。", source: "巴斯德", category: .world),
+        DailyQuote(text: "逻辑会把你从 A 带到 B，想象力能带你去任何地方。", source: "爱因斯坦", category: .world),
+        DailyQuote(text: "重要的不是停止提问。", source: "爱因斯坦", category: .world),
+        DailyQuote(text: "一个人的价值，应当看他贡献什么，而不是取得什么。", source: "爱因斯坦", category: .world),
+
     ]
 }

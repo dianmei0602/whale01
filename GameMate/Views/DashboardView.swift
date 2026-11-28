@@ -19,7 +19,6 @@ struct DashboardView: View {
     @StateObject private var location = LocationProvider()
     @State private var weather = WeatherViewModel()
     @State private var indexQuotes: [StockQuote] = []
-    @State private var selectedSlot: DailyQuotes.Slot = DailyQuotes.currentSlot()
     @State private var sheet: SheetTarget? = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
 
     var body: some View {
@@ -321,57 +320,53 @@ struct DashboardView: View {
     // MARK: - 醍醐灌顶
 
     private var dailySection: some View {
-        let quote = DailyQuotes.quote(slot: selectedSlot)
-
-        return SectionBox(
+        SectionBox(
             "醍醐灌顶",
-            note: "下一次 \(clockText(DailyQuotes.nextChange())) 更换",
+            note: "每半小时换一句 · 下次 \(clockText(DailyQuotes.nextChange()))",
             actionTitle: "文库",
             action: { sheet = .library }
         ) {
-            VStack(alignment: .leading, spacing: Space.m) {
-                HStack(spacing: Space.s) {
-                    ForEach(DailyQuotes.Slot.allCases) { slot in
-                        Button {
-                            withAnimation(.snappy) { selectedSlot = slot }
-                        } label: {
-                            Text(slot.title)
-                                .font(.gmMeta.weight(.semibold))
-                                .foregroundStyle(selectedSlot == slot ? Color.white : Theme.secondaryText)
-                                .frame(width: 36, height: 26)
-                                .background(
-                                    Capsule().fill(selectedSlot == slot ? Theme.accent : Theme.cardHigh)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Spacer(minLength: 0)
-                    Text(dayText)
-                        .font(.gmMeta)
-                        .foregroundStyle(Theme.tertiaryText)
-                }
-
-                Text("「\(quote.text)」")
-                    .font(.system(size: 19, weight: .medium, design: .serif))
-                    .lineSpacing(7)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-
-                Text("—— \(quote.source)")
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.secondaryText)
+            // 每 30 秒看一次时间就够了：跨过半点和整点时会自动换句
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                quoteBody(DailyQuotes.quote(now: context.date))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
         }
     }
 
-    private var dayText: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月d日"
-        return formatter.string(from: Date())
+    /// 一句话占满卡片：衬线大字、引号做装饰
+    private func quoteBody(_ quote: DailyQuote) -> some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(alignment: .top, spacing: Space.xs) {
+                Text("「")
+                    .font(.system(size: 40, weight: .bold, design: .serif))
+                    .foregroundStyle(Theme.accent.opacity(0.32))
+                    .offset(y: 4)
+
+                Text(quote.text)
+                    .font(.system(size: 23, weight: .medium, design: .serif))
+                    .lineSpacing(9)
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+
+            HStack(spacing: Space.s) {
+                Text("—— \(quote.source)")
+                    .font(.gmBody)
+                    .foregroundStyle(Theme.secondaryText)
+
+                Spacer(minLength: 0)
+
+                Text(quote.category.rawValue)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.accentAlt)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Theme.accentAlt.opacity(0.12)))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 
     private func clockText(_ date: Date) -> String {
