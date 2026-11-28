@@ -18,6 +18,8 @@ struct AssistantView: View {
     @State private var showHistory = false
     @State private var showCapabilities = false
     @FocusState private var inputFocused: Bool
+    /// 用户是不是正停在最新一条附近；回前台时据此决定要不要跳底
+    @State private var isNearBottom = true
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
@@ -178,10 +180,18 @@ struct AssistantView: View {
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.immediately)
                 .dismissKeyboardOnTap()
+                .trackNearBottom($isNearBottom)
                 .onChange(of: model.messages.count) { _, _ in scrollToBottom(proxy) }
-                .onChange(of: model.isThinking) { _, _ in scrollToBottom(proxy) }
-                .onChange(of: model.toolNote) { _, _ in scrollToBottom(proxy) }
-                .onChange(of: model.streamingText) { _, _ in scrollToBottom(proxy) }
+                // 流式输出时如果用户已经往上翻，就别再把他拽回底部
+                .onChange(of: model.isThinking) { _, _ in
+                    if isNearBottom { scrollToBottom(proxy) }
+                }
+                .onChange(of: model.toolNote) { _, _ in
+                    if isNearBottom { scrollToBottom(proxy) }
+                }
+                .onChange(of: model.streamingText) { _, _ in
+                    if isNearBottom { scrollToBottom(proxy) }
+                }
                 .onChange(of: model.activeConversationID) { _, _ in
                     // 等列表换完再跳，否则可能跳到上一段对话的底部
                     Task {
@@ -190,7 +200,8 @@ struct AssistantView: View {
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { jumpToBottom(proxy) }
+                    // 回前台时只在本来就贴着底部的情况下跳，别把正在翻历史的用户拽走
+                    if phase == .active, isNearBottom { jumpToBottom(proxy) }
                 }
                 .task {
                     // 等布局稳定再跳：恢复的对话第一次显示时容易停在最上面

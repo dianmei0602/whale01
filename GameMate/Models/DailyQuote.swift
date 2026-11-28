@@ -53,10 +53,6 @@ enum DailyQuotes {
         return start.addingTimeInterval(next)
     }
 
-    static func quotes(in category: DailyQuote.Category) -> [DailyQuote] {
-        all.filter { $0.category == category }
-    }
-
     // MARK: - 文库
 
     /// 1440 句放在 Resources/quotes.txt，每行「正文|出处|类别」。
