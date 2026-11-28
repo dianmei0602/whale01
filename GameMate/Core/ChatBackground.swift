@@ -4,37 +4,82 @@ import Observation
 
 enum ChatTheme: String, CaseIterable, Identifiable {
     case system
+    case auto
     case mist
     case sage
     case sand
-    case ink
+    case sea
+    case lavender
+    case slate
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .system: return "默认"
+        case .auto: return "跟随系统"
         case .mist: return "雾蓝"
         case .sage: return "豆绿"
         case .sand: return "暖沙"
-        case .ink: return "夜墨"
+        case .sea: return "海盐"
+        case .lavender: return "薰衣草"
+        case .slate: return "石板"
         }
     }
 
-    /// 默认那档交给 AppBackground，其余是两色渐变
+    /// 默认那档交给 AppBackground，其余是随深浅色切换的两色渐变
     var colors: [Color]? {
         switch self {
         case .system:
             return nil
+        case .auto:
+            return [Color(uiColor: .systemGray6), Color(uiColor: .systemGray5)]
         case .mist:
-            return [Color(red: 0.86, green: 0.91, blue: 0.97), Color(red: 0.96, green: 0.97, blue: 0.99)]
+            return Self.pair(
+                light: (0.86, 0.91, 0.97), (0.96, 0.97, 0.99),
+                dark: (0.05, 0.10, 0.15), (0.07, 0.14, 0.20)
+            )
         case .sage:
-            return [Color(red: 0.86, green: 0.93, blue: 0.88), Color(red: 0.95, green: 0.97, blue: 0.94)]
+            return Self.pair(
+                light: (0.86, 0.93, 0.88), (0.95, 0.97, 0.94),
+                dark: (0.06, 0.12, 0.09), (0.09, 0.18, 0.13)
+            )
         case .sand:
-            return [Color(red: 0.95, green: 0.90, blue: 0.82), Color(red: 0.99, green: 0.96, blue: 0.91)]
-        case .ink:
-            return [Color(red: 0.09, green: 0.10, blue: 0.13), Color(red: 0.16, green: 0.18, blue: 0.22)]
+            return Self.pair(
+                light: (0.95, 0.90, 0.82), (0.99, 0.96, 0.91),
+                dark: (0.13, 0.10, 0.07), (0.18, 0.15, 0.10)
+            )
+        case .sea:
+            return Self.pair(
+                light: (0.85, 0.94, 0.95), (0.95, 0.98, 0.98),
+                dark: (0.04, 0.12, 0.15), (0.07, 0.18, 0.22)
+            )
+        case .lavender:
+            return Self.pair(
+                light: (0.91, 0.89, 0.96), (0.97, 0.96, 0.99),
+                dark: (0.09, 0.08, 0.14), (0.14, 0.12, 0.21)
+            )
+        case .slate:
+            return Self.pair(
+                light: (0.87, 0.90, 0.93), (0.96, 0.97, 0.98),
+                dark: (0.06, 0.09, 0.12), (0.09, 0.14, 0.19)
+            )
         }
+    }
+
+    private static func pair(
+        light: (Double, Double, Double), _ lightEnd: (Double, Double, Double),
+        dark: (Double, Double, Double), _ darkEnd: (Double, Double, Double)
+    ) -> [Color] {
+        let start = Color(uiColor: UIColor { traits in
+            let value = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: value.0, green: value.1, blue: value.2, alpha: 1)
+        })
+        let end = Color(uiColor: UIColor { traits in
+            let value = traits.userInterfaceStyle == .dark ? darkEnd : lightEnd
+            return UIColor(red: value.0, green: value.1, blue: value.2, alpha: 1)
+        })
+        return [start, end]
     }
 }
 
