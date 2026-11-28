@@ -1,0 +1,35 @@
+import XCTest
+@testable import GameMate
+
+@MainActor
+final class ProactiveBriefTests: XCTestCase {
+
+    private func time(hour: Int) -> Date {
+        Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()
+    }
+
+    /// 只在早上和晚上主动说话，中午和凌晨不打扰
+    func testOnlyMorningAndEveningAreDue() {
+        XCTAssertEqual(ProactiveBrief.dueSlot(now: time(hour: 7)), .morning)
+        XCTAssertEqual(ProactiveBrief.dueSlot(now: time(hour: 21)), .evening)
+        XCTAssertNil(ProactiveBrief.dueSlot(now: time(hour: 15)))
+        XCTAssertNil(ProactiveBrief.dueSlot(now: time(hour: 3)))
+    }
+
+    /// 同一档同一天只发一次：换了日子才重新算
+    func testDeliveryTokenIsPerDayPerSlot() {
+        ProactiveBrief.resetDelivery()
+
+        let morning = time(hour: 8)
+        XCTAssertFalse(ProactiveBrief.hasDelivered(.morning, now: morning))
+
+        ProactiveBrief.markDelivered(.morning, now: morning)
+        XCTAssertTrue(ProactiveBrief.hasDelivered(.morning, now: morning))
+        XCTAssertFalse(ProactiveBrief.hasDelivered(.evening, now: morning))
+
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: morning) ?? morning
+        XCTAssertFalse(ProactiveBrief.hasDelivered(.morning, now: tomorrow))
+
+        ProactiveBrief.resetDelivery()
+    }
+}

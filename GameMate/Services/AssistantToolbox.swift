@@ -231,6 +231,15 @@ enum AssistantToolbox {
                 payload["aqi"] = air.aqi
                 payload["aqi_level"] = air.level
             }
+
+            CardRegistry.add(.weather(WeatherCard(
+                city: place.name,
+                temperature: Int(snapshot.current.temperature.rounded()),
+                condition: WeatherCode.describe(snapshot.current.code),
+                high: Int((snapshot.daily.first?.high ?? snapshot.current.temperature).rounded()),
+                low: Int((snapshot.daily.first?.low ?? snapshot.current.temperature).rounded())
+            )))
+
             return json(payload)
         } catch {
             return json(["error": "天气查询失败：\(FriendlyError.text(error))"])
@@ -646,6 +655,7 @@ enum AssistantToolbox {
             var item = TodoItem()
             item.title = title
             todos.add(item)
+            CardRegistry.add(.todo(TodoCard(title: title, detail: nil, state: .added)))
             return json(["added": title, "active_count": todos.active.count])
         }
 

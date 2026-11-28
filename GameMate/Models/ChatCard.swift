@@ -1,0 +1,99 @@
+import Foundation
+
+/// 聊天里的一张卡：行情、待办动作、天气。和文字一样随消息落盘。
+struct StockCardRow: Codable, Hashable {
+    let name: String
+    let price: String
+    let percent: String
+    /// 涨跌值，用来决定红绿
+    let change: Double
+}
+
+struct StockCard: Codable, Hashable {
+    let title: String
+    let rows: [StockCardRow]
+    let footnote: String?
+}
+
+struct TodoCard: Codable, Hashable {
+    enum State: String, Codable {
+        case added
+        case completed
+        case rescheduled
+        case deleted
+    }
+
+    let title: String
+    let detail: String?
+    let state: State
+}
+
+struct WeatherCard: Codable, Hashable {
+    let city: String
+    let temperature: Int
+    let condition: String
+    let high: Int
+    let low: Int
+}
+
+enum ChatCard: Hashable {
+    case stock(StockCard)
+    case todo(TodoCard)
+    case weather(WeatherCard)
+}
+
+extension ChatCard: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case type, stock, todo, weather
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(String.self, forKey: .type) {
+        case "stock":
+            self = .stock(try container.decode(StockCard.self, forKey: .stock))
+        case "todo":
+            self = .todo(try container.decode(TodoCard.self, forKey: .todo))
+        case "weather":
+            self = .weather(try container.decode(WeatherCard.self, forKey: .weather))
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .type,
+                in: container,
+                debugDescription: "未知的卡片类型"
+            )
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .stock(let card):
+            try container.encode("stock", forKey: .type)
+            try container.encode(card, forKey: .stock)
+        case .todo(let card):
+            try container.encode("todo", forKey: .type)
+            try container.encode(card, forKey: .todo)
+        case .weather(let card):
+            try container.encode("weather", forKey: .type)
+            try container.encode(card, forKey: .weather)
+        }
+    }
+}
+
+/// 这一轮里工具产出的卡片。和地点、来源一样，回合结束时快照进消息。
+@MainActor
+enum CardRegistry {
+    /// 一轮最多挂三张，避免模型连环查询时刷屏
+    private static let limit = 3
+    private(set) static var items: [ChatCard] = []
+
+    static func reset() {
+        items = []
+    }
+
+    static func add(_ card: ChatCard) {
+        guard items.count < limit else { return }
+        items.append(card)
+    }
+}

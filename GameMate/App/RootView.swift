@@ -11,13 +11,13 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $router.tab) {
+            AssistantView()
+                .tabItem { Label("对话", systemImage: "bubble.left.and.bubble.right.fill") }
+                .tag(AppTab.assistant)
+
             DashboardView()
                 .tabItem { Label("首页", systemImage: "house.fill") }
                 .tag(AppTab.home)
-
-            AssistantView()
-                .tabItem { Label("助手", systemImage: "bubble.left.and.bubble.right.fill") }
-                .tag(AppTab.assistant)
 
             DiscoverView()
                 .tabItem { Label("发现", systemImage: "square.grid.2x2.fill") }

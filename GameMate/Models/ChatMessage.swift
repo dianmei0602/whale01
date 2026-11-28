@@ -4,13 +4,14 @@ import Foundation
 /// 不再靠界面去读全局的「这一轮出现过什么」。
 enum ChatMessagePart: Hashable {
     case text(String)
+    case cards([ChatCard])
     case places([ChatPlace])
     case sources([ChatSource])
 }
 
 extension ChatMessagePart: Codable {
     private enum CodingKeys: String, CodingKey {
-        case type, text, places, sources
+        case type, text, cards, places, sources
     }
 
     init(from decoder: Decoder) throws {
@@ -18,6 +19,8 @@ extension ChatMessagePart: Codable {
         switch try container.decode(String.self, forKey: .type) {
         case "text":
             self = .text(try container.decode(String.self, forKey: .text))
+        case "cards":
+            self = .cards(try container.decode([ChatCard].self, forKey: .cards))
         case "places":
             self = .places(try container.decode([ChatPlace].self, forKey: .places))
         case "sources":
@@ -37,6 +40,9 @@ extension ChatMessagePart: Codable {
         case .text(let text):
             try container.encode("text", forKey: .type)
             try container.encode(text, forKey: .text)
+        case .cards(let cards):
+            try container.encode("cards", forKey: .type)
+            try container.encode(cards, forKey: .cards)
         case .places(let places):
             try container.encode("places", forKey: .type)
             try container.encode(places, forKey: .places)
@@ -68,6 +74,12 @@ struct ChatMessage: Identifiable, Codable {
     var places: [ChatPlace] {
         parts.reduce(into: []) { result, part in
             if case .places(let value) = part { result += value }
+        }
+    }
+
+    var cards: [ChatCard] {
+        parts.reduce(into: []) { result, part in
+            if case .cards(let value) = part { result += value }
         }
     }
 

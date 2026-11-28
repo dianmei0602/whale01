@@ -1,0 +1,147 @@
+import SwiftUI
+
+/// 聊天里的行情卡：一行一只，红涨绿跌
+struct StockCardView: View {
+    let card: StockCard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Space.s) {
+                Text(card.title)
+                    .font(.gmMeta.weight(.semibold))
+                    .foregroundStyle(Theme.secondaryText)
+                Spacer(minLength: 0)
+                if let footnote = card.footnote {
+                    Text(footnote)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.tertiaryText)
+                        .monospacedDigit()
+                }
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.top, Space.s + 2)
+            .padding(.bottom, Space.xs)
+
+            ForEach(Array(card.rows.enumerated()), id: \.offset) { index, row in
+                HStack(spacing: Space.s) {
+                    Text(row.name)
+                        .font(.gmBody.weight(.medium))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+
+                    Spacer(minLength: Space.s)
+
+                    Text(row.price)
+                        .font(.gmBody.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.textPrimary)
+
+                    Text(row.percent)
+                        .font(.gmMeta.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(GainColor.of(row.change))
+                        .frame(width: 68, alignment: .trailing)
+                }
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, 7)
+
+                if index < card.rows.count - 1 {
+                    Rectangle()
+                        .fill(Theme.stroke.opacity(0.4))
+                        .frame(height: 0.5)
+                        .padding(.leading, Space.m)
+                }
+            }
+        }
+        .padding(.bottom, Space.xs)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// 聊天里的待办卡：它替你做了什么，一目了然
+struct TodoCardView: View {
+    let card: TodoCard
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(tint.opacity(0.12)))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(card.title)
+                    .font(.gmBody.weight(.medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(2)
+
+                if let detail = card.detail {
+                    Text(detail)
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(Space.m)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var icon: String {
+        switch card.state {
+        case .added: return "plus"
+        case .completed: return "checkmark"
+        case .rescheduled: return "clock.arrow.circlepath"
+        case .deleted: return "trash"
+        }
+    }
+
+    private var tint: Color {
+        switch card.state {
+        case .added: return Theme.accent
+        case .completed: return Theme.accentAlt
+        case .rescheduled: return .orange
+        case .deleted: return .red
+        }
+    }
+}
+
+/// 聊天里的天气卡：彩色底，白字
+struct WeatherCardView: View {
+    let card: WeatherCard
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(card.city)
+                    .font(.gmMeta.weight(.semibold))
+                    .opacity(0.85)
+
+                Text("\(card.temperature)°")
+                    .font(.system(size: 34, weight: .semibold, design: .rounded))
+
+                Text(card.condition)
+                    .font(.gmMeta)
+                    .opacity(0.85)
+            }
+
+            Spacer(minLength: 0)
+
+            VStack(alignment: .trailing, spacing: 4) {
+                Text("最高 \(card.high)°")
+                Text("最低 \(card.low)°")
+            }
+            .font(.gmMeta)
+            .monospacedDigit()
+            .opacity(0.85)
+        }
+        .foregroundStyle(Theme.onColorCard)
+        .padding(Space.m)
+        .background(Theme.cardGradient)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}

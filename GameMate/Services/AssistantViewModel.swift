@@ -179,6 +179,7 @@ final class AssistantViewModel {
         toolNote = nil
         SourceRegistry.reset()
         PlaceRegistry.reset()
+        CardRegistry.reset()
     }
 
     func switchTo(_ id: UUID) {
@@ -208,6 +209,39 @@ final class AssistantViewModel {
         history = []
         errorMessage = nil
         toolNote = nil
+    }
+
+    /// 打开 App 时如果正赶上早上或晚上，它主动说一句
+    func deliverBriefIfDue(todos: TodoStore, diary: DiaryStore) async {
+        guard !isThinking, !ProactiveBrief.isSuppressedForAutomation else { return }
+        guard let slot = ProactiveBrief.dueSlot(), !ProactiveBrief.hasDelivered(slot) else { return }
+
+        var text = ProactiveBrief.fallbackText(slot, todos: todos, diary: diary)
+
+        // 有 Key 就让模型把本地状态说成一句人话；失败就用兜底文案
+        if let key = Self.currentAPIKey {
+            let system = """
+            你是「鲸」，用户的私人助手。用一句话跟用户打个招呼，40 字以内，口语化。
+            不要列清单，不要用 Markdown，也不要问「需要我做什么」。
+            """
+            let user = "现在是\(slot == .morning ? "早上" : "晚上")。\n\(AssistantContext.snapshot(todos: todos, diary: diary))"
+            if let reply = try? await DeepSeekService.completeStreamed(
+                apiKey: key,
+                messages: [
+                    ["role": "system", "content": system],
+                    ["role": "user", "content": user]
+                ],
+                tools: [],
+                onDelta: { _ in }
+            ) {
+                let trimmed = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { text = trimmed }
+            }
+        }
+
+        messages.append(ChatMessage(role: .assistant, parts: [.text(text)]))
+        saveChat()
+        ProactiveBrief.markDelivered(slot)
     }
 
     /// 写操作卡上的「允许 / 取消」
@@ -270,6 +304,7 @@ final class AssistantViewModel {
         errorMessage = nil
         SourceRegistry.reset()
         PlaceRegistry.reset()
+        CardRegistry.reset()
         deniedCalls.removeAll()
         steps = []
         contextSnapshot = AssistantContext.snapshot(todos: todos, diary: diary)
@@ -416,9 +451,14 @@ final class AssistantViewModel {
         }
     }
 
-    /// 文字在前，地图卡和来源按工具执行顺序跟在后面；顺序就是界面上从上到下的顺序
+    /// 文字在前，卡片、地图和来源按工具执行顺序跟在后面；顺序就是界面上从上到下的顺序
     private func parts(text: String) -> [ChatMessagePart] {
         var parts: [ChatMessagePart] = [.text(text)]
+
+        let cards = CardRegistry.items
+        if !cards.isEmpty {
+            parts.append(.cards(cards))
+        }
 
         let places = PlaceRegistry.items
         if !places.isEmpty {

@@ -33,12 +33,16 @@ enum AssistantActionTools {
     private static func stock(_ args: [String: Any]) async throws -> String {
         switch (args["kind"] as? String) ?? "indices" {
         case "indices":
-            return quoteJSON(try await StockService.quotes(for: StockService.indexCodes))
+            let quotes = try await StockService.quotes(for: StockService.indexCodes)
+            addCard(title: "大盘", quotes: quotes)
+            return quoteJSON(quotes)
 
         case "watchlist":
             let codes = StockStore().codes
             guard !codes.isEmpty else { return json(["note": "自选里还没有股票"]) }
-            return quoteJSON(try await StockService.quotes(for: codes))
+            let quotes = try await StockService.quotes(for: codes)
+            addCard(title: "自选股", quotes: quotes)
+            return quoteJSON(quotes)
 
         case "sectors":
             let sectors = try await StockService.sectors()
@@ -60,11 +64,27 @@ enum AssistantActionTools {
                 code = hit.code
             }
             guard let code else { return json(["error": "没找到这只股票"]) }
-            return quoteJSON(try await StockService.quotes(for: [code]))
+
+            let quotes = try await StockService.quotes(for: [code])
+            if let first = quotes.first {
+                addCard(title: first.name, quotes: [first])
+            }
+            return quoteJSON(quotes)
 
         default:
             return json(["error": "kind 只能是 indices / quote / watchlist / sectors"])
         }
+    }
+
+    private static func addCard(title: String, quotes: [StockQuote]) {
+        guard !quotes.isEmpty else { return }
+        CardRegistry.add(.stock(StockCard(
+            title: title,
+            rows: quotes.map {
+                StockCardRow(name: $0.name, price: $0.priceText, percent: $0.percentText, change: $0.change)
+            },
+            footnote: quotes.first?.time
+        )))
     }
 
     private static func quoteJSON(_ quotes: [StockQuote]) -> String {
@@ -184,6 +204,7 @@ enum AssistantActionTools {
         switch action {
         case "complete":
             if !item.isDone { todos.toggle(item) }
+            CardRegistry.add(.todo(TodoCard(title: item.title, detail: nil, state: .completed)))
             return json(["completed": item.title])
 
         case "reschedule":
@@ -193,6 +214,11 @@ enum AssistantActionTools {
             var updated = item
             updated.dueDate = date
             todos.update(updated)
+            CardRegistry.add(.todo(TodoCard(
+                title: item.title,
+                detail: "改到 \(dayTime(date))",
+                state: .rescheduled
+            )))
             return json([
                 "rescheduled": item.title,
                 "due": dayTime(date)
@@ -200,6 +226,7 @@ enum AssistantActionTools {
 
         case "delete":
             todos.remove(id: item.id)
+            CardRegistry.add(.todo(TodoCard(title: item.title, detail: nil, state: .deleted)))
             return json(["deleted": item.title])
 
         default:

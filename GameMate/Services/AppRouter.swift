@@ -15,7 +15,7 @@ enum AppTab: String, Hashable {
 final class AppRouter {
     static let shared = AppRouter()
 
-    var tab: AppTab = .home
+    var tab: AppTab = .assistant
     /// 切到「发现」时顺带要打开的子页，比如股市
     var pendingDiscoverSource: DiscoverSource?
 

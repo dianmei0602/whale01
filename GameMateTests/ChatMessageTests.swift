@@ -55,4 +55,31 @@ final class ChatMessageTests: XCTestCase {
         XCTAssertTrue(message.places.isEmpty)
         XCTAssertTrue(message.sources.isEmpty)
     }
+
+    /// 行情卡跟着消息落盘，重启后还能画出来
+    func testCardsRoundTrip() throws {
+        let message = ChatMessage(role: .assistant, parts: [
+            .text("大盘这样"),
+            .cards([
+                .stock(StockCard(
+                    title: "大盘",
+                    rows: [
+                        StockCardRow(name: "上证指数", price: "3606.49", percent: "+3.73%", change: 129.7)
+                    ],
+                    footnote: "14:32"
+                ))
+            ])
+        ])
+
+        let data = try encoder.encode([message])
+        let restored = try decoder.decode([ChatMessage].self, from: data)
+
+        let card = try XCTUnwrap(restored.first?.cards.first)
+        guard case .stock(let stock) = card else {
+            return XCTFail("卡片类型丢了")
+        }
+        XCTAssertEqual(stock.title, "大盘")
+        XCTAssertEqual(stock.rows.first?.name, "上证指数")
+        XCTAssertEqual(stock.rows.first?.price, "3606.49")
+    }
 }

@@ -83,7 +83,7 @@ struct AssistantView: View {
                 return .handled
             })
             .safeAreaInset(edge: .bottom) { inputBar }
-            .navigationTitle("助手")
+            .navigationTitle("鲸")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -139,6 +139,7 @@ struct AssistantView: View {
         }
         .task {
             hasKey = model.hasAPIKey
+            await model.deliverBriefIfDue(todos: todos, diary: diary)
             // CI 端到端测试用：带 -askAssistant 时自动问一句。
             // 用「最后一条不是同一句」判断，而不是 messages.isEmpty——
             // 对话会从磁盘恢复，用 isEmpty 会让第二次启动问不出去
@@ -271,6 +272,15 @@ struct AssistantView: View {
 
         return VStack(alignment: isUser ? .trailing : .leading, spacing: Space.s) {
             bubble(message)
+
+            if !message.cards.isEmpty {
+                VStack(spacing: Space.s) {
+                    ForEach(Array(message.cards.enumerated()), id: \.offset) { _, card in
+                        cardView(card)
+                    }
+                }
+                .padding(.leading, isUser ? 0 : indent)
+            }
 
             if !message.places.isEmpty {
                 PlaceCardView(places: message.places)
@@ -506,6 +516,18 @@ struct AssistantView: View {
             }
         }
         .padding(.top, Space.xs)
+    }
+
+    @ViewBuilder
+    private func cardView(_ card: ChatCard) -> some View {
+        switch card {
+        case .stock(let stock):
+            StockCardView(card: stock)
+        case .todo(let todo):
+            TodoCardView(card: todo)
+        case .weather(let weather):
+            WeatherCardView(card: weather)
+        }
     }
 
     /// 写操作要问一句：允许才执行，取消就当作没做过
