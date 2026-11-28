@@ -40,6 +40,7 @@ struct TodoEditorView: View {
                             showVoice = true
                         } label: {
                             Image(systemName: "wave.3.right.circle")
+                                .font(.system(size: 20, weight: .medium))
                                 .foregroundStyle(Theme.accentAlt)
                         }
                         .buttonStyle(.plain)

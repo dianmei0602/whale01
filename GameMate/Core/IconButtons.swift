@@ -4,12 +4,14 @@ import SwiftUI
 struct HeaderIconButton: View {
     let systemName: String
     var isEnabled: Bool = true
+    /// 有些符号（比如 wave.3.right.circle）画稿留白多，按 20pt 会显得很小
+    var iconSize: CGFloat = 20
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 20, weight: .medium))
+                .font(.system(size: iconSize, weight: .medium))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(isEnabled ? Theme.textPrimary : Theme.tertiaryText)
                 .frame(width: 46, height: 46)

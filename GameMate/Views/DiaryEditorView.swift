@@ -143,6 +143,7 @@ struct DiaryEditorView: View {
     private func toolLabel(_ text: String, icon: String) -> some View {
         HStack(spacing: Space.xs) {
             Image(systemName: icon)
+                .font(.system(size: 18, weight: .semibold))
             Text(text)
         }
         .font(.gmSection)

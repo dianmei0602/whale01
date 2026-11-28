@@ -297,7 +297,7 @@ struct AssistantView: View {
                         .strokeBorder(Theme.accent.opacity(0.25), lineWidth: 1)
                         .frame(width: 124, height: 124)
                     Image(systemName: "wave.3.right.circle")
-                        .font(.system(size: 38, weight: .semibold))
+                        .font(.system(size: 46, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                 }
             }
@@ -700,7 +700,7 @@ struct AssistantView: View {
                         showVoice = true
                     } label: {
                         Image(systemName: "wave.3.right.circle")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 22, weight: .semibold))
                             .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
                             .frame(width: 34, height: 34)
                             .contentShape(Circle())

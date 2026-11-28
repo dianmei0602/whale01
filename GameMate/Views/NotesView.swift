@@ -125,13 +125,13 @@ struct NotesView: View {
             title: "记事",
             subtitle: segment == .todos ? "说一句，就多一条待办" : "说一段，记成今天的日记"
         ) {
-            headerButton(icon: "wave.3.right.circle") { editor = .voice }
+            headerButton(icon: "wave.3.right.circle", iconSize: 26) { editor = .voice }
             headerButton(icon: "plus") { editor = (segment == .todos) ? .newTodo : .newDiary }
         }
     }
 
-    private func headerButton(icon: String, action: @escaping () -> Void) -> some View {
-        HeaderIconButton(systemName: icon, action: action)
+    private func headerButton(icon: String, iconSize: CGFloat = 20, action: @escaping () -> Void) -> some View {
+        HeaderIconButton(systemName: icon, iconSize: iconSize, action: action)
     }
 
     private var voiceHint: String {
@@ -155,7 +155,7 @@ struct NotesView: View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
                 Image(systemName: "wave.3.right.circle")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Theme.accentAlt)
                     .frame(width: 32, height: 32)
                     .background(Circle().fill(Theme.accentAlt.opacity(0.15)))
