@@ -22,28 +22,14 @@ struct StockCardView: View {
             .padding(.top, Space.s + 2)
             .padding(.bottom, Space.xs)
 
+            if let trend = card.trend, trend.count > 1 {
+                sparkline(trend)
+                    .padding(.horizontal, Space.m)
+                    .padding(.bottom, Space.s)
+            }
+
             ForEach(Array(card.rows.enumerated()), id: \.offset) { index, row in
-                HStack(spacing: Space.s) {
-                    Text(row.name)
-                        .font(.gmBody.weight(.medium))
-                        .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: Space.s)
-
-                    Text(row.price)
-                        .font(.gmBody.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.textPrimary)
-
-                    Text(row.percent)
-                        .font(.gmMeta.weight(.medium))
-                        .monospacedDigit()
-                        .foregroundStyle(GainColor.of(row.change))
-                        .frame(width: 68, alignment: .trailing)
-                }
-                .padding(.horizontal, Space.m)
-                .padding(.vertical, 7)
+                rowView(row)
 
                 if index < card.rows.count - 1 {
                     Rectangle()
@@ -56,6 +42,71 @@ struct StockCardView: View {
         .padding(.bottom, Space.xs)
         .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func rowView(_ row: StockCardRow) -> some View {
+        HStack(spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.name)
+                    .font(.gmBody.weight(.medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+
+                if let note = row.note {
+                    Text(note)
+                        .font(.system(size: 11))
+                        .foregroundStyle(GainColor.of(row.noteChange))
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: Space.s)
+
+            Text(row.price)
+                .font(.gmBody.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(Theme.textPrimary)
+
+            Text(row.percent)
+                .font(.gmMeta.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(GainColor.of(row.change))
+                .frame(width: 68, alignment: .trailing)
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, 7)
+    }
+
+    /// 收盘价序列压成一条线，涨红跌绿
+    private func sparkline(_ values: [Double]) -> some View {
+        let points = normalized(values)
+        let rising = (values.last ?? 0) >= (values.first ?? 0)
+
+        return GeometryReader { geometry in
+            Path { path in
+                for (index, value) in points.enumerated() {
+                    let x = geometry.size.width * CGFloat(index) / CGFloat(max(points.count - 1, 1))
+                    let y = geometry.size.height * (1 - value)
+                    if index == 0 {
+                        path.move(to: CGPoint(x: x, y: y))
+                    } else {
+                        path.addLine(to: CGPoint(x: x, y: y))
+                    }
+                }
+            }
+            .stroke(
+                GainColor.of(rising ? 1 : -1),
+                style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+            )
+        }
+        .frame(height: 36)
+    }
+
+    private func normalized(_ values: [Double]) -> [CGFloat] {
+        guard let low = values.min(), let high = values.max(), high > low else {
+            return values.map { _ in 0.5 }
+        }
+        return values.map { CGFloat(($0 - low) / (high - low)) }
     }
 }
 

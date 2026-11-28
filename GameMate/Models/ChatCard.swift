@@ -7,12 +7,18 @@ struct StockCardRow: Codable, Hashable {
     let percent: String
     /// 涨跌值，用来决定红绿
     let change: Double
+    /// 持有这只股票时才有：成本 · 盈亏
+    var note: String? = nil
+    /// 盈亏百分比，决定备注的红绿
+    var noteChange: Double = 0
 }
 
 struct StockCard: Codable, Hashable {
     let title: String
     let rows: [StockCardRow]
     let footnote: String?
+    /// 迷你走势用的收盘价序列
+    var trend: [Double]? = nil
 }
 
 struct TodoCard: Codable, Hashable {

@@ -86,6 +86,38 @@ enum StockService {
         return result.sorted { (order[$0.code] ?? 0) < (order[$1.code] ?? 0) }
     }
 
+    /// 最近的收盘价序列，用来画迷你走势（5 分钟一根）
+    static func trend(code: String, points: Int = 32) async throws -> [Double] {
+        let count = max(8, min(points, 120))
+        guard let url = URL(string: "https://quotes.sina.cn/cn/api/jsonp_v2.php/var%20_t=/CN_MarketDataService.getKLineData?symbol=\(code)&scale=5&ma=no&datalen=\(count)") else {
+            throw StockError.badResponse
+        }
+
+        let data = try await HTTP.get(url, accept: "text/plain, */*", timeout: 15)
+        return parseTrend(decode(data))
+    }
+
+    /// jsonp 里取 close；解析不出就返回空数组，卡片自然不画线
+    static func parseTrend(_ text: String) -> [Double] {
+        guard let start = text.firstIndex(of: "["),
+              let end = text.lastIndex(of: "]"),
+              start < end else {
+            return []
+        }
+
+        let json = String(text[start...end])
+        guard let data = json.data(using: .utf8),
+              let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            return []
+        }
+
+        return rows.compactMap { row in
+            if let text = row["close"] as? String { return Double(text) }
+            if let number = row["close"] as? Double { return number }
+            return nil
+        }
+    }
+
     /// 腾讯给的是 GBK，先按 UTF-8 试，失败再走 GB18030
     private static func decode(_ data: Data) -> String {
         if let text = String(data: data, encoding: .utf8), !text.contains("\u{FFFD}") {

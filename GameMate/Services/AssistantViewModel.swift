@@ -37,6 +37,8 @@ final class AssistantViewModel {
     private var confirmationContinuation: CheckedContinuation<Bool, Never>?
     /// 这一轮里被拒绝过的调用，防止模型换个说法反复弹卡片
     private var deniedCalls: Set<String> = []
+    /// 这一轮真正执行过的动作，回答上方那行痕迹就由它生成
+    private var traceItems: [TraceItem] = []
 
     /// 一轮里要调三个以上工具时，把步骤摊开给用户看
     struct RunStep: Identifiable {
@@ -64,6 +66,7 @@ final class AssistantViewModel {
         问「附近」「周边」「最近的」这类问题时，用 search_nearby，不要用 web_search；把距离说成人能听懂的样子（比如 300 米、1.2 公里）。界面上会自动把这些地点画成地图卡片，所以回答里不用再贴链接，也不要重复列一遍经纬度。用户问「我在哪」就调 get_my_location，它会返回地址。
         用户让你记住某件事，或者提到稳定的偏好（常看的城市、喜欢的游戏、称呼、作息），用 remember 工具记下来，下次就能直接用。
         你还能看股票（大盘、个股、自选、板块）、把一段话写进当天日记、改待办（完成、改期、删除）、控制正在播放的音乐，以及把用户带到某个页面。用户说「打开股市」「暂停一下」这类话，直接调工具，不要只告诉他自己去点。
+        用户报出持有某只股票的成本价和股数时，用 manage_position 记下来，之后行情卡会显示盈亏——不要自己心算收益。
         写日记和改待办会先弹确认；用户拒绝了就到此为止，不要换个说法再试一次。
         回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
         拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。
@@ -306,6 +309,7 @@ final class AssistantViewModel {
         PlaceRegistry.reset()
         CardRegistry.reset()
         deniedCalls.removeAll()
+        traceItems.removeAll()
         steps = []
         contextSnapshot = AssistantContext.snapshot(todos: todos, diary: diary)
         personaNote = personaInstruction(settings)
@@ -432,7 +436,49 @@ final class AssistantViewModel {
 
         toolNote = note(for: call.name)
         defer { toolNote = nil }
-        return await ToolRunner.run(tool, arguments: arguments, context: context)
+
+        let result = await ToolRunner.run(tool, arguments: arguments, context: context)
+        // 只有跑成功才记进痕迹——失败的不算「做过」
+        if !result.contains("\"error\"") {
+            recordTrace(call.name, arguments: arguments)
+        }
+        return result
+    }
+
+    /// 只有真正执行了才记进痕迹；被拒绝的调用不算做过
+    private func recordTrace(_ name: String, arguments: [String: Any]) {
+        switch name {
+        case "search_nearby", "get_my_location":
+            traceItems.append(.place)
+
+        case "web_search":
+            traceItems.append(.search)
+
+        default:
+            if let label = doneLabel(name, arguments: arguments) {
+                traceItems.append(.label(label))
+            }
+        }
+    }
+
+    private func doneLabel(_ name: String, arguments: [String: Any]) -> String? {
+        switch name {
+        case "get_weather": return "查了天气"
+        case "get_news": return "看了资讯"
+        case "get_rankings": return "看了榜单"
+        case "fetch_url": return "读了网页"
+        case "remember": return "记下了一条"
+        case "manage_todos":
+            return (arguments["action"] as? String) == "add" ? "记了待办" : "看了待办"
+        case "update_todo": return "改了待办"
+        case "write_diary": return "写了日记"
+        case "read_diary": return "翻了日记"
+        case "get_stock": return "看了行情"
+        case "manage_position": return "更新了持仓"
+        case "control_music": return "调了音乐"
+        case "open_screen": return "打开了页面"
+        default: return nil
+        }
     }
 
     /// 挂起这一轮，等界面上的按钮把结果送回来；用户中途停止时按拒绝处理
@@ -453,18 +499,11 @@ final class AssistantViewModel {
 
     /// 这一轮做过什么，用一句话挂在回答上方
     private func traceLine() -> String? {
-        var bits: [String] = []
-
-        if let place = PlaceRegistry.items.first {
-            bits.append("定位到「\(place.name)」")
-        }
-
-        let sources = SourceRegistry.items.count
-        if sources > 0 {
-            bits.append("搜索了 \(sources) 个来源")
-        }
-
-        return bits.isEmpty ? nil : bits.joined(separator: " · ")
+        AssistantTrace.line(
+            traceItems,
+            placeName: PlaceRegistry.items.first?.name,
+            sourceCount: SourceRegistry.items.count
+        )
     }
 
     /// 文字在前，卡片、地图和来源按工具执行顺序跟在后面；顺序就是界面上从上到下的顺序
@@ -566,6 +605,7 @@ final class AssistantViewModel {
         case "fetch_url": return "正在读网页…"
         case "remember": return "正在记下来…"
         case "get_stock": return "正在看行情…"
+        case "manage_position": return "正在记持仓…"
         case "write_diary": return "正在写日记…"
         case "update_todo": return "正在改待办…"
         case "control_music": return "正在控制音乐…"

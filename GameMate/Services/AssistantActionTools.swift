@@ -4,7 +4,7 @@ import Foundation
 /// 和原有的十个工具一样注册成 AssistantTool，由 AssistantToolbox.all 汇总。
 @MainActor
 enum AssistantActionTools {
-    static let all: [AssistantTool] = [stockTool, diaryTool, todoTool, musicTool, screenTool]
+    static let all: [AssistantTool] = [stockTool, positionTool, diaryTool, todoTool, musicTool, screenTool]
 
     // MARK: - 股票
 
@@ -67,7 +67,9 @@ enum AssistantActionTools {
 
             let quotes = try await StockService.quotes(for: [code])
             if let first = quotes.first {
-                addCard(title: first.name, quotes: [first])
+                // 走势拿不到就不画线，不影响报价本身
+                let trend = (try? await StockService.trend(code: first.code)) ?? []
+                addCard(title: first.name, quotes: [first], trend: trend)
             }
             return quoteJSON(quotes)
 
@@ -76,14 +78,40 @@ enum AssistantActionTools {
         }
     }
 
-    private static func addCard(title: String, quotes: [StockQuote]) {
+    private static func addCard(title: String, quotes: [StockQuote], trend: [Double]? = nil) {
         guard !quotes.isEmpty else { return }
+
+        let store = StockStore()
+        let rows = quotes.map { quote -> StockCardRow in
+            var note: String?
+            var noteChange = 0.0
+
+            if let position = store.position(for: quote.code),
+               position.shares > 0, position.cost > 0 {
+                let profit = (quote.price - position.cost) * position.shares
+                let percent = (quote.price / position.cost - 1) * 100
+
+                note = "成本 \(String(format: "%.2f", position.cost)) · 盈亏 "
+                    + String(format: "%+.2f", profit)
+                    + "（" + String(format: "%+.1f", percent) + "%）"
+                noteChange = percent
+            }
+
+            return StockCardRow(
+                name: quote.name,
+                price: quote.priceText,
+                percent: quote.percentText,
+                change: quote.change,
+                note: note,
+                noteChange: noteChange
+            )
+        }
+
         CardRegistry.add(.stock(StockCard(
             title: title,
-            rows: quotes.map {
-                StockCardRow(name: $0.name, price: $0.priceText, percent: $0.percentText, change: $0.change)
-            },
-            footnote: quotes.first?.time
+            rows: rows,
+            footnote: quotes.first?.time,
+            trend: trend
         )))
     }
 
@@ -99,6 +127,85 @@ enum AssistantActionTools {
             ]
         }
         return json(["quotes": rows])
+    }
+
+    // MARK: - 持仓
+
+    private static var positionTool: AssistantTool {
+        AssistantTool(
+            name: "manage_position",
+            access: .write,
+            spec: function(
+                name: "manage_position",
+                description: "记录或清除用户持有某只股票的成本价和股数。用户说「我 100 股茅台成本 1500」「把某只从持仓里删掉」时用它；记下来之后行情卡会显示盈亏。",
+                properties: [
+                    "action": ["type": "string", "enum": ["set", "clear"]] as [String: Any],
+                    "symbol": ["type": "string", "description": "股票名或代码"] as [String: Any],
+                    "shares": ["type": "number", "description": "股数，set 时必填"] as [String: Any],
+                    "cost": ["type": "number", "description": "每股成本价，set 时必填"] as [String: Any]
+                ],
+                required: ["action", "symbol"]
+            ),
+            confirmation: { args in
+                let symbol = ((args["symbol"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !symbol.isEmpty else { return nil }
+
+                switch (args["action"] as? String) ?? "set" {
+                case "clear":
+                    return "把「\(symbol)」从持仓里删掉？"
+                case "set":
+                    guard let shares = number(args["shares"]), let cost = number(args["cost"]),
+                          shares > 0, cost > 0 else { return nil }
+                    return "记下持有「\(symbol)」\(Int(shares)) 股，成本 \(String(format: "%.2f", cost))？"
+                default:
+                    return nil
+                }
+            },
+            run: { args, _ in try await managePosition(args) }
+        )
+    }
+
+    private static func managePosition(_ args: [String: Any]) async throws -> String {
+        let symbol = ((args["symbol"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !symbol.isEmpty else { return json(["error": "要告诉我哪只股票"]) }
+
+        var code = StockService.normalize(symbol)
+        if code == nil, let hit = try await StockService.search(symbol).first {
+            code = hit.code
+        }
+        guard let code else { return json(["error": "没找到这只股票"]) }
+
+        let store = StockStore()
+
+        switch (args["action"] as? String) ?? "set" {
+        case "clear":
+            store.removePosition(for: code)
+            return json(["cleared": symbol, "code": code])
+
+        case "set":
+            guard let shares = number(args["shares"]), let cost = number(args["cost"]),
+                  shares > 0, cost > 0 else {
+                return json(["error": "股数和成本价都要给，且要大于 0"])
+            }
+            store.setPosition(StockPosition(shares: shares, cost: cost), for: code)
+            return json([
+                "saved": true,
+                "code": code,
+                "shares": shares,
+                "cost": cost
+            ])
+
+        default:
+            return json(["error": "action 只能是 set / clear"])
+        }
+    }
+
+    /// JSON 里的数字可能是 Int 也可能是 Double
+    private static func number(_ value: Any?) -> Double? {
+        if let double = value as? Double { return double }
+        if let int = value as? Int { return Double(int) }
+        if let text = value as? String { return Double(text) }
+        return nil
     }
 
     // MARK: - 写日记
