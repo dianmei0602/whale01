@@ -23,6 +23,8 @@ struct AssistantView: View {
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
+    /// 删除要走二次确认，避免和分享、复制挨在一起误点
+    @State private var pendingDelete: ChatMessage?
 
     private var canSend: Bool {
         hasKey && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !model.isThinking
@@ -245,6 +247,26 @@ struct AssistantView: View {
                 SafariView(url: link.url)
                     .ignoresSafeArea()
             }
+            .confirmationDialog(
+                "删除这条回复？",
+                isPresented: Binding(
+                    get: { pendingDelete != nil },
+                    set: { if !$0 { pendingDelete = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("删除", role: .destructive) {
+                    if let message = pendingDelete {
+                        model.delete(message)
+                    }
+                    pendingDelete = nil
+                }
+                Button("取消", role: .cancel) {
+                    pendingDelete = nil
+                }
+            } message: {
+                Text("删除后不能恢复。")
+            }
         }
         .task {
             hasKey = model.hasAPIKey
@@ -416,7 +438,7 @@ struct AssistantView: View {
                     .foregroundStyle(Theme.tertiaryText)
 
                 if !isUser {
-                    assistantActions(message)
+                    messageMenu(message)
                 }
             }
             .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
@@ -470,24 +492,34 @@ struct AssistantView: View {
         }
     }
 
-    private func assistantActions(_ message: ChatMessage) -> some View {
-        HStack(spacing: Space.m) {
+    private func messageMenu(_ message: ChatMessage) -> some View {
+        Menu {
             ShareLink(item: message.text) {
-                Text("分享")
+                Label("分享", systemImage: "square.and.arrow.up")
             }
-            Button("复制") {
+            Button {
                 UIPasteboard.general.string = message.text
+            } label: {
+                Label("复制", systemImage: "doc.on.doc")
             }
-            Button("朗读") {
+            Button {
                 speaker.speak(message.text)
+            } label: {
+                Label("朗读", systemImage: "speaker.wave.2")
             }
-            Button("删除") {
-                model.delete(message)
+            Divider()
+            Button(role: .destructive) {
+                pendingDelete = message
+            } label: {
+                Label("删除", systemImage: "trash")
             }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.tertiaryText)
+                .frame(width: 28, height: 24)
+                .contentShape(Rectangle())
         }
-        .font(.system(size: 13))
-        .foregroundStyle(Theme.secondaryText)
-        .buttonStyle(.plain)
         .accessibilityLabel("回答操作")
     }
 
@@ -594,30 +626,32 @@ struct AssistantView: View {
         return formatter.string(from: date)
     }
 
-    /// 来源做成小胶囊，横向排一行；点开还是内置浏览器
+    /// 来源折叠成一个入口：点开才看到具体网页，避免一排链接占地方、误触
     private func sourceChips(_ sources: [ChatSource]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(sources.prefix(5)) { source in
-                    Button {
-                        reading = ReadingLink(source.url)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "link")
-                                .font(.system(size: 9, weight: .semibold))
-                            Text(chipTitle(source))
-                                .font(.system(size: 11, weight: .medium))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(Theme.secondaryText)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Theme.card))
-                    }
-                    .buttonStyle(.plain)
+        Menu {
+            ForEach(sources) { source in
+                Button {
+                    reading = ReadingLink(source.url)
+                } label: {
+                    Text(source.title.isEmpty ? chipTitle(source) : source.title)
+                        .lineLimit(1)
                 }
             }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "link")
+                    .font(.system(size: 9, weight: .semibold))
+                Text(sources.count == 1 ? "引用 1 个来源" : "引用 \(sources.count) 个来源")
+                    .font(.system(size: 11, weight: .medium))
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .semibold))
+            }
+            .foregroundStyle(Theme.secondaryText)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(Theme.card))
         }
+        .accessibilityLabel("引用来源")
     }
 
     private func chipTitle(_ source: ChatSource) -> String {
