@@ -110,12 +110,25 @@ enum AssistantActionTools {
         let text = ((args["text"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return json(["error": "内容为空"]) }
 
+        // 今天已经写过就接在后面，别在同一天留两条
+        let calendar = Calendar.current
+        if var today = diary.sorted.first(where: { calendar.isDateInToday($0.date) }) {
+            today.text = today.text + "\n\n" + text
+            diary.update(today)
+            return json([
+                "written": true,
+                "appended": true,
+                "title": today.title
+            ])
+        }
+
         var entry = DiaryEntry()
         entry.text = text
         diary.add(entry)
 
         return json([
             "written": true,
+            "appended": false,
             "title": entry.title,
             "total_entries": diary.entries.count
         ])
