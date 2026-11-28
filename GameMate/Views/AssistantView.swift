@@ -481,13 +481,29 @@ struct AssistantView: View {
     private func bubble(_ message: ChatMessage) -> some View {
         HStack(alignment: .top, spacing: 0) {
             if message.role == .assistant {
-                bubbleBody(message)
+                speakableBubble(message)
                 Spacer(minLength: 48)
             } else {
                 Spacer(minLength: 48)
-                bubbleBody(message)
+                speakableBubble(message)
             }
         }
+    }
+
+    /// 长按气泡读出来；正在读的时候再长按一次就停
+    private func speakableBubble(_ message: ChatMessage) -> some View {
+        bubbleBody(message)
+            .onLongPressGesture(minimumDuration: 0.45) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                if speaker.isSpeaking {
+                    speaker.stop()
+                } else {
+                    speaker.speak(message.text)
+                }
+            }
+            .accessibilityAction(named: "朗读") {
+                speaker.speak(message.text)
+            }
     }
 
     private func bubbleBody(_ message: ChatMessage) -> some View {
@@ -505,7 +521,6 @@ struct AssistantView: View {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(isUser ? AnyShapeStyle(Theme.userBubble) : AnyShapeStyle(Theme.assistantBubble))
                 )
-                .textSelection(.enabled)
         }
     }
 
