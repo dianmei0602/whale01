@@ -29,6 +29,7 @@ enum NewsTab: String, CaseIterable, Identifiable {
 struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
     @State private var router = AppRouter.shared
+    @State private var showSettings = false
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
     @State private var gameTab: GameTab = DiscoverView.initialGameTab
@@ -130,6 +131,9 @@ struct DiscoverView: View {
             .onChange(of: router.pendingDiscoverSource) { _, _ in
                 applyPendingSource()
             }
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
+            }
             .sheet(item: $sheet) { target in
                 switch target {
                 case .reading(let link):
@@ -151,7 +155,12 @@ struct DiscoverView: View {
 
     private var header: some View {
         PageHeader(title: "发现", subtitle: "资讯、榜单、热搜和行情") {
-            subTabAccessory
+            HStack(spacing: Space.s) {
+                subTabAccessory
+                HeaderIconButton(systemName: "gearshape.fill") {
+                    showSettings = true
+                }
+            }
         }
     }
 

@@ -4,11 +4,23 @@ import SwiftUI
 struct PageHeader<Trailing: View>: View {
     let title: String
     var subtitle: String?
+    /// 右侧图标前的一行小字，比如「3 待办 · 12 日记」
+    var detail: String?
+    /// 聊天页那种紧凑标题，其余页面用大标题
+    var compact: Bool
     let trailing: Trailing
 
-    init(title: String, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) {
+    init(
+        title: String,
+        subtitle: String? = nil,
+        detail: String? = nil,
+        compact: Bool = false,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
         self.title = title
         self.subtitle = subtitle
+        self.detail = detail
+        self.compact = compact
         self.trailing = trailing()
     }
 
@@ -16,16 +28,32 @@ struct PageHeader<Trailing: View>: View {
         HStack(alignment: .center, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.gmDisplay)
+                    .font(compact ? .system(.title2).weight(.bold) : .gmDisplay)
                     .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+
                 if let subtitle {
                     Text(subtitle)
                         .font(.gmMeta)
                         .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
                 }
             }
+
             Spacer(minLength: Space.s)
-            trailing
+
+            if let detail {
+                Text(detail)
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.tertiaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+
+            HStack(spacing: Space.s) {
+                trailing
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, Space.xs)
@@ -33,8 +61,8 @@ struct PageHeader<Trailing: View>: View {
 }
 
 extension PageHeader where Trailing == EmptyView {
-    init(title: String, subtitle: String? = nil) {
-        self.init(title: title, subtitle: subtitle) { EmptyView() }
+    init(title: String, subtitle: String? = nil, detail: String? = nil, compact: Bool = false) {
+        self.init(title: title, subtitle: subtitle, detail: detail, compact: compact) { EmptyView() }
     }
 }
 

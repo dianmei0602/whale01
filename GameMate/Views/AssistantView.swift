@@ -22,8 +22,6 @@ struct AssistantView: View {
     @State private var inputHeight: CGFloat = 40
     /// 发送中的同步标记：回车连按两次也只发一条
     @State private var isSending = false
-    /// 顶栏名字：默认 24pt，跟随系统文字大小
-    @ScaledMetric(relativeTo: .title) private var chatTitleSize: CGFloat = 24
     /// 用户是不是正停在最新一条附近；回前台时据此决定要不要跳底
     @State private var isNearBottom = true
     @State private var speaker = SpeechSpeaker()
@@ -90,18 +88,8 @@ struct AssistantView: View {
 
     /// 顶部一行：名字和状态靠左，菜单靠右。比系统导航栏矮，也更像聊天工具
     private var chatHeader: some View {
-        HStack(spacing: Space.s) {
-            Text("鲸鱼")
-                .font(.system(size: chatTitleSize, weight: .bold))
-                .foregroundStyle(Theme.textPrimary)
-
-            Text(statusLine)
-                .font(.system(.caption))
-                .foregroundStyle(Theme.secondaryText)
-                .lineLimit(1)
-
-            Spacer(minLength: Space.s)
-
+        PageHeader(title: "鲸鱼", subtitle: statusLine, compact: true) {
+            HStack(spacing: Space.s) {
             Button {
                 speaker.stop()
                 showCall = true
@@ -114,6 +102,17 @@ struct AssistantView: View {
             .buttonStyle(.plain)
             .disabled(!hasKey)
             .accessibilityLabel("语音通话")
+
+            Button {
+                showSettings = true
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("设置")
 
             Menu {
                 Button {
@@ -161,6 +160,7 @@ struct AssistantView: View {
                 Image(systemName: "ellipsis.circle")
                     .font(.system(size: 20))
                     .foregroundStyle(Theme.accent)
+            }
             }
         }
         .padding(.horizontal, Space.l)

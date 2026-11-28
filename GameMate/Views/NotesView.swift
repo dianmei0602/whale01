@@ -40,6 +40,7 @@ struct NotesView: View {
     @State private var inputHeight: CGFloat = 40
     @State private var query = ""
     @State private var undoItem: UndoItem?
+    @State private var showSettings = false
 
     private struct UndoItem: Identifiable {
         let id = UUID()
@@ -109,6 +110,9 @@ struct NotesView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
+            }
             .sheet(item: $editor) { target in
                 switch target {
                 case .newTodo:
@@ -134,24 +138,14 @@ struct NotesView: View {
     // MARK: - 顶部
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("记事")
-                    .font(.system(.largeTitle).weight(.bold))
-                    .foregroundStyle(Theme.textPrimary)
-
-                Text(todayLine)
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.secondaryText)
+        PageHeader(
+            title: "记事",
+            subtitle: todayLine,
+            detail: "\(todos.active.count) 待办 · \(diary.entries.count) 日记"
+        ) {
+            HeaderIconButton(systemName: "gearshape.fill") {
+                showSettings = true
             }
-
-            Spacer(minLength: Space.s)
-
-            Text("\(todos.active.count) 待办 · \(diary.entries.count) 日记")
-                .font(.gmMeta)
-                .foregroundStyle(Theme.tertiaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
         }
     }
 
