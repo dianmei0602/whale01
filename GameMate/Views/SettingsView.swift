@@ -27,6 +27,15 @@ struct SettingsView: View {
     @State private var keyTestResult: String?
     @State private var keyTestOK = false
 
+    @State private var iflytekAppID = ""
+    @State private var iflytekKeyDraft = ""
+    @State private var iflytekSecretDraft = ""
+    @State private var iflytekVoice = "x4_yezi"
+    @State private var iflytekSaved = false
+    @State private var iflytekMessage: String?
+    @State private var showIFlytek = false
+    @State private var speech = SpeechSpeaker()
+
     var body: some View {
         NavigationStack {
             Form {
@@ -315,6 +324,95 @@ struct SettingsView: View {
                     }
                 }
 
+                Section {
+                    disclosureRow("讯飞语音", isOpen: $showIFlytek)
+                        .onAppear { loadIFlytek() }
+
+                    if showIFlytek {
+                        HStack {
+                            Text("状态")
+                                .font(.footnote)
+                            Spacer()
+                            Text(iflytekSaved ? "已配置 · \(iflytekVoice)" : "未配置")
+                                .font(.footnote)
+                                .foregroundStyle(iflytekSaved ? Theme.accentAlt : Theme.tertiaryText)
+                        }
+
+                        HStack {
+                            Text("APPID")
+                                .font(.footnote)
+                            Spacer()
+                            TextField("759bf267", text: $iflytekAppID)
+                                .font(.footnote)
+                                .multilineTextAlignment(.trailing)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                        }
+
+                        HStack {
+                            Text("APIKey")
+                                .font(.footnote)
+                            Spacer()
+                            SecureField(iflytekSaved ? "已保存，可填新的覆盖" : "32 位字符", text: $iflytekKeyDraft)
+                                .font(.footnote)
+                                .multilineTextAlignment(.trailing)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                        }
+
+                        HStack {
+                            Text("APISecret")
+                                .font(.footnote)
+                            Spacer()
+                            SecureField(iflytekSaved ? "已保存，可填新的覆盖" : "32 位字符", text: $iflytekSecretDraft)
+                                .font(.footnote)
+                                .multilineTextAlignment(.trailing)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                        }
+
+                        HStack {
+                            Text("发音人")
+                                .font(.footnote)
+                            Spacer()
+                            TextField("x4_yezi", text: $iflytekVoice)
+                                .font(.footnote)
+                                .multilineTextAlignment(.trailing)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                        }
+
+                        HStack(spacing: Space.m) {
+                            Button("保存") { saveIFlytek() }
+                                .font(.footnote.weight(.semibold))
+                                .disabled(iflytekAppID.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                            Button("试听") {
+                                speech.speak("你好，我是鲸鱼。今天也要好好生活。")
+                            }
+                            .font(.footnote.weight(.semibold))
+                            .disabled(!iflytekSaved)
+
+                            Spacer()
+
+                            if iflytekSaved {
+                                Button("清除", role: .destructive) { clearIFlytek() }
+                                    .font(.footnote)
+                            }
+                        }
+
+                        if let iflytekMessage {
+                            Text(iflytekMessage)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.accentAlt)
+                        }
+
+                        Text("密钥只存本机 Keychain；构建时也可以用 Codemagic 的 iflytek 分组注入。填好后助手朗读会走讯飞合成。")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.tertiaryText)
+                    }
+                }
+
                 Section("榜单区域") {
                     Picker("App Store", selection: settings.binding(\.appStoreRegion)) {
                         ForEach(RegionOption.appStore) { region in
@@ -494,6 +592,48 @@ struct SettingsView: View {
         apiKeyDraft = ""
         keyTestResult = nil
         NotificationCenter.default.post(name: .assistantKeyChanged, object: nil)
+    }
+
+    // MARK: - 讯飞语音
+
+    private func loadIFlytek() {
+        iflytekAppID = KeychainStore.read("iflytek.appid") ?? ""
+        iflytekVoice = KeychainStore.read("iflytek.voice") ?? IFlytekCredentials.load()?.voice ?? "x4_yezi"
+        iflytekSaved = IFlytekCredentials.load() != nil
+    }
+
+    private func saveIFlytek() {
+        let appid = iflytekAppID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !appid.isEmpty else { return }
+        KeychainStore.save(appid, for: "iflytek.appid")
+
+        let key = iflytekKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !key.isEmpty {
+            KeychainStore.save(key, for: "iflytek.apikey")
+            iflytekKeyDraft = ""
+        }
+
+        let secret = iflytekSecretDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !secret.isEmpty {
+            KeychainStore.save(secret, for: "iflytek.apisecret")
+            iflytekSecretDraft = ""
+        }
+
+        let voice = iflytekVoice.trimmingCharacters(in: .whitespacesAndNewlines)
+        KeychainStore.save(voice.isEmpty ? "x4_yezi" : voice, for: "iflytek.voice")
+
+        loadIFlytek()
+        iflytekMessage = iflytekSaved ? "已保存，点「试听」听听效果" : "还缺 APIKey 或 APISecret"
+    }
+
+    private func clearIFlytek() {
+        ["iflytek.appid", "iflytek.apikey", "iflytek.apisecret", "iflytek.voice"].forEach(KeychainStore.delete)
+        iflytekAppID = ""
+        iflytekKeyDraft = ""
+        iflytekSecretDraft = ""
+        iflytekVoice = "x4_yezi"
+        loadIFlytek()
+        iflytekMessage = iflytekSaved ? "本机覆盖已清除，仍在用构建配置" : "已清除"
     }
 
     private func saveTavilyKey() {

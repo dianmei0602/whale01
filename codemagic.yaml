@@ -11,6 +11,8 @@ workflows:
     max_build_duration: 45
     environment:
       xcode: latest
+      groups:
+        - iflytek
       vars:
         SCHEME: GameMate
     triggering:
@@ -22,6 +24,34 @@ workflows:
     scripts:
       - name: 显示工具链
         script: xcodebuild -version
+
+      # 密钥不进仓库：从 Codemagic 分组变量写进包里，App 启动时读取
+      - name: 注入讯飞语音配置
+        script: |
+          set -e
+          if [ -z "$IFLYTEK_APPID" ] || [ -z "$IFLYTEK_APIKEY" ] || [ -z "$IFLYTEK_APISECRET" ]; then
+            echo "缺少讯飞变量，App 会退回系统朗读"
+            rm -f GameMate/Resources/IFlytekConfig.plist
+            exit 0
+          fi
+          cat > GameMate/Resources/IFlytekConfig.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>appid</key>
+            <string>${IFLYTEK_APPID}</string>
+            <key>apikey</key>
+            <string>${IFLYTEK_APIKEY}</string>
+            <key>apisecret</key>
+            <string>${IFLYTEK_APISECRET}</string>
+            <key>voice</key>
+            <string>x4_yezi</string>
+          </dict>
+          </plist>
+          PLIST
+          echo "讯飞配置已写入"
+
 
       - name: 构建真机 Release 包（不签名）
         script: |
