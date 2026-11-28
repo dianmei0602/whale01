@@ -82,11 +82,11 @@ struct TodoSectionView: View {
                     }
                     .foregroundStyle(Theme.secondaryText)
 
-                    Text(remaining == 0 ? "全部完成" : "还剩 \(remaining) 项待完成")
+                    Text(total == 0 ? "还没有任务" : (remaining == 0 ? "全部完成" : "还剩 \(remaining) 项待完成"))
                         .font(.gmTitle)
                         .foregroundStyle(Theme.textPrimary)
 
-                    Text(remaining == 0 ? "所有任务都已完成" : "一件一件来，别急")
+                    Text(total == 0 ? "在下面记一件，或用语音" : (remaining == 0 ? "所有任务都已完成" : "一件一件来，别急"))
                         .font(.gmMeta)
                         .foregroundStyle(Theme.tertiaryText)
                 }

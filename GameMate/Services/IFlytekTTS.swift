@@ -155,17 +155,36 @@ enum IFlytekTTS {
         return formatter.string(from: Date())
     }
 
-    /// 单次请求别太长：按句号切开，每段不超过 300 字
-    private static func chunks(of text: String, limit: Int = 300) -> [String] {
+    /// 单次请求别太长：按句子切开，每段不超过 300 字。
+    /// 保留原来的标点，不要把「？」改成「。」。
+    static func chunks(of text: String, limit: Int = 300) -> [String] {
+        var sentences: [String] = []
+        var buffer = ""
+        for character in text {
+            buffer.append(character)
+            if "。！？\n".contains(character) {
+                let trimmed = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { sentences.append(trimmed) }
+                buffer = ""
+            }
+        }
+        let tail = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tail.isEmpty { sentences.append(tail) }
+        if sentences.isEmpty { sentences = [text] }
+
         var result: [String] = []
         var current = ""
-        for piece in text.split(whereSeparator: { "。！？\n".contains($0) }) {
-            let sentence = String(piece) + "。"
-            if current.count + sentence.count > limit {
+        for sentence in sentences {
+            var piece = sentence
+            while piece.count > limit {
+                result.append(String(piece.prefix(limit)))
+                piece = String(piece.dropFirst(limit))
+            }
+            if current.count + piece.count > limit {
                 if !current.isEmpty { result.append(current) }
-                current = sentence
+                current = piece
             } else {
-                current += sentence
+                current += piece
             }
         }
         if !current.isEmpty { result.append(current) }

@@ -20,6 +20,8 @@ struct AssistantView: View {
     @State private var inputFocused = false
     /// 输入框实际高度：由 GrowingTextView 量出来，避免 UITextView 把整屏撑满
     @State private var inputHeight: CGFloat = 40
+    /// 发送中的同步标记：回车连按两次也只发一条
+    @State private var isSending = false
     /// 用户是不是正停在最新一条附近；回前台时据此决定要不要跳底
     @State private var isNearBottom = true
     @State private var speaker = SpeechSpeaker()
@@ -30,7 +32,10 @@ struct AssistantView: View {
     @State private var pendingDelete: ChatMessage?
 
     private var canSend: Bool {
-        hasKey && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !model.isThinking
+        hasKey
+            && !isSending
+            && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !model.isThinking
     }
 
     /// 顶栏副标题：在干活时显示当前步骤，闲下来显示上一轮查了几个来源
@@ -492,12 +497,12 @@ struct AssistantView: View {
         }
     }
 
-    /// 长按气泡读出来；正在读的时候再长按一次就停
+    /// 长按气泡读出来；正在读这一条时再长按一次就停，读别的会切换过去
     private func speakableBubble(_ message: ChatMessage) -> some View {
         bubbleBody(message)
             .onLongPressGesture(minimumDuration: 0.45) {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                if speaker.isSpeaking {
+                if speaker.isSpeaking && speaker.currentText == message.text {
                     speaker.stop()
                 } else {
                     speaker.speak(message.text)
@@ -838,8 +843,11 @@ struct AssistantView: View {
     }
 
     private func send(_ text: String) {
+        guard !isSending else { return }
+        isSending = true
         sendTask?.cancel()
         sendTask = Task { @MainActor in
+            defer { isSending = false }
             speaker.stop()
             await model.send(
                 text,

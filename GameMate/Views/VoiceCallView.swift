@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 免提通话：听 → 发送 → 等它说完 → 接着听，循环到你挂断。
 /// 说完一句话自动提交；它说话时点一下光球可以打断。
@@ -52,6 +53,47 @@ struct VoiceCallView: View {
                     .font(.gmMeta)
                     .foregroundStyle(recognizer.errorMessage == nil ? Theme.secondaryText : Color.orange)
                     .multilineTextAlignment(.center)
+
+                if recognizer.errorMessage != nil {
+                    Button("去设置开启麦克风") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                    .font(.gmBody.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                }
+
+                // 写操作需要确认：通话页自己也给按钮，别让这一轮卡在看不见的聊天页
+                if let pending = model.pendingAction {
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text(pending.prompt)
+                            .font(.gmBody)
+                            .foregroundStyle(Theme.textPrimary)
+                            .multilineTextAlignment(.leading)
+
+                        HStack(spacing: Space.m) {
+                            Button("取消") {
+                                model.confirmPendingAction(false)
+                            }
+                            .font(.gmBody.weight(.semibold))
+                            .foregroundStyle(Theme.secondaryText)
+
+                            Button("允许") {
+                                model.confirmPendingAction(true)
+                            }
+                            .font(.gmBody.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, Space.l)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(Theme.accent))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Space.m)
+                    .background(Theme.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
 
                 if !lastUser.isEmpty {
                     Text("你：\(lastUser)")

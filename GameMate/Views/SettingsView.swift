@@ -597,9 +597,10 @@ struct SettingsView: View {
     // MARK: - 讯飞语音
 
     private func loadIFlytek() {
-        iflytekAppID = KeychainStore.read("iflytek.appid") ?? ""
-        iflytekVoice = KeychainStore.read("iflytek.voice") ?? IFlytekCredentials.load()?.voice ?? "x4_yezi"
-        iflytekSaved = IFlytekCredentials.load() != nil
+        let saved = IFlytekCredentials.load()
+        iflytekAppID = KeychainStore.read("iflytek.appid") ?? saved?.appID ?? ""
+        iflytekVoice = KeychainStore.read("iflytek.voice") ?? saved?.voice ?? "x4_yezi"
+        iflytekSaved = saved != nil
     }
 
     private func saveIFlytek() {
