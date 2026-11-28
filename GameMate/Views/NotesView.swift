@@ -125,7 +125,7 @@ struct NotesView: View {
             title: "记事",
             subtitle: segment == .todos ? "说一句，就多一条待办" : "说一段，记成今天的日记"
         ) {
-            headerButton(icon: "mic.fill") { editor = .voice }
+            headerButton(icon: "wave.3.right.circle") { editor = .voice }
             headerButton(icon: "plus") { editor = (segment == .todos) ? .newTodo : .newDiary }
         }
     }
@@ -154,7 +154,7 @@ struct NotesView: View {
     private func voicePrompt(headline: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
-                Image(systemName: "mic.fill")
+                Image(systemName: "wave.3.right.circle")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.accentAlt)
                     .frame(width: 32, height: 32)

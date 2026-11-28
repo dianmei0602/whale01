@@ -216,7 +216,7 @@ struct StockView: View {
     private var addSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
-                HeaderIconButton(systemName: "mic.fill") {
+                HeaderIconButton(systemName: "wave.3.right.circle") {
                     sheet = .voice
                 }
                 .accessibilityLabel("语音搜索股票")

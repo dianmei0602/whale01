@@ -296,7 +296,7 @@ struct AssistantView: View {
                     Circle()
                         .strokeBorder(Theme.accent.opacity(0.25), lineWidth: 1)
                         .frame(width: 124, height: 124)
-                    Image(systemName: "mic.fill")
+                    Image(systemName: "wave.3.right.circle")
                         .font(.system(size: 38, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                 }
@@ -359,7 +359,7 @@ struct AssistantView: View {
     /// 一条消息 = 气泡 + 它自己带的卡片 + 时间。卡片从消息里读，不再问当前这一轮出现过什么
     private func messageRow(_ message: ChatMessage) -> some View {
         let isUser = message.role == .user
-        let indent: CGFloat = 34
+        let indent: CGFloat = 42
 
         return VStack(alignment: isUser ? .trailing : .leading, spacing: Space.s) {
             if let trace = message.trace {
@@ -412,20 +412,20 @@ struct AssistantView: View {
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
         }
-        .padding(.leading, 34)
+        .padding(.leading, 42)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func bubble(_ message: ChatMessage) -> some View {
         HStack(alignment: .top, spacing: Space.s) {
             if message.role == .assistant {
-                QQAvatar(kind: .assistant, size: 26)
+                QQAvatar(kind: .assistant, size: 34)
                 bubbleBody(message)
-                Spacer(minLength: 34)
+                Spacer(minLength: 42)
             } else {
-                Spacer(minLength: 34)
+                Spacer(minLength: 42)
                 bubbleBody(message)
-                QQAvatar(kind: .user, size: 26)
+                QQAvatar(kind: .user, size: 34)
             }
         }
     }
@@ -492,12 +492,12 @@ struct AssistantView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.leading, 34)
+        .padding(.leading, 42)
     }
 
     private var streamingBubble: some View {
         HStack(alignment: .top, spacing: Space.s) {
-            QQAvatar(kind: .assistant, size: 26)
+            QQAvatar(kind: .assistant, size: 34)
             TimelineView(.periodic(from: .now, by: 0.55)) { context in
                 let showCaret = Int(context.date.timeIntervalSinceReferenceDate / 0.55) % 2 == 0
                 Text(LinkText.attributed(model.streamingText) + AttributedString(showCaret ? "▍" : " "))
@@ -516,7 +516,7 @@ struct AssistantView: View {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(Theme.stroke.opacity(0.7), lineWidth: 1)
                 )
-            Spacer(minLength: 34)
+            Spacer(minLength: 42)
         }
     }
 
@@ -699,7 +699,7 @@ struct AssistantView: View {
                         speaker.stop()
                         showVoice = true
                     } label: {
-                        Image(systemName: "mic.fill")
+                        Image(systemName: "wave.3.right.circle")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
                             .frame(width: 34, height: 34)
