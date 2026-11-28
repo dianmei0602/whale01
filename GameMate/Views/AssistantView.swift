@@ -26,7 +26,7 @@ struct AssistantView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: Space.m) {
+                    LazyVStack(spacing: Space.s) {
                         if !hasKey {
                             keyPrompt
                         } else if model.messages.isEmpty {
@@ -85,6 +85,8 @@ struct AssistantView: View {
             .safeAreaInset(edge: .bottom) { inputBar }
             .navigationTitle("鲸")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.card, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -268,7 +270,7 @@ struct AssistantView: View {
     /// 一条消息 = 气泡 + 它自己带的卡片 + 时间。卡片从消息里读，不再问当前这一轮出现过什么
     private func messageRow(_ message: ChatMessage) -> some View {
         let isUser = message.role == .user
-        let indent: CGFloat = 50
+        let indent: CGFloat = 38
 
         return VStack(alignment: isUser ? .trailing : .leading, spacing: Space.s) {
             bubble(message)
@@ -308,13 +310,13 @@ struct AssistantView: View {
     private func bubble(_ message: ChatMessage) -> some View {
         HStack(alignment: .top, spacing: Space.s) {
             if message.role == .assistant {
-                QQAvatar(kind: .assistant, size: 42)
+                QQAvatar(kind: .assistant, size: 30)
                 bubbleBody(message)
-                Spacer(minLength: 44)
+                Spacer(minLength: 38)
             } else {
-                Spacer(minLength: 44)
+                Spacer(minLength: 38)
                 bubbleBody(message)
-                QQAvatar(kind: .user, size: 42)
+                QQAvatar(kind: .user, size: 30)
             }
         }
     }
@@ -323,19 +325,15 @@ struct AssistantView: View {
         let isUser = message.role == .user
 
         return VStack(alignment: isUser ? .trailing : .leading, spacing: 4) {
-            Text(isUser ? "我" : "鲸")
-                .font(.gmMeta)
-                .foregroundStyle(Theme.tertiaryText)
-
             Text(LinkText.attributed(message.text))
                 .font(.body)
-                .lineSpacing(3)
+                .lineSpacing(2)
                 .foregroundStyle(isUser ? Color.white : Theme.textPrimary)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, Space.s + 4)
-                .padding(.vertical, Space.s + 2)
+                .padding(.vertical, 7)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(isUser ? AnyShapeStyle(Theme.userBubble) : AnyShapeStyle(Theme.assistantBubble))
                 )
                 .textSelection(.enabled)
@@ -395,31 +393,31 @@ struct AssistantView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.leading, 50)
+        .padding(.leading, 38)
     }
 
     private var streamingBubble: some View {
         HStack(alignment: .top, spacing: Space.s) {
-            QQAvatar(kind: .assistant, size: 42)
+            QQAvatar(kind: .assistant, size: 30)
             TimelineView(.periodic(from: .now, by: 0.55)) { context in
                 let showCaret = Int(context.date.timeIntervalSinceReferenceDate / 0.55) % 2 == 0
                 Text(LinkText.attributed(model.streamingText) + AttributedString(showCaret ? "▍" : " "))
             }
                 .font(.body)
-                .lineSpacing(3)
+                .lineSpacing(2)
                 .foregroundStyle(Theme.textPrimary)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, Space.s + 4)
-                .padding(.vertical, Space.s + 2)
+                .padding(.vertical, 7)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(Theme.card)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(Theme.stroke.opacity(0.7), lineWidth: 1)
                 )
-            Spacer(minLength: 44)
+            Spacer(minLength: 38)
         }
     }
 
