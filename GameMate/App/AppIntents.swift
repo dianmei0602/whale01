@@ -29,7 +29,7 @@ struct AskWhaleIntent: AppIntent {
     static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "问题", description: "想问什么")
-    var question: String = ""
+    var question: String
 
     init() {}
 
@@ -47,10 +47,10 @@ struct AddTodoIntent: AppIntent {
     static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "内容")
-    var title: String = ""
+    var title: String
 
     @Parameter(title: "时间", description: "可以写「明天下午三点」，留空表示不限时间")
-    var due: String? = nil
+    var due: String?
 
     init() {}
 
