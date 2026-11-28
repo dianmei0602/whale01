@@ -18,6 +18,8 @@ struct AssistantView: View {
     @State private var showHistory = false
     @State private var showCapabilities = false
     @State private var inputFocused = false
+    /// 输入框实际高度：由 GrowingTextView 量出来，避免 UITextView 把整屏撑满
+    @State private var inputHeight: CGFloat = 40
     /// 用户是不是正停在最新一条附近；回前台时据此决定要不要跳底
     @State private var isNearBottom = true
     @State private var speaker = SpeechSpeaker()
@@ -779,10 +781,11 @@ struct AssistantView: View {
                         GrowingTextView(
                             text: $input,
                             isFocused: $inputFocused,
+                            height: $inputHeight,
                             isEditable: hasKey,
                             onSubmit: submitInput
                         )
-                        .frame(minHeight: 36)
+                        .frame(height: inputHeight)
                     }
                     .padding(.leading, Space.m)
 
