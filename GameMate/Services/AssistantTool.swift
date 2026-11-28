@@ -20,13 +20,14 @@ struct AssistantTool {
     /// 直接放进请求的 tools 数组的形状
     let spec: [String: Any]
     /// 写操作在执行前问用户一句；返回 nil 表示这次不需要确认
-    let confirmation: (@MainActor ([String: Any]) -> String)?
+    let confirmation: (@MainActor ([String: Any]) -> String?)?
     let run: @MainActor ([String: Any], ToolContext) async throws -> String
 
     /// 这次调用要不要确认，以及确认文案
     @MainActor
     func confirmationText(for arguments: [String: Any]) -> String? {
-        confirmation?(arguments)
+        guard let confirmation else { return nil }
+        return confirmation(arguments)
     }
 }
 
