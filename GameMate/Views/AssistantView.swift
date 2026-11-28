@@ -174,7 +174,7 @@ struct AssistantView: View {
                             .frame(height: 1)
                             .id("bottom")
                     }
-                    .padding(.horizontal, Space.s)
+                    .padding(.horizontal, Space.l)
                     .padding(.vertical, Space.m)
                 }
                 .scrollIndicators(.hidden)
