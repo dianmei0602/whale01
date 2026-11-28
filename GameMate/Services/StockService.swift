@@ -86,14 +86,15 @@ enum StockService {
         return result.sorted { (order[$0.code] ?? 0) < (order[$1.code] ?? 0) }
     }
 
-    /// 最近的收盘价序列，用来画迷你走势（5 分钟一根）
-    static func trend(code: String, points: Int = 32) async throws -> [Double] {
+    /// 最近的收盘价序列，用来画迷你走势（5 分钟一根）。
+    /// 单独给一个短超时：走势是锦上添花，不能拖垮整张报价卡。
+    static func trend(code: String, points: Int = 32, timeout: TimeInterval = 5) async throws -> [Double] {
         let count = max(8, min(points, 120))
         guard let url = URL(string: "https://quotes.sina.cn/cn/api/jsonp_v2.php/var%20_t=/CN_MarketDataService.getKLineData?symbol=\(code)&scale=5&ma=no&datalen=\(count)") else {
             throw StockError.badResponse
         }
 
-        let data = try await HTTP.get(url, accept: "text/plain, */*", timeout: 15)
+        let data = try await HTTP.get(url, accept: "text/plain, */*", timeout: timeout)
         return parseTrend(decode(data))
     }
 

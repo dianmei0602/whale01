@@ -77,10 +77,10 @@ struct StockCardView: View {
         .padding(.vertical, 7)
     }
 
-    /// 收盘价序列压成一条线，涨红跌绿
+    /// 收盘价序列压成一条线，涨红跌绿，平盘用次要色
     private func sparkline(_ values: [Double]) -> some View {
         let points = normalized(values)
-        let rising = (values.last ?? 0) >= (values.first ?? 0)
+        let change = (values.last ?? 0) - (values.first ?? 0)
 
         return GeometryReader { geometry in
             Path { path in
@@ -95,7 +95,7 @@ struct StockCardView: View {
                 }
             }
             .stroke(
-                GainColor.of(rising ? 1 : -1),
+                GainColor.of(change),
                 style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
             )
         }

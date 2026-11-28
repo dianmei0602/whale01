@@ -56,6 +56,22 @@ final class ChatMessageTests: XCTestCase {
         XCTAssertTrue(message.sources.isEmpty)
     }
 
+    /// 将来新增的片段类型，老版本读不懂时跳过它，别把整段对话读没
+    func testUnknownPartIsSkipped() throws {
+        let json = """
+        [{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","role":"assistant","date":760000000,"parts":[
+          {"type":"hologram","payload":"x"},
+          {"type":"text","text":"还在"}
+        ]}]
+        """
+
+        let messages = try decoder.decode([ChatMessage].self, from: Data(json.utf8))
+
+        XCTAssertEqual(messages.count, 1)
+        XCTAssertEqual(messages[0].text, "还在")
+        XCTAssertEqual(messages[0].parts.count, 1)
+    }
+
     /// 行情卡跟着消息落盘，重启后还能画出来
     func testCardsRoundTrip() throws {
         let message = ChatMessage(role: .assistant, parts: [

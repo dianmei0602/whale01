@@ -9,7 +9,7 @@ struct StockView: View {
     }
 
     @State private var segment: Segment = .market
-    @State private var store = StockStore()
+    @Environment(StockStore.self) private var store
 
     @State private var indices: [StockQuote] = []
     @State private var sectors: [StockService.Sector] = []

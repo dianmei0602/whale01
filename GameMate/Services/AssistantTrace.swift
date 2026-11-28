@@ -40,6 +40,12 @@ enum AssistantTrace {
         }
 
         guard !bits.isEmpty else { return nil }
-        return bits.prefix(maxSegments).joined(separator: " · ")
+
+        guard bits.count > maxSegments else {
+            return bits.joined(separator: " · ")
+        }
+
+        let head = bits.prefix(maxSegments - 1).joined(separator: " · ")
+        return head + " · 还有 \(bits.count - maxSegments + 1) 项"
     }
 }

@@ -60,6 +60,15 @@ extension ChatMessagePart: Codable {
     }
 }
 
+/// 解不开的元素就跳过：一条坏片段不该让整段历史消失
+private struct Lenient<Wrapped: Decodable>: Decodable {
+    let value: Wrapped?
+
+    init(from decoder: Decoder) throws {
+        value = try? Wrapped(from: decoder)
+    }
+}
+
 struct ChatMessage: Identifiable, Codable {
     enum Role: String, Codable {
         case user
@@ -128,8 +137,8 @@ struct ChatMessage: Identifiable, Codable {
         role = try container.decode(Role.self, forKey: .role)
         date = try container.decode(Date.self, forKey: .date)
 
-        if let parts = try container.decodeIfPresent([ChatMessagePart].self, forKey: .parts) {
-            self.parts = parts
+        if let raw = try container.decodeIfPresent([Lenient<ChatMessagePart>].self, forKey: .parts) {
+            self.parts = raw.compactMap(\.value)
         } else {
             let text = try container.decodeIfPresent(String.self, forKey: .text) ?? ""
             self.parts = [.text(text)]

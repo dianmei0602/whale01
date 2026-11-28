@@ -7,7 +7,7 @@ enum NaturalDate {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
 
-        if let absolute = parseAbsolute(text, calendar: calendar) {
+        if let absolute = parseAbsolute(text, now: now, calendar: calendar) {
             return absolute
         }
         return parseSpoken(text, now: now, calendar: calendar)
@@ -26,17 +26,30 @@ enum NaturalDate {
         "M/d"
     ]
 
-    private static func parseAbsolute(_ text: String, calendar: Calendar) -> Date? {
+    private static func parseAbsolute(_ text: String, now: Date, calendar: Calendar) -> Date? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.timeZone = calendar.timeZone
         formatter.isLenient = false
 
+        // 缺省值取「今天的 9:00」：日期格式没写年份就用今年，
+        // 只写到日子没写钟点就按上午 9 点提醒
+        var defaults = calendar.dateComponents([.year, .month, .day], from: now)
+        defaults.hour = 9
+        defaults.minute = 0
+        formatter.defaultDate = calendar.date(from: defaults) ?? now
+
+        let hasYear = text.range(of: "\\d{4}", options: .regularExpression) != nil
+
         for format in absoluteFormats {
             formatter.dateFormat = format
-            if let date = formatter.date(from: text) {
-                return date
+            guard let date = formatter.date(from: text) else { continue }
+
+            // 「1月5日」在 12 月底说出来，指的是明年
+            if !hasYear, let yesterday = calendar.date(byAdding: .day, value: -1, to: now), date < yesterday {
+                return calendar.date(byAdding: .year, value: 1, to: date) ?? date
             }
+            return date
         }
         return nil
     }
@@ -61,6 +74,9 @@ enum NaturalDate {
             if weekdayNumber(in: text) != nil {
                 date = calendar.date(byAdding: .day, value: 7, to: date) ?? date
             } else if text.contains("今天") || text.contains("今晚") || text.contains("今早") {
+                date = calendar.date(byAdding: .day, value: 1, to: date) ?? date
+            } else {
+                // 只说钟点又已经过了：按明天算，别排出一条一生成就逾期的待办
                 date = calendar.date(byAdding: .day, value: 1, to: date) ?? date
             }
         }

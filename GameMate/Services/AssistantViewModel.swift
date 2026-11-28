@@ -39,6 +39,8 @@ final class AssistantViewModel {
     private var deniedCalls: Set<String> = []
     /// 这一轮真正执行过的动作，回答上方那行痕迹就由它生成
     private var traceItems: [TraceItem] = []
+    /// 主动消息生成中的互斥，避免页面重入时发两条
+    private var isBriefing = false
 
     /// 一轮里要调三个以上工具时，把步骤摊开给用户看
     struct RunStep: Identifiable {
@@ -168,6 +170,18 @@ final class AssistantViewModel {
 
     func delete(_ message: ChatMessage) {
         messages.removeAll { $0.id == message.id }
+
+        // 删了界面上的一句，模型也不该再记得它
+        if message.role == .assistant {
+            let text = message.text
+            let index = history.lastIndex { entry in
+                (entry["role"] as? String) == "assistant" && (entry["content"] as? String) == text
+            }
+            if let index {
+                history.remove(at: index)
+            }
+        }
+
         saveChat()
     }
 
@@ -216,8 +230,15 @@ final class AssistantViewModel {
 
     /// 打开 App 时如果正赶上早上或晚上，它主动说一句
     func deliverBriefIfDue(todos: TodoStore, diary: DiaryStore) async {
-        guard !isThinking, !ProactiveBrief.isSuppressedForAutomation else { return }
+        guard !isThinking, !isBriefing, !ProactiveBrief.isSuppressedForAutomation else { return }
         guard let slot = ProactiveBrief.dueSlot(), !ProactiveBrief.hasDelivered(slot) else { return }
+
+        isBriefing = true
+        defer { isBriefing = false }
+
+        // 先记「这一档今天说过了」：宁可漏一条，也不能因为重入发两条
+        ProactiveBrief.markDelivered(slot)
+        let target = conversationID
 
         var text = ProactiveBrief.fallbackText(slot, todos: todos, diary: diary)
 
@@ -242,9 +263,12 @@ final class AssistantViewModel {
             }
         }
 
+        // 生成期间用户可能换了会话，那就别再插进别人那里
+        guard conversationID == target else { return }
+
         messages.append(ChatMessage(role: .assistant, parts: [.text(text)]))
+        history.append(["role": "assistant", "content": text])
         saveChat()
-        ProactiveBrief.markDelivered(slot)
     }
 
     /// 写操作卡上的「允许 / 取消」

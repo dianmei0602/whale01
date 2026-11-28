@@ -52,8 +52,10 @@ enum ToolRunner {
         context: ToolContext
     ) async -> String {
         var lastMessage = "工具执行失败"
+        // 写操作重试可能写两遍，只给读操作第二次机会
+        let attempts = tool.access == .write ? 1 : 2
 
-        for _ in 0..<2 {
+        for _ in 0..<attempts {
             do {
                 return try await withTimeout(timeout) {
                     try await tool.run(arguments, context)

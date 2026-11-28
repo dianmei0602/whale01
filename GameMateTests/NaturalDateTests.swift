@@ -58,4 +58,25 @@ final class NaturalDateTests: XCTestCase {
         XCTAssertNil(NaturalDate.parse("随便", now: now, calendar: calendar))
         XCTAssertNil(NaturalDate.parse("", now: now, calendar: calendar))
     }
+
+    /// 只说钟点、但这个点已经过了：按明天算，别排出一条一生成就逾期的待办
+    func testPassedClockOnlyMovesToTomorrow() {
+        XCTAssertEqual(
+            NaturalDate.parse("下午三点", now: date(11, 25, 16), calendar: calendar),
+            date(11, 26, 15)
+        )
+    }
+
+    /// 不带年份的月日按今年算，而不是 DateFormatter 默认的 2000 年
+    func testMonthDayUsesCurrentYear() {
+        XCTAssertEqual(NaturalDate.parse("11月29日", now: now, calendar: calendar), date(11, 29, 9))
+    }
+
+    /// 已经过去的月日指的是明年
+    func testPastMonthDayRollsToNextYear() {
+        XCTAssertEqual(
+            NaturalDate.parse("1月5日", now: now, calendar: calendar),
+            date(1, 5, 9, year: 2027)
+        )
+    }
 }

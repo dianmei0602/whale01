@@ -7,6 +7,8 @@ import Observation
 enum PendingCommand: Equatable {
     case ask(String)
     case addTodo(title: String, due: String?)
+    /// 只打开对话页并把光标放进输入框（意图没带问题时）
+    case focusInput
 }
 
 @MainActor
@@ -33,7 +35,8 @@ struct AskWhaleIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        CommandBridge.shared.pending = .ask(question)
+        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        CommandBridge.shared.pending = trimmed.isEmpty ? .focusInput : .ask(trimmed)
         return .result()
     }
 }

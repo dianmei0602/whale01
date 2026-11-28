@@ -38,7 +38,7 @@ enum AssistantActionTools {
             return quoteJSON(quotes)
 
         case "watchlist":
-            let codes = StockStore().codes
+            let codes = StockStore.shared.codes
             guard !codes.isEmpty else { return json(["note": "自选里还没有股票"]) }
             let quotes = try await StockService.quotes(for: codes)
             addCard(title: "自选股", quotes: quotes)
@@ -81,7 +81,7 @@ enum AssistantActionTools {
     private static func addCard(title: String, quotes: [StockQuote], trend: [Double]? = nil) {
         guard !quotes.isEmpty else { return }
 
-        let store = StockStore()
+        let store = StockStore.shared
         let rows = quotes.map { quote -> StockCardRow in
             var note: String?
             var noteChange = 0.0
@@ -175,7 +175,7 @@ enum AssistantActionTools {
         }
         guard let code else { return json(["error": "没找到这只股票"]) }
 
-        let store = StockStore()
+        let store = StockStore.shared
 
         switch (args["action"] as? String) ?? "set" {
         case "clear":

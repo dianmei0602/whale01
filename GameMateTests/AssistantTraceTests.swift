@@ -42,7 +42,7 @@ final class AssistantTraceTests: XCTestCase {
         )
     }
 
-    /// 一轮里干太多事时只留前四段，免得这行铺满屏幕
+    /// 一轮里干太多事时只留前三段，剩下的说清还有几项
     func testLongTurnsAreCapped() {
         let line = AssistantTrace.line(
             [.label("查了天气"), .label("看了行情"), .label("记了待办"), .label("写了日记"), .label("调了音乐")],
@@ -50,6 +50,6 @@ final class AssistantTraceTests: XCTestCase {
             sourceCount: 0
         )
 
-        XCTAssertEqual(line, "查了天气 · 看了行情 · 记了待办 · 写了日记")
+        XCTAssertEqual(line, "查了天气 · 看了行情 · 记了待办 · 还有 2 项")
     }
 }

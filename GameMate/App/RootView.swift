@@ -50,7 +50,7 @@ struct RootView: View {
         guard let command = bridge.pending else { return }
 
         switch command {
-        case .ask:
+        case .ask, .focusInput:
             router.tab = .assistant
 
         case .addTodo(let title, let due):

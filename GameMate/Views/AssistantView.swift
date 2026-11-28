@@ -16,6 +16,7 @@ struct AssistantView: View {
     @State private var showBackgroundSheet = false
     @State private var showHistory = false
     @State private var showCapabilities = false
+    @FocusState private var inputFocused: Bool
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
@@ -36,14 +37,27 @@ struct AssistantView: View {
 
     /// 快捷指令带来的问题：有 Key 直接问，没 Key 先放进输入框，别把用户的话弄丢
     private func consumePendingQuestion() {
-        guard case .ask(let text)? = bridge.pending else { return }
-        bridge.pending = nil
+        guard let command = bridge.pending else { return }
 
-        guard hasKey else {
-            input = text
-            return
+        switch command {
+        case .ask(let text):
+            bridge.pending = nil
+            guard hasKey else {
+                input = text
+                return
+            }
+            send(text)
+
+        case .focusInput:
+            bridge.pending = nil
+            if hasKey {
+                inputFocused = true
+            }
+
+        case .addTodo:
+            // 待办由 RootView 写进 store，这里不掺和
+            break
         }
-        send(text)
     }
 
     /// 顶部一行：名字和状态靠左，菜单靠右。比系统导航栏矮，也更像聊天工具
@@ -204,6 +218,12 @@ struct AssistantView: View {
         }
         .onChange(of: bridge.pending) { _, _ in
             consumePendingQuestion()
+        }
+        .onDisappear {
+            // 确认卡在离开这个页面后就看不见了，别让这一轮一直挂在那儿
+            if model.pendingAction != nil {
+                model.confirmPendingAction(false)
+            }
         }
         .onChange(of: showSettings) { _, presented in
             if !presented { hasKey = model.hasAPIKey }
@@ -655,6 +675,7 @@ struct AssistantView: View {
                     TextField("说点什么…", text: $input, axis: .vertical)
                         .font(.gmBody)
                         .lineLimit(1...4)
+                        .focused($inputFocused)
                         .padding(.leading, Space.m)
                         .padding(.vertical, Space.s + 2)
                         .disabled(!hasKey)

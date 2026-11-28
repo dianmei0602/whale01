@@ -9,6 +9,9 @@ struct StockPosition: Codable, Hashable {
 @MainActor
 @Observable
 final class StockStore {
+    /// 工具和界面共用一份，避免「助手记了持仓、页面还是旧的」
+    static let shared = StockStore()
+
     private static let storageKey = "stock.watchlist.v1"
     private static let positionsKey = "stock.positions.v1"
 
