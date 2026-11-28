@@ -234,7 +234,7 @@ final class AssistantViewModel {
                 tools: [],
                 onDelta: { _ in }
             ) {
-                let trimmed = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                let trimmed = (reply.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmed.isEmpty { text = trimmed }
             }
         }
