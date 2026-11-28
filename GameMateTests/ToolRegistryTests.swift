@@ -4,19 +4,26 @@ import XCTest
 @MainActor
 final class ToolRegistryTests: XCTestCase {
 
-    func testRegistryHasTenUniqueTools() {
+    func testRegistryHasFifteenUniqueTools() {
         let names = AssistantToolbox.all.map(\.name)
 
-        XCTAssertEqual(names.count, 10)
+        XCTAssertEqual(names.count, 15)
         XCTAssertEqual(Set(names).count, names.count)
         XCTAssertTrue(names.contains("manage_todos"))
     }
 
-    /// 只有改用户数据的工具需要确认；查询类不应该打断对话
-    func testOnlyTodoWriteNeedsConfirmation() {
-        let writes = AssistantToolbox.all.filter { $0.access == .write }.map(\.name)
+    /// 第三层补的工具都要真的进注册表，否则模型看不到
+    func testActionToolsAreRegistered() {
+        for name in ["get_stock", "write_diary", "update_todo", "control_music", "open_screen"] {
+            XCTAssertNotNil(AssistantToolbox.tool(named: name), "\(name) 没注册")
+        }
+    }
 
-        XCTAssertEqual(writes, ["manage_todos"])
+    /// 只有改用户数据的工具需要确认；查询类不应该打断对话
+    func testOnlyUserDataWritesNeedConfirmation() {
+        let writes = Set(AssistantToolbox.all.filter { $0.access == .write }.map(\.name))
+
+        XCTAssertEqual(writes, ["manage_todos", "update_todo", "write_diary"])
     }
 
     func testTodoAddAsksBeforeWriting() {
@@ -35,6 +42,17 @@ final class ToolRegistryTests: XCTestCase {
 
     func testUnknownToolIsNotRegistered() {
         XCTAssertNil(AssistantToolbox.tool(named: "open_settings"))
+    }
+
+    func testReschedulingATodoAsksWithTheNewTime() {
+        let tool = AssistantToolbox.tool(named: "update_todo")
+
+        XCTAssertEqual(
+            tool?.confirmationText(for: ["action": "reschedule", "query": "买牛奶", "due": "2026-11-29 20:00"]),
+            "把「买牛奶」改到 2026-11-29 20:00？"
+        )
+        // 缺 query 时不弹卡，交给工具报错
+        XCTAssertNil(tool?.confirmationText(for: ["action": "complete"]))
     }
 
     func testErrorJSONKeepsToolAndMessage() throws {

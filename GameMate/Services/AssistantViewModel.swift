@@ -45,6 +45,8 @@ final class AssistantViewModel {
         搜索摘要不够用时（比如要具体价格、具体日期），再用 fetch_url 读那一页的正文，不要猜。
         问「附近」「周边」「最近的」这类问题时，用 search_nearby，不要用 web_search；把距离说成人能听懂的样子（比如 300 米、1.2 公里）。界面上会自动把这些地点画成地图卡片，所以回答里不用再贴链接，也不要重复列一遍经纬度。用户问「我在哪」就调 get_my_location，它会返回地址。
         用户让你记住某件事，或者提到稳定的偏好（常看的城市、喜欢的游戏、称呼、作息），用 remember 工具记下来，下次就能直接用。
+        你还能看股票（大盘、个股、自选、板块）、把一段话写进当天日记、改待办（完成、改期、删除）、控制正在播放的音乐，以及把用户带到某个页面。用户说「打开股市」「暂停一下」这类话，直接调工具，不要只告诉他自己去点。
+        写日记和改待办会先弹确认；用户拒绝了就到此为止，不要换个说法再试一次。
         回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
         拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。
         对话历史里只保留文字，之前的工具调用记录会被丢弃（那些数据会过时）。所以看不到工具记录，不代表你当时没查——不要为此道歉，也不要改口说自己刚才在编。
@@ -385,6 +387,11 @@ final class AssistantViewModel {
         case "web_search": return "正在联网搜索…"
         case "fetch_url": return "正在读网页…"
         case "remember": return "正在记下来…"
+        case "get_stock": return "正在看行情…"
+        case "write_diary": return "正在写日记…"
+        case "update_todo": return "正在改待办…"
+        case "control_music": return "正在控制音乐…"
+        case "open_screen": return "正在打开…"
         default: return "正在处理…"
         }
     }

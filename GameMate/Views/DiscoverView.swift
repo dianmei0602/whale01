@@ -28,6 +28,7 @@ enum NewsTab: String, CaseIterable, Identifiable {
 
 struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
+    @State private var router = AppRouter.shared
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
     @State private var gameTab: GameTab = DiscoverView.initialGameTab
@@ -125,6 +126,10 @@ struct DiscoverView: View {
             .onChange(of: newsTab) { _, _ in
                 Task { await loadCurrent(force: false) }
             }
+            .onAppear { applyPendingSource() }
+            .onChange(of: router.pendingDiscoverSource) { _, _ in
+                applyPendingSource()
+            }
             .sheet(item: $sheet) { target in
                 switch target {
                 case .reading(let link):
@@ -135,6 +140,13 @@ struct DiscoverView: View {
                 }
             }
         }
+    }
+
+    /// 从助手或别处切过来时，顺带打开指定子页（比如股市）
+    private func applyPendingSource() {
+        guard let pending = router.pendingDiscoverSource else { return }
+        router.pendingDiscoverSource = nil
+        source = pending
     }
 
     private var header: some View {

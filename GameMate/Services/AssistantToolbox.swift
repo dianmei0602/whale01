@@ -174,7 +174,7 @@ enum AssistantToolbox {
             confirmation: nil,
             run: { args, context in readDiary(args, diary: context.diary) }
         )
-    ]
+    ] + AssistantActionTools.all
 
     static var specs: [[String: Any]] { specList }
 

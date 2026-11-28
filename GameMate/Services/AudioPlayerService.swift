@@ -37,6 +37,9 @@ enum PlayMode: String, CaseIterable {
 @MainActor
 @Observable
 final class AudioPlayerService {
+    /// 工具层要能控制正在播放的音乐，所以只保留一个实例
+    static let shared = AudioPlayerService()
+
     enum Source: Equatable {
         case none
         case file
