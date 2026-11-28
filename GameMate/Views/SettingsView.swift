@@ -22,6 +22,9 @@ struct SettingsView: View {
     @State private var showWeather = false
     @State private var showFeed = false
     @State private var showAssistant = false
+    @State private var showBriefWindow = false
+    @State private var showTavily = false
+    @State private var showMemory = false
     @State private var showDiagnostics = false
     @State private var testingKey = false
     @State private var keyTestResult: String?
@@ -39,473 +42,25 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Picker("外观", selection: settings.binding(\.appearance)) {
-                        ForEach(AppearanceMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                } header: {
-                    Text("外观")
-                } footer: {
-                    Text("默认跟随系统的浅色/深色。")
-                        .font(.caption2)
+            ScrollView {
+                VStack(spacing: Space.m) {
+                    appearanceCard
+                    reminderCard
+                    assistantCard
+                    voiceCard
+                    regionCard
+                    dataCard
                 }
-
-                Section {
-                    ChatThemeSwatches()
-
-                    PhotosPicker(selection: $chatPhotoItem, matching: .images) {
-                        Label(
-                            ChatBackground.shared.image == nil ? "用相册里的图片做背景" : "换一张背景图",
-                            systemImage: "photo"
-                        )
-                        .font(.footnote)
-                    }
-
-                    if ChatBackground.shared.image != nil {
-                        Button("移除背景图", role: .destructive) {
-                            ChatBackground.shared.remove()
-                        }
-                        .font(.footnote)
-                    }
-                } header: {
-                    Text("聊天背景")
-                } footer: {
-                    Text("只影响助手页。选颜色会用纯色渐变，跟系统深浅色无关；选图片会盖在上面。")
-                        .font(.caption2)
-                }
-
-                Section {
-                    Toggle("早间简报", isOn: briefBinding(\.morningBrief))
-                        .font(.footnote)
-                    if settings.morningBrief {
-                        DatePicker("时间", selection: timeBinding(\.morningMinutes), displayedComponents: .hourAndMinute)
-                            .font(.footnote)
-                    }
-                    Toggle("晚间回顾", isOn: briefBinding(\.eveningBrief))
-                        .font(.footnote)
-                    if settings.eveningBrief {
-                        DatePicker("时间", selection: timeBinding(\.eveningMinutes), displayedComponents: .hourAndMinute)
-                            .font(.footnote)
-                    }
-                } header: {
-                    Text("主动提醒")
-                } footer: {
-                    Text("安静地提醒一次，不打扰。文案在你打开 App 时按当时的数据生成——一整天没打开的话，条数会停在最后一次打开时。")
-                        .font(.caption2)
-                }
-
-                Section {
-                    disclosureRow("天气与定位", isOpen: $showWeather)
-
-                    if showWeather {
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Theme.tertiaryText)
-                        TextField("搜索城市，如 上海 / Tokyo", text: $query)
-                            .autocorrectionDisabled()
-                            .onSubmit {
-                                Task { await searchCity() }
-                            }
-                        Button("搜索") {
-                            Task { await searchCity() }
-                        }
-                        .font(.footnote.weight(.semibold))
-                    }
-
-                    if searching {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text("搜索中…").font(.caption).foregroundStyle(Theme.tertiaryText)
-                        }
-                    }
-
-                    if let searchError {
-                        Text(searchError)
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-
-                    ForEach(results) { hit in
-                        Button {
-                            settings.place = hit.place
-                            settings.save()
-                            results = []
-                            query = ""
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(hit.place.name)
-                                        .font(.footnote.weight(.medium))
-                                        .foregroundStyle(Theme.textPrimary)
-                                    if !hit.subtitle.isEmpty {
-                                        Text(hit.subtitle)
-                                            .font(.caption2)
-                                            .foregroundStyle(Theme.tertiaryText)
-                                    }
-                                }
-                                Spacer()
-                                if hit.place == settings.place {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(Theme.accentAlt)
-                                }
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    HStack {
-                        Text("当前城市")
-                            .font(.footnote)
-                        Spacer()
-                        Text(settings.place.name)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Theme.accentAlt)
-                    }
-
-                    Toggle("启动时尝试获取当前定位", isOn: settings.binding(\.useCurrentLocation))
-                        .font(.footnote)
-                    }
-                }
-
-                Section {
-                    disclosureRow("新闻与关键词", isOpen: $showFeed)
-
-                    if showFeed {
-                    HStack {
-                        Text("新闻关键词")
-                            .font(.footnote)
-                        Spacer()
-                        TextField("LLM", text: settings.binding(\.aiKeywords))
-                            .font(.footnote)
-                            .multilineTextAlignment(.trailing)
-                            .autocorrectionDisabled()
-                    }
-                    }
-                }
-
-                Section {
-                    disclosureRow("AI 助手", isOpen: $showAssistant)
-
-                    if showAssistant {
-                    HStack {
-                        Text("API Key")
-                            .font(.footnote)
-                        Spacer()
-                        SecureField(hasAssistantKey ? "已保存，可填新的覆盖" : "sk-...", text: $apiKeyDraft)
-                            .font(.footnote)
-                            .multilineTextAlignment(.trailing)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                    }
-
-                    HStack(spacing: Space.m) {
-                        Button("保存") {
-                            saveAssistantKey()
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .disabled(apiKeyDraft.trimmingCharacters(in: .whitespaces).isEmpty)
-
-                        Button(testingKey ? "测试中…" : "测试连接") {
-                            Task { await testAssistantKey() }
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .disabled(testingKey || (!hasAssistantKey && apiKeyDraft.trimmingCharacters(in: .whitespaces).isEmpty))
-
-                        Spacer()
-
-                        if hasAssistantKey {
-                            Button("清除", role: .destructive) {
-                                clearAssistantKey()
-                            }
-                            .font(.footnote)
-                        }
-                    }
-
-                    if let keyTestResult {
-                        Text(keyTestResult)
-                            .font(.caption2)
-                            .foregroundStyle(keyTestOK ? Theme.accentAlt : Color.orange)
-                    }
-
-                    Toggle("朗读助手回复", isOn: settings.binding(\.speakReplies))
-                        .font(.footnote)
-
-                    Stepper(
-                        "早上问候从 \(settings.briefMorningStart) 点开始",
-                        value: settings.binding(\.briefMorningStart),
-                        in: 0...11
-                    )
-                    .font(.footnote)
-
-                    Stepper(
-                        "晚间问候从 \(settings.briefEveningStart) 点开始",
-                        value: settings.binding(\.briefEveningStart),
-                        in: 12...23
-                    )
-                    .font(.footnote)
-
-                    HStack {
-                        Text("Tavily Key")
-                            .font(.footnote)
-                        Spacer()
-                        SecureField(hasTavilyKey ? "已保存，可填新的覆盖" : "tvly-...", text: $tavilyDraft)
-                            .font(.footnote)
-                            .multilineTextAlignment(.trailing)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                    }
-
-                    HStack(spacing: Space.m) {
-                        Button("保存") {
-                            saveTavilyKey()
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .disabled(tavilyDraft.trimmingCharacters(in: .whitespaces).isEmpty)
-
-                        Spacer()
-
-                        if hasTavilyKey {
-                            Button("清除", role: .destructive) {
-                                clearTavilyKey()
-                            }
-                            .font(.footnote)
-                        }
-                    }
-
-                    HStack {
-                        Text("怎么称呼你")
-                            .font(.footnote)
-                        Spacer()
-                        TextField("留空就不称呼", text: settings.binding(\.assistantName))
-                            .font(.footnote)
-                            .multilineTextAlignment(.trailing)
-                            .autocorrectionDisabled()
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("语气")
-                            .font(.footnote)
-                        Picker("语气", selection: settings.binding(\.assistantTone)) {
-                            ForEach(AssistantTone.allCases) { tone in
-                                Text(tone.title).tag(tone)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                    }
-
-                    if memoryFacts.isEmpty {
-                        Text("助手还没有记住任何信息，你可以直接说「记住我不吃辣」")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.tertiaryText)
-                    } else {
-                        ForEach(memoryFacts) { fact in
-                            HStack(alignment: .top, spacing: Space.s) {
-                                Text(fact.kind.title)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(Theme.accentAlt)
-                                    .frame(width: 30, alignment: .leading)
-                                Text(fact.text)
-                                    .font(.footnote)
-                                    .foregroundStyle(Theme.textPrimary)
-                                    .lineLimit(2)
-                            }
-                            .swipeActions {
-                                Button("删除", role: .destructive) {
-                                    AssistantMemory.remove(id: fact.id)
-                                    memoryFacts = AssistantMemory.load()
-                                }
-                            }
-                        }
-                        Button("清除记忆", role: .destructive) {
-                            AssistantMemory.clear()
-                            memoryFacts = []
-                        }
-                        .font(.footnote)
-                    }
-                    }
-                }
-
-                Section {
-                    disclosureRow("讯飞语音", isOpen: $showIFlytek)
-                        .onAppear { loadIFlytek() }
-
-                    if showIFlytek {
-                        HStack {
-                            Text("状态")
-                                .font(.footnote)
-                            Spacer()
-                            Text(iflytekSaved ? "已配置 · \(iflytekVoice)" : "未配置")
-                                .font(.footnote)
-                                .foregroundStyle(iflytekSaved ? Theme.accentAlt : Theme.tertiaryText)
-                        }
-
-                        HStack {
-                            Text("APPID")
-                                .font(.footnote)
-                            Spacer()
-                            TextField("759bf267", text: $iflytekAppID)
-                                .font(.footnote)
-                                .multilineTextAlignment(.trailing)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
-                        }
-
-                        HStack {
-                            Text("APIKey")
-                                .font(.footnote)
-                            Spacer()
-                            SecureField(iflytekSaved ? "已保存，可填新的覆盖" : "32 位字符", text: $iflytekKeyDraft)
-                                .font(.footnote)
-                                .multilineTextAlignment(.trailing)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
-                        }
-
-                        HStack {
-                            Text("APISecret")
-                                .font(.footnote)
-                            Spacer()
-                            SecureField(iflytekSaved ? "已保存，可填新的覆盖" : "32 位字符", text: $iflytekSecretDraft)
-                                .font(.footnote)
-                                .multilineTextAlignment(.trailing)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
-                        }
-
-                        HStack {
-                            Text("发音人")
-                                .font(.footnote)
-                            Spacer()
-                            TextField("x4_yezi", text: $iflytekVoice)
-                                .font(.footnote)
-                                .multilineTextAlignment(.trailing)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
-                        }
-
-                        HStack(spacing: Space.m) {
-                            Button("保存") { saveIFlytek() }
-                                .font(.footnote.weight(.semibold))
-                                .disabled(iflytekAppID.trimmingCharacters(in: .whitespaces).isEmpty)
-
-                            Button("试听") {
-                                speech.speak("你好，我是鲸鱼。今天也要好好生活。")
-                            }
-                            .font(.footnote.weight(.semibold))
-                            .disabled(!iflytekSaved)
-
-                            Spacer()
-
-                            if iflytekSaved {
-                                Button("清除", role: .destructive) { clearIFlytek() }
-                                    .font(.footnote)
-                            }
-                        }
-
-                        if let iflytekMessage {
-                            Text(iflytekMessage)
-                                .font(.caption2)
-                                .foregroundStyle(Theme.accentAlt)
-                        }
-
-                        Text("密钥只存本机 Keychain；构建时也可以用 Codemagic 的 iflytek 分组注入。填好后助手朗读会走讯飞合成。")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.tertiaryText)
-                    }
-                }
-
-                Section {
-                    Text("对话会发给 DeepSeek 生成回答；联网搜索会发给 Tavily；点朗读时文字会发给讯飞。待办、日记和对话记录只保存在这台手机上。")
-                        .font(.caption)
-                        .foregroundStyle(Theme.secondaryText)
-
-                    Button("生成备份文件") {
-                        backupURL = BackupBuilder.makeFile(todos: todos.items, diary: diary.entries)
-                    }
-                    .font(.footnote.weight(.semibold))
-
-                    if let backupURL {
-                        ShareLink(item: backupURL) {
-                            Label("分享备份文件", systemImage: "square.and.arrow.up")
-                                .font(.footnote)
-                        }
-                    }
-
-                    Text("备份包含待办、日记、长期记忆和全部对话，JSON 格式，可以直接存到「文件」或发给别的设备。")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.tertiaryText)
-                } header: {
-                    Text("隐私与数据")
-                }
-
-                Section("榜单区域") {
-                    Picker("App Store", selection: settings.binding(\.appStoreRegion)) {
-                        ForEach(RegionOption.appStore) { region in
-                            Text(region.name).tag(region.code)
-                        }
-                    }
-                    .font(.footnote)
-
-                    Picker("Steam", selection: settings.binding(\.steamRegion)) {
-                        ForEach(RegionOption.steam) { region in
-                            Text(region.name).tag(region.code)
-                        }
-                    }
-                    .font(.footnote)
-                }
-
-                Section {
-                    disclosureRow("数据来源", isOpen: $showDiagnostics)
-
-                    if showDiagnostics {
-                    sourceRow("天气", "Open-Meteo 天气 + 空气质量，免费无需 Key")
-                    sourceRow("游戏新闻", "GameSpot / PC Gamer / RPS 的 RSS")
-                    sourceRow("AI 资讯", "Hacker News 搜索 API + Hugging Face 博客")
-                    sourceRow("GitHub", "github.com/trending 页面解析")
-                    sourceRow("手游榜", "iTunes RSS（游戏分类 6014）")
-                    sourceRow("Steam", "Steam 商店 featuredcategories 接口")
-                    sourceRow("热搜", "微博实时热搜 + 知乎热榜接口")
-                    sourceRow("音乐", "本机媒体库 + 文件导入")
-                    }
-                }
-
-                Section {
-                    if showDiagnostics {
-                    if FileManager.default.fileExists(atPath: AppLog.fileURL.path) {
-                        ShareLink(item: AppLog.fileURL) {
-                            Label("导出诊断日志", systemImage: "square.and.arrow.up")
-                                .font(.footnote)
-                        }
-                        Button("清空日志", role: .destructive) {
-                            AppLog.clear()
-                        }
-                        .font(.footnote)
-                    } else {
-                        Text("暂无日志")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.tertiaryText)
-                    }
-                    }
-                }
-
-                Section {
-                    HStack {
-                        Text("版本")
-                            .font(.footnote)
-                        Spacer()
-                        Text("1.0.0")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.tertiaryText)
-                    }
-                } header: {
-                    Text("关于")
-                }
+                .padding(.horizontal, Space.l)
+                .padding(.top, Space.s)
+                .padding(.bottom, 40)
             }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.immediately)
+            .dismissKeyboardOnTap()
+            .background(AppBackground())
+            .navigationTitle("设置")
+            .navigationBarTitleDisplayMode(.inline)
             .onChange(of: chatPhotoItem) { _, item in
                 guard let item else { return }
                 Task {
@@ -516,12 +71,6 @@ struct SettingsView: View {
                     chatPhotoItem = nil
                 }
             }
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.immediately)
-            .dismissKeyboardOnTap()
-            .background(AppBackground())
-            .navigationTitle("设置")
-            .navigationBarTitleDisplayMode(.inline)
             .task {
                 hasAssistantKey = KeychainStore.read(AssistantViewModel.apiKeyName) != nil
                 hasTavilyKey = KeychainStore.read(AssistantViewModel.tavilyKeyName) != nil
@@ -530,7 +79,6 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") {
-                        // 输入了 Key 却直接点完成时，按用户意图保存，而不是静默丢弃
                         if !apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             saveAssistantKey()
                         }
@@ -539,11 +87,489 @@ struct SettingsView: View {
                         }
                         dismiss()
                     }
-                        .fontWeight(.semibold)
+                    .fontWeight(.semibold)
                 }
             }
         }
         .presentationDetents([.large])
+    }
+
+    // MARK: - 卡片
+
+    private func card<Content: View>(
+        _ title: String,
+        icon: String,
+        tint: Color,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: Space.s) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint)
+                    )
+
+                Text(title)
+                    .font(.system(.subheadline).weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+
+                Spacer(minLength: 0)
+            }
+
+            content()
+        }
+        .padding(Space.m)
+        .background(
+            ZStack {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Theme.card)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(tint.opacity(0.07))
+            }
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(tint.opacity(0.14), lineWidth: 1)
+        )
+    }
+
+    private func row<Content: View>(
+        _ label: String,
+        @ViewBuilder trailing: () -> Content
+    ) -> some View {
+        HStack(spacing: Space.s) {
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(Theme.textPrimary)
+            Spacer(minLength: Space.s)
+            trailing()
+        }
+        .frame(minHeight: 28)
+    }
+
+    // MARK: - 外观
+
+    private var appearanceCard: some View {
+        card("外观", icon: "paintbrush.fill", tint: .purple) {
+            Picker("外观", selection: settings.binding(\.appearance)) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
+            ChatThemeSwatches()
+
+            PhotosPicker(selection: $chatPhotoItem, matching: .images) {
+                Label(
+                    ChatBackground.shared.image == nil ? "用相册图片作聊天背景" : "换一张聊天背景",
+                    systemImage: "photo"
+                )
+                .font(.footnote)
+                .foregroundStyle(Theme.accent)
+            }
+
+            if ChatBackground.shared.image != nil {
+                Button("移除背景图", role: .destructive) {
+                    ChatBackground.shared.remove()
+                }
+                .font(.footnote)
+            }
+        }
+    }
+
+    // MARK: - 提醒
+
+    private var reminderCard: some View {
+        card("提醒", icon: "bell.fill", tint: .orange) {
+            row("早间简报") {
+                Toggle("", isOn: briefBinding(\.morningBrief))
+                    .labelsHidden()
+            }
+            if settings.morningBrief {
+                row("时间") {
+                    DatePicker("", selection: timeBinding(\.morningMinutes), displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                }
+            }
+
+            row("晚间回顾") {
+                Toggle("", isOn: briefBinding(\.eveningBrief))
+                    .labelsHidden()
+            }
+            if settings.eveningBrief {
+                row("时间") {
+                    DatePicker("", selection: timeBinding(\.eveningMinutes), displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                }
+            }
+
+            disclosureRow("问候时段", isOpen: $showBriefWindow)
+
+            if showBriefWindow {
+                Stepper("早上从 \(settings.briefMorningStart) 点开始", value: settings.binding(\.briefMorningStart), in: 0...11)
+                    .font(.footnote)
+                Stepper("晚上从 \(settings.briefEveningStart) 点开始", value: settings.binding(\.briefEveningStart), in: 12...23)
+                    .font(.footnote)
+            }
+        }
+    }
+
+    // MARK: - 助手
+
+    private var assistantCard: some View {
+        card("助手", icon: "sparkles", tint: .blue) {
+            row("DeepSeek") {
+                Text(hasAssistantKey ? "已配置" : "未配置")
+                    .font(.caption)
+                    .foregroundStyle(hasAssistantKey ? Theme.accentAlt : Color.orange)
+            }
+
+            HStack(spacing: Space.s) {
+                SecureField(hasAssistantKey ? "已保存，可填新的覆盖" : "sk-...", text: $apiKeyDraft)
+                    .font(.footnote)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+
+                Button("保存") { saveAssistantKey() }
+                    .font(.footnote.weight(.semibold))
+                    .disabled(apiKeyDraft.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                Button(testingKey ? "测试中" : "测试") {
+                    Task { await testAssistantKey() }
+                }
+                .font(.footnote.weight(.semibold))
+                .disabled(testingKey || (!hasAssistantKey && apiKeyDraft.trimmingCharacters(in: .whitespaces).isEmpty))
+            }
+
+            if let keyTestResult {
+                Text(keyTestResult)
+                    .font(.caption2)
+                    .foregroundStyle(keyTestOK ? Theme.accentAlt : Color.orange)
+            }
+
+            row("朗读回复") {
+                Toggle("", isOn: settings.binding(\.speakReplies))
+                    .labelsHidden()
+            }
+
+            row("称呼") {
+                TextField("留空不称呼", text: settings.binding(\.assistantName))
+                    .font(.footnote)
+                    .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled()
+            }
+
+            row("语气") {
+                Picker("语气", selection: settings.binding(\.assistantTone)) {
+                    ForEach(AssistantTone.allCases) { tone in
+                        Text(tone.title).tag(tone)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+            }
+
+            disclosureRow(hasTavilyKey ? "Tavily 搜索 · 已配置" : "Tavily 搜索", isOpen: $showTavily)
+                .onAppear {
+                    hasTavilyKey = KeychainStore.read(AssistantViewModel.tavilyKeyName) != nil
+                }
+
+            if showTavily {
+                HStack(spacing: Space.s) {
+                    SecureField(hasTavilyKey ? "已保存，可填新的覆盖" : "tvly-...", text: $tavilyDraft)
+                        .font(.footnote)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                    Button("保存") { saveTavilyKey() }
+                        .font(.footnote.weight(.semibold))
+                        .disabled(tavilyDraft.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if hasTavilyKey {
+                        Button("清除", role: .destructive) { clearTavilyKey() }
+                            .font(.caption)
+                    }
+                }
+            }
+
+            disclosureRow("记忆 \(memoryFacts.count) 条", isOpen: $showMemory)
+                .onAppear { memoryFacts = AssistantMemory.load() }
+
+            if showMemory {
+                if memoryFacts.isEmpty {
+                    Text("还没有记忆。直接说「记住我不吃辣」就会记下来。")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.tertiaryText)
+                } else {
+                    ForEach(memoryFacts) { fact in
+                        HStack(alignment: .top, spacing: Space.s) {
+                            Text(fact.kind.title)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(Theme.accentAlt)
+                                .frame(width: 28, alignment: .leading)
+                            Text(fact.text)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.textPrimary)
+                                .lineLimit(2)
+                            Spacer(minLength: 0)
+                            Button {
+                                AssistantMemory.remove(id: fact.id)
+                                memoryFacts = AssistantMemory.load()
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Theme.tertiaryText)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    Button("清除全部记忆", role: .destructive) {
+                        AssistantMemory.clear()
+                        memoryFacts = []
+                    }
+                    .font(.caption)
+                }
+            }
+        }
+    }
+
+    // MARK: - 语音
+
+    private var voiceCard: some View {
+        card("语音", icon: "waveform", tint: .teal) {
+            row("讯飞合成") {
+                Text(iflytekSaved ? iflytekVoice : "未配置")
+                    .font(.caption)
+                    .foregroundStyle(iflytekSaved ? Theme.accentAlt : Theme.tertiaryText)
+            }
+
+            HStack(spacing: Space.m) {
+                Button("试听") {
+                    speech.speak("你好，我是鲸鱼。今天也要好好生活。")
+                }
+                .font(.footnote.weight(.semibold))
+                .disabled(!iflytekSaved)
+
+                Spacer()
+
+                disclosureRow("配置讯飞语音", isOpen: $showIFlytek)
+                    .fixedSize()
+                    .onAppear { loadIFlytek() }
+            }
+
+            if showIFlytek {
+                inputRow("APPID", text: $iflytekAppID, secure: false, placeholder: "759bf267")
+                inputRow("APIKey", text: $iflytekKeyDraft, secure: true, placeholder: iflytekSaved ? "已保存" : "32 位字符")
+                inputRow("APISecret", text: $iflytekSecretDraft, secure: true, placeholder: iflytekSaved ? "已保存" : "32 位字符")
+                inputRow("发音人", text: $iflytekVoice, secure: false, placeholder: "x4_yezi")
+
+                HStack(spacing: Space.m) {
+                    Button("保存") { saveIFlytek() }
+                        .font(.footnote.weight(.semibold))
+                        .disabled(iflytekAppID.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if iflytekSaved {
+                        Button("清除", role: .destructive) { clearIFlytek() }
+                            .font(.caption)
+                    }
+                    Spacer()
+                }
+
+                if let iflytekMessage {
+                    Text(iflytekMessage)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.accentAlt)
+                }
+            }
+        }
+    }
+
+    private func inputRow(_ label: String, text: Binding<String>, secure: Bool, placeholder: String) -> some View {
+        HStack(spacing: Space.s) {
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(Theme.textPrimary)
+            Spacer(minLength: Space.s)
+            Group {
+                if secure {
+                    SecureField(placeholder, text: text)
+                } else {
+                    TextField(placeholder, text: text)
+                }
+            }
+            .font(.footnote)
+            .multilineTextAlignment(.trailing)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+        }
+        .frame(minHeight: 28)
+    }
+
+    // MARK: - 内容与地区
+
+    private var regionCard: some View {
+        card("内容与地区", icon: "globe.asia.australia.fill", tint: .indigo) {
+            disclosureRow("天气与定位 · \(settings.place.name)", isOpen: $showWeather)
+
+            if showWeather {
+                HStack(spacing: Space.s) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.tertiaryText)
+                    TextField("搜索城市，如 上海 / Tokyo", text: $query)
+                        .font(.footnote)
+                        .autocorrectionDisabled()
+                        .onSubmit { Task { await searchCity() } }
+                    Button("搜索") { Task { await searchCity() } }
+                        .font(.footnote.weight(.semibold))
+                }
+
+                if searching {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("搜索中…").font(.caption).foregroundStyle(Theme.tertiaryText)
+                    }
+                }
+
+                if let searchError {
+                    Text(searchError)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+
+                ForEach(results) { hit in
+                    Button {
+                        settings.place = hit.place
+                        settings.save()
+                        results = []
+                        query = ""
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(hit.place.name)
+                                    .font(.footnote.weight(.medium))
+                                    .foregroundStyle(Theme.textPrimary)
+                                if !hit.subtitle.isEmpty {
+                                    Text(hit.subtitle)
+                                        .font(.caption2)
+                                        .foregroundStyle(Theme.tertiaryText)
+                                }
+                            }
+                            Spacer()
+                            if hit.place == settings.place {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(Theme.accentAlt)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                row("当前城市") {
+                    Text(settings.place.name)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accentAlt)
+                }
+
+                row("启动时定位") {
+                    Toggle("", isOn: settings.binding(\.useCurrentLocation))
+                        .labelsHidden()
+                }
+            }
+
+            disclosureRow("新闻关键词", isOpen: $showFeed)
+
+            if showFeed {
+                row("关键词") {
+                    TextField("LLM", text: settings.binding(\.aiKeywords))
+                        .font(.footnote)
+                        .multilineTextAlignment(.trailing)
+                        .autocorrectionDisabled()
+                }
+            }
+
+            row("App Store") {
+                Picker("App Store", selection: settings.binding(\.appStoreRegion)) {
+                    ForEach(RegionOption.appStore) { region in
+                        Text(region.name).tag(region.code)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+            }
+
+            row("Steam") {
+                Picker("Steam", selection: settings.binding(\.steamRegion)) {
+                    ForEach(RegionOption.steam) { region in
+                        Text(region.name).tag(region.code)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+            }
+        }
+    }
+
+    // MARK: - 数据与隐私
+
+    private var dataCard: some View {
+        card("数据与隐私", icon: "lock.shield.fill", tint: .green) {
+            Button {
+                backupURL = BackupBuilder.makeFile(todos: todos.items, diary: diary.entries)
+            } label: {
+                Label("生成备份文件", systemImage: "externaldrive.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            .buttonStyle(.plain)
+
+            if let backupURL {
+                ShareLink(item: backupURL) {
+                    Label("分享备份文件", systemImage: "square.and.arrow.up")
+                        .font(.footnote)
+                }
+            }
+
+            Text("对话会发给 DeepSeek，联网搜索会发给 Tavily，朗读文字会发给讯飞。其余数据只留在本机。")
+                .font(.caption2)
+                .foregroundStyle(Theme.tertiaryText)
+
+            disclosureRow("数据来源与日志", isOpen: $showDiagnostics)
+
+            if showDiagnostics {
+                sourceRow("天气", "Open-Meteo 天气 + 空气质量")
+                sourceRow("游戏新闻", "GameSpot / PC Gamer / RPS 的 RSS")
+                sourceRow("AI 资讯", "Hacker News + Hugging Face 博客")
+                sourceRow("GitHub", "github.com/trending 页面解析")
+                sourceRow("手游榜", "iTunes RSS（游戏分类 6014）")
+                sourceRow("Steam", "Steam 商店接口")
+                sourceRow("热搜", "微博实时热搜 + 知乎热榜")
+                sourceRow("音乐", "本机媒体库 + 文件导入")
+
+                if FileManager.default.fileExists(atPath: AppLog.fileURL.path) {
+                    ShareLink(item: AppLog.fileURL) {
+                        Label("导出诊断日志", systemImage: "square.and.arrow.up")
+                            .font(.footnote)
+                    }
+                    Button("清空日志", role: .destructive) {
+                        AppLog.clear()
+                    }
+                    .font(.caption)
+                } else {
+                    Text("暂无日志")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+            }
+
+            row("版本") {
+                Text("1.0.0")
+                    .font(.caption)
+                    .foregroundStyle(Theme.tertiaryText)
+            }
+        }
     }
 
     private func sourceRow(_ title: String, _ detail: String) -> some View {
