@@ -69,8 +69,8 @@ struct AssistantView: View {
     /// 顶部一行：名字和状态靠左，菜单靠右。比系统导航栏矮，也更像聊天工具
     private var chatHeader: some View {
         HStack(spacing: Space.s) {
-            Text("鲸")
-                .font(.system(size: 17, weight: .semibold))
+            Text("鲸鱼")
+                .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(Theme.textPrimary)
 
             Text(statusLine)
@@ -766,11 +766,6 @@ struct AssistantView: View {
                 .frame(height: 1)
 
             HStack(alignment: .bottom, spacing: Space.s) {
-                InputIconButton(systemName: "plus", isEnabled: hasKey) {
-                    hideKeyboard()
-                    showCapabilities = true
-                }
-
                 HStack(alignment: .bottom, spacing: 2) {
                     TextField("说点什么…", text: $input, axis: .vertical)
                         .font(.gmBody)
@@ -800,15 +795,21 @@ struct AssistantView: View {
                         .fill(Theme.cardHigh)
                 )
 
+                // 右侧只留一个按钮：平时是「+」，有文字就变发送，生成中是停止
                 if model.isThinking {
                     InputIconButton(systemName: "stop.fill") {
                         stopGenerating()
                     }
-                } else {
-                    InputIconButton(systemName: "arrow.up", isEnabled: canSend, filled: canSend) {
+                } else if canSend {
+                    InputIconButton(systemName: "arrow.up", filled: true) {
                         let text = input
                         input = ""
                         send(text)
+                    }
+                } else {
+                    InputIconButton(systemName: "plus", isEnabled: hasKey) {
+                        hideKeyboard()
+                        showCapabilities = true
                     }
                 }
             }
