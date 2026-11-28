@@ -531,7 +531,7 @@ struct AssistantView: View {
                 .padding(.vertical, 7)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(isUser ? AnyShapeStyle(Theme.userBubble) : AnyShapeStyle(Theme.assistantBubble))
+                        .fill(isUser ? AnyShapeStyle(Theme.bubbleOutgoing) : AnyShapeStyle(Theme.bubbleIncoming))
                 )
         }
     }
@@ -605,11 +605,7 @@ struct AssistantView: View {
                 .padding(.vertical, 7)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Theme.card)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Theme.stroke.opacity(0.7), lineWidth: 1)
+                        .fill(Theme.bubbleIncoming)
                 )
             Spacer(minLength: 48)
         }

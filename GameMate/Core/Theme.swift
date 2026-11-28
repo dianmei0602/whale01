@@ -92,11 +92,6 @@ enum Theme {
         UIColor(red: 0.906, green: 0.929, blue: 0.949, alpha: 1),
         UIColor(red: 0.086, green: 0.173, blue: 0.231, alpha: 1)
     )
-    /// 助手回答的底色：#E3EBF1 / #162C3B
-    static let assistantBubble = dynamic(
-        UIColor(red: 0.890, green: 0.922, blue: 0.945, alpha: 1),
-        UIColor(red: 0.086, green: 0.173, blue: 0.231, alpha: 1)
-    )
     static let stroke = dynamic(
         UIColor(red: 0.090, green: 0.176, blue: 0.235, alpha: 0.18),
         UIColor(red: 0.470, green: 0.630, blue: 0.730, alpha: 0.24)
@@ -124,23 +119,15 @@ enum Theme {
     /// 固定深色的彩色底上用白字，别再叠 opacity 到看不清
     static let onColorCard = Color.white
 
-    /// 我发出去的气泡：#3E8FB8→#2A6E92 / #3F8FBC→#2A6C95
-    static var userBubble: LinearGradient {
-        LinearGradient(
-            colors: [
-                dynamic(
-                    UIColor(red: 0.243, green: 0.561, blue: 0.722, alpha: 1),
-                    UIColor(red: 0.247, green: 0.561, blue: 0.737, alpha: 1)
-                ),
-                dynamic(
-                    UIColor(red: 0.165, green: 0.431, blue: 0.573, alpha: 1),
-                    UIColor(red: 0.165, green: 0.424, blue: 0.584, alpha: 1)
-                )
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
+    /// 聊天气泡：iOS 短信那种纯色底，不用渐变
+    static let bubbleOutgoing = dynamic(
+        UIColor(red: 0.180, green: 0.494, blue: 0.659, alpha: 1),
+        UIColor(red: 0.129, green: 0.435, blue: 0.627, alpha: 1)
+    )
+    static let bubbleIncoming = dynamic(
+        UIColor(red: 0.914, green: 0.914, blue: 0.922, alpha: 1),
+        UIColor(red: 0.145, green: 0.145, blue: 0.161, alpha: 1)
+    )
 
     static var gradient: LinearGradient {
         LinearGradient(colors: [accent, accentAlt], startPoint: .topLeading, endPoint: .bottomTrailing)
