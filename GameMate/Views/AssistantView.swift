@@ -33,6 +33,62 @@ struct AssistantView: View {
         return sources > 0 ? "在线 · 刚查过 \(sources) 个来源" : "在线"
     }
 
+    /// 顶部一行：名字和状态靠左，菜单靠右。比系统导航栏矮，也更像聊天工具
+    private var chatHeader: some View {
+        HStack(spacing: Space.s) {
+            Text("鲸")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+
+            Text(statusLine)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+
+            Spacer(minLength: Space.s)
+
+            Menu {
+                Button {
+                    showHistory = true
+                } label: {
+                    Label("对话记录", systemImage: "clock.arrow.circlepath")
+                }
+                Button {
+                    model.startNewConversation()
+                } label: {
+                    Label("新对话", systemImage: "square.and.pencil")
+                }
+                Divider()
+                ShareLink(item: exportText) {
+                    Label("导出对话", systemImage: "square.and.arrow.down")
+                }
+                .disabled(model.messages.isEmpty)
+                Button {
+                    showBackgroundSheet = true
+                } label: {
+                    Label("更换聊天背景", systemImage: "photo.on.rectangle")
+                }
+                Button("清空对话", role: .destructive) {
+                    speaker.stop()
+                    model.clear()
+                }
+                .disabled(model.messages.isEmpty)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.accent)
+            }
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, 6)
+        .background(Theme.card.ignoresSafeArea(edges: .top))
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Theme.stroke.opacity(0.5))
+                .frame(height: 0.5)
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
@@ -93,56 +149,9 @@ struct AssistantView: View {
                 }
                 return .handled
             })
+            .safeAreaInset(edge: .top, spacing: 0) { chatHeader }
             .safeAreaInset(edge: .bottom) { inputBar }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Theme.card, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 0) {
-                        Text("鲸")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Theme.textPrimary)
-
-                        Text(statusLine)
-                            .font(.system(size: 11))
-                            .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(1)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button {
-                            showHistory = true
-                        } label: {
-                            Label("对话记录", systemImage: "clock.arrow.circlepath")
-                        }
-                        Button {
-                            model.startNewConversation()
-                        } label: {
-                            Label("新对话", systemImage: "square.and.pencil")
-                        }
-                        Divider()
-                        ShareLink(item: exportText) {
-                            Label("导出对话", systemImage: "square.and.arrow.down")
-                        }
-                        .disabled(model.messages.isEmpty)
-                        Button {
-                            showBackgroundSheet = true
-                        } label: {
-                            Label("更换聊天背景", systemImage: "photo.on.rectangle")
-                        }
-                        Button("清空对话", role: .destructive) {
-                            speaker.stop()
-                            model.clear()
-                        }
-                        .disabled(model.messages.isEmpty)
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) {
                 SettingsView()
             }

@@ -16,7 +16,7 @@ struct RootView: View {
                 .tag(AppTab.assistant)
 
             DashboardView()
-                .tabItem { Label("首页", systemImage: "house.fill") }
+                .tabItem { Label("今天", systemImage: "sun.max.fill") }
                 .tag(AppTab.home)
 
             DiscoverView()
