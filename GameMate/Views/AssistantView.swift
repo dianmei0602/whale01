@@ -386,7 +386,6 @@ struct AssistantView: View {
     /// 一条消息 = 气泡 + 它自己带的卡片 + 时间。卡片从消息里读，不再问当前这一轮出现过什么
     private func messageRow(_ message: ChatMessage) -> some View {
         let isUser = message.role == .user
-        let indent: CGFloat = 42
 
         return VStack(alignment: isUser ? .trailing : .leading, spacing: Space.s) {
             if let trace = message.trace {
@@ -401,17 +400,14 @@ struct AssistantView: View {
                         cardView(card)
                     }
                 }
-                .padding(.leading, isUser ? 0 : indent)
             }
 
             if !message.places.isEmpty {
                 PlaceCardView(places: message.places)
-                    .padding(.leading, isUser ? 0 : indent)
             }
 
             if !message.sources.isEmpty {
                 sourceChips(message.sources)
-                    .padding(.leading, isUser ? 0 : indent)
             }
 
             HStack(spacing: Space.s) {
@@ -423,7 +419,7 @@ struct AssistantView: View {
                     assistantActions(message)
                 }
             }
-            .padding(isUser ? .trailing : .leading, indent)
+            .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
         }
     }
 
@@ -439,20 +435,18 @@ struct AssistantView: View {
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
         }
-        .padding(.leading, 42)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// 聊天里不放头像：气泡直接贴边，一行能多放两三个字
     private func bubble(_ message: ChatMessage) -> some View {
-        HStack(alignment: .top, spacing: Space.s) {
+        HStack(alignment: .top, spacing: 0) {
             if message.role == .assistant {
-                AssistantAvatar(size: 34)
                 bubbleBody(message)
-                Spacer(minLength: 42)
+                Spacer(minLength: 48)
             } else {
-                Spacer(minLength: 42)
+                Spacer(minLength: 48)
                 bubbleBody(message)
-                QQAvatar(kind: .user, size: 34)
             }
         }
     }
@@ -519,12 +513,10 @@ struct AssistantView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.leading, 42)
     }
 
     private var streamingBubble: some View {
-        HStack(alignment: .top, spacing: Space.s) {
-            AssistantAvatar(size: 34)
+        HStack(alignment: .top, spacing: 0) {
             TimelineView(.periodic(from: .now, by: 0.55)) { context in
                 let showCaret = Int(context.date.timeIntervalSinceReferenceDate / 0.55) % 2 == 0
                 Text(LinkText.attributed(model.streamingText) + AttributedString(showCaret ? "▍" : " "))
@@ -543,7 +535,7 @@ struct AssistantView: View {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(Theme.stroke.opacity(0.7), lineWidth: 1)
                 )
-            Spacer(minLength: 42)
+            Spacer(minLength: 48)
         }
     }
 
