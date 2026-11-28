@@ -29,6 +29,9 @@ struct RootView: View {
                 .tabItem { Label("记事", systemImage: "note.text") }
                 .tag(AppTab.notes)
         }
+        .onChange(of: router.tab) { _, _ in
+            router.rememberTab()
+        }
         .toolbarBackground(Theme.card, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .tint(Theme.accent)
@@ -57,8 +60,16 @@ struct RootView: View {
         guard let command = bridge.pending else { return }
 
         switch command {
-        case .ask, .focusInput:
+        case .ask, .focusInput, .startCall:
             router.tab = .assistant
+
+        case .addDiary(let text):
+            bridge.pending = nil
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return }
+            var entry = DiaryEntry()
+            entry.text = trimmed
+            diary.add(entry)
 
         case .addTodo(let title, let due):
             bridge.pending = nil

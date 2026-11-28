@@ -30,8 +30,14 @@ struct AssistantView: View {
     @State private var showSettings = false
     @State private var hasKey = false
     @State private var showCall = false
-    /// 删除要走二次确认，避免和分享、复制挨在一起误点
-    @State private var pendingDelete: ChatMessage?
+    /// 删除后给四秒撤销机会，比二次确认轻
+    @State private var undoItem: UndoItem?
+
+    private struct UndoItem: Identifiable {
+        let id = UUID()
+        let text: String
+        let restore: () -> Void
+    }
 
     private var canSend: Bool {
         hasKey
@@ -69,9 +75,16 @@ struct AssistantView: View {
                 inputFocused = true
             }
 
-        case .addTodo:
-            // 待办由 RootView 写进 store，这里不掺和
+        case .addTodo, .addDiary:
+            // 由 RootView 写进 store，这里不掺和
             break
+
+        case .startCall:
+            bridge.pending = nil
+            if hasKey {
+                speaker.stop()
+                showCall = true
+            }
         }
     }
 
@@ -270,25 +283,15 @@ struct AssistantView: View {
                 SafariView(url: link.url)
                     .ignoresSafeArea()
             }
-            .confirmationDialog(
-                "删除这条回复？",
-                isPresented: Binding(
-                    get: { pendingDelete != nil },
-                    set: { if !$0 { pendingDelete = nil } }
-                ),
-                titleVisibility: .visible
-            ) {
-                Button("删除", role: .destructive) {
-                    if let message = pendingDelete {
-                        model.delete(message)
+            .overlay(alignment: .bottom) {
+                if let undoItem {
+                    UndoBanner(text: undoItem.text) {
+                        undoItem.restore()
+                        withAnimation(.snappy) { self.undoItem = nil }
                     }
-                    pendingDelete = nil
+                    .padding(.bottom, 84)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                Button("取消", role: .cancel) {
-                    pendingDelete = nil
-                }
-            } message: {
-                Text("删除后不能恢复。")
             }
             .fullScreenCover(isPresented: $showCall) {
                 VoiceCallView()
@@ -550,7 +553,7 @@ struct AssistantView: View {
             }
             Divider()
             Button(role: .destructive) {
-                pendingDelete = message
+                deleteWithUndo(message)
             } label: {
                 Label("删除", systemImage: "trash")
             }
@@ -796,20 +799,26 @@ struct AssistantView: View {
                     }
                     .padding(.leading, Space.m)
 
-                    Button {
-                        speaker.stop()
-                        showVoice = true
-                    } label: {
-                        Image(systemName: "wave.3.right.circle")
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
-                            .frame(width: 34, height: 34)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!hasKey)
-                    .padding(.trailing, 4)
-                    .padding(.bottom, 4)
+                    Image(systemName: "wave.3.right.circle")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
+                        .onTapGesture {
+                            guard hasKey else { return }
+                            speaker.stop()
+                            showVoice = true
+                        }
+                        .onLongPressGesture(minimumDuration: 0.55) {
+                            guard hasKey else { return }
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            speaker.stop()
+                            showCall = true
+                        }
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityLabel("语音输入，长按免提通话")
+                        .padding(.trailing, 4)
+                        .padding(.bottom, 4)
                 }
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -836,6 +845,25 @@ struct AssistantView: View {
 
     // MARK: - 动作
 
+    private func deleteWithUndo(_ message: ChatMessage) {
+        guard let index = model.messages.firstIndex(where: { $0.id == message.id }) else { return }
+        withAnimation(.snappy) { model.delete(message) }
+        showUndo("已删除一条回复") {
+            model.insert(message, at: index)
+        }
+    }
+
+    private func showUndo(_ text: String, restore: @escaping () -> Void) {
+        let item = UndoItem(text: text, restore: restore)
+        withAnimation(.snappy) { undoItem = item }
+        Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if undoItem?.id == item.id {
+                withAnimation(.snappy) { undoItem = nil }
+            }
+        }
+    }
+
     /// 回车或键盘上的发送：把输入框里的文字交出去
     private func submitInput() {
         guard canSend else { return }
@@ -859,15 +887,6 @@ struct AssistantView: View {
                 speakReply: settings.speakReplies,
                 speaker: speaker
             )
-
-            // 连续对话：等它把话说完，再自动开麦听下一句
-            guard !Task.isCancelled,
-                  settings.continuousVoice,
-                  settings.speakReplies,
-                  model.errorMessage == nil else { return }
-            await waitForSpeechToFinish()
-            guard !Task.isCancelled else { return }
-            showVoice = true
         }
     }
 
@@ -875,14 +894,6 @@ struct AssistantView: View {
         sendTask?.cancel()
         sendTask = nil
         speaker.stop()
-    }
-
-    private func waitForSpeechToFinish() async {
-        var waited: Double = 0
-        while speaker.isSpeaking && waited < 60 {
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            waited += 0.3
-        }
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {

@@ -12,7 +12,15 @@ final class AssistantViewModel {
     static let tavilyKeyName = "tavily.apiKey"
 
     var messages: [ChatMessage] = []
-    var isThinking = false
+    enum TurnState: Equatable {
+        case idle
+        case working
+        case awaitingConfirmation
+    }
+
+    /// 一轮对话只有一个明确状态，避免多个布尔拼出互相矛盾的组合
+    private(set) var turnState: TurnState = .idle
+    var isThinking: Bool { turnState != .idle }
     var errorMessage: String?
     var toolNote: String?
     /// 流式回复正在逐字出现的内容
@@ -35,6 +43,7 @@ final class AssistantViewModel {
 
     var pendingAction: PendingAction?
     private var confirmationContinuation: CheckedContinuation<Bool, Never>?
+    private var confirmationTimer: Task<Void, Never>?
     /// 这一轮里被拒绝过的调用，防止模型换个说法反复弹卡片
     private var deniedCalls: Set<String> = []
     /// 这一轮真正执行过的动作，回答上方那行痕迹就由它生成
@@ -169,6 +178,16 @@ final class AssistantViewModel {
         conversations.save(messages, into: id)
     }
 
+    /// 撤销删除：把消息放回原位置，并按顺序重建上下文
+    func insert(_ message: ChatMessage, at index: Int) {
+        let clamped = min(max(index, 0), messages.count)
+        messages.insert(message, at: clamped)
+        history = messages.map { message -> [String: Any] in
+            ["role": message.role.rawValue, "content": message.text]
+        }
+        saveChat()
+    }
+
     func delete(_ message: ChatMessage) {
         messages.removeAll { $0.id == message.id }
 
@@ -233,7 +252,10 @@ final class AssistantViewModel {
     func deliverBriefIfDue(todos: TodoStore, diary: DiaryStore) async {
         guard !isThinking, !isBriefing, !ProactiveBrief.isSuppressedForAutomation else { return }
         guard !ProactiveBrief.isMutedToday() else { return }
-        guard let slot = ProactiveBrief.dueSlot(), !ProactiveBrief.hasDelivered(slot) else { return }
+        guard let slot = ProactiveBrief.dueSlot(
+            morningStart: settings.briefMorningStart,
+            eveningStart: settings.briefEveningStart
+        ), !ProactiveBrief.hasDelivered(slot) else { return }
 
         isBriefing = true
         defer { isBriefing = false }
@@ -280,6 +302,9 @@ final class AssistantViewModel {
         guard let continuation = confirmationContinuation else { return }
         confirmationContinuation = nil
         pendingAction = nil
+        confirmationTimer?.cancel()
+        confirmationTimer = nil
+        turnState = .working
         continuation.resume(returning: approved)
     }
 
@@ -346,7 +371,7 @@ final class AssistantViewModel {
         history.append(["role": "user", "content": trimmed])
         saveChat()
 
-        isThinking = true
+        turnState = .working
         var finalText: String?
 
         do {
@@ -395,7 +420,7 @@ final class AssistantViewModel {
             }
 
             toolNote = nil
-            isThinking = false
+            turnState = .idle
             stopStream()
             streamingText = ""
             streamBuffer = ""
@@ -411,7 +436,7 @@ final class AssistantViewModel {
             }
         } catch {
             toolNote = nil
-            isThinking = false
+            turnState = .idle
             steps = []
 
             // 用户点了停止：把已经吐出来的半截回答留下，不报错
@@ -522,7 +547,17 @@ final class AssistantViewModel {
 
     /// 挂起这一轮，等界面上的按钮把结果送回来；用户中途停止时按拒绝处理
     private func askConfirmation(_ prompt: String) async -> Bool {
-        await withTaskCancellationHandler {
+        turnState = .awaitingConfirmation
+
+        // 界面异常时也别永远等下去：一分钟没人点就按拒绝处理
+        confirmationTimer?.cancel()
+        confirmationTimer = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.confirmPendingAction(false)
+        }
+
+        let approved = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 confirmationContinuation = continuation
                 pendingAction = PendingAction(prompt: prompt)
@@ -534,6 +569,11 @@ final class AssistantViewModel {
         } onCancel: {
             Task { @MainActor in self.confirmPendingAction(false) }
         }
+
+        confirmationTimer?.cancel()
+        confirmationTimer = nil
+        turnState = .working
+        return approved
     }
 
     /// 这一轮做过什么，用一句话挂在回答上方

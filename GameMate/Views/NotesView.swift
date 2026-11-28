@@ -30,31 +30,6 @@ struct NotesView: View {
         }
     }
 
-    private enum TimelineItem: Identifiable {
-        case todo(TodoItem)
-        case diary(DiaryEntry)
-
-        var id: String {
-            switch self {
-            case .todo(let item): return "todo-\(item.id.uuidString)"
-            case .diary(let entry): return "diary-\(entry.id.uuidString)"
-            }
-        }
-
-        var timestamp: Date {
-            switch self {
-            case .todo(let item): return item.dueDate ?? item.createdAt
-            case .diary(let entry): return entry.date
-            }
-        }
-    }
-
-    private struct DayGroup: Identifiable {
-        let id: String
-        let day: Date
-        let items: [TimelineItem]
-    }
-
     @Environment(TodoStore.self) private var todos
     @Environment(DiaryStore.self) private var diary
 
@@ -63,6 +38,14 @@ struct NotesView: View {
     @State private var draft = ""
     @State private var inputFocused = false
     @State private var inputHeight: CGFloat = 40
+    @State private var query = ""
+    @State private var undoItem: UndoItem?
+
+    private struct UndoItem: Identifiable {
+        let id = UUID()
+        let text: String
+        let restore: () -> Void
+    }
 
     @ScaledMetric(relativeTo: .title2) private var ringSize: CGFloat = 56
     @ScaledMetric(relativeTo: .title2) private var ringLine: CGFloat = 6
@@ -83,20 +66,23 @@ struct NotesView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Space.m) {
                     header
+                    searchField
 
                     if !todos.items.isEmpty {
                         summaryCard
                     }
 
-                    if groups.isEmpty {
+                    if filteredGroups.isEmpty {
                         EmptyStateView(
-                            icon: "text.book.closed",
-                            title: "还没有记事",
-                            message: "在下面记一件待办，或者写一段今天"
+                            icon: trimmedQuery.isEmpty ? "text.book.closed" : "magnifyingglass",
+                            title: trimmedQuery.isEmpty ? "还没有记事" : "没有找到",
+                            message: trimmedQuery.isEmpty
+                                ? "在下面记一件待办，或者写一段今天"
+                                : "换个关键词试试"
                         )
                         .card()
                     } else {
-                        ForEach(groups) { group in
+                        ForEach(filteredGroups) { group in
                             daySection(group)
                         }
                     }
@@ -112,6 +98,16 @@ struct NotesView: View {
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 composer
+            }
+            .overlay(alignment: .bottom) {
+                if let undoItem {
+                    UndoBanner(text: undoItem.text) {
+                        undoItem.restore()
+                        withAnimation(.snappy) { self.undoItem = nil }
+                    }
+                    .padding(.bottom, 78)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
             .sheet(item: $editor) { target in
                 switch target {
@@ -210,32 +206,66 @@ struct NotesView: View {
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
+    // MARK: - 搜索
+
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Theme.tertiaryText)
+            TextField("搜索待办和日记", text: $query)
+                .font(.gmBody)
+                .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Theme.cardHigh)
+        )
+    }
+
     // MARK: - 时间线
 
-    private var groups: [DayGroup] {
-        let calendar = Calendar.current
-        var buckets: [Date: [TimelineItem]] = [:]
-
-        for item in todos.items {
-            let day = calendar.startOfDay(for: item.dueDate ?? item.createdAt)
-            buckets[day, default: []].append(.todo(item))
-        }
-        for entry in diary.entries {
-            let day = calendar.startOfDay(for: entry.date)
-            buckets[day, default: []].append(.diary(entry))
-        }
-
-        return buckets.keys.sorted(by: >).map { day in
-            let items = (buckets[day] ?? []).sorted { $0.timestamp < $1.timestamp }
-            return DayGroup(
-                id: "day-\(day.timeIntervalSince1970)",
-                day: day,
-                items: items
-            )
+    private var filteredGroups: [TimelineDay] {
+        guard !trimmedQuery.isEmpty else { return groups }
+        return groups.compactMap { group in
+            let items = group.items.filter(matches)
+            guard !items.isEmpty else { return nil }
+            return TimelineDay(id: group.id, day: group.day, items: items)
         }
     }
 
-    private func daySection(_ group: DayGroup) -> some View {
+    private func matches(_ item: TimelineItem) -> Bool {
+        let q = trimmedQuery
+        guard !q.isEmpty else { return true }
+        switch item {
+        case .todo(let todo):
+            return todo.title.localizedCaseInsensitiveContains(q)
+                || todo.notes.localizedCaseInsensitiveContains(q)
+        case .diary(let entry):
+            return entry.text.localizedCaseInsensitiveContains(q)
+        }
+    }
+
+    private var groups: [TimelineDay] {
+        TimelineBuilder.days(todos: todos.items, diary: diary.entries)
+    }
+
+    private func daySection(_ group: TimelineDay) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Space.s) {
                 Text(dayTitle(group.day))
@@ -325,7 +355,7 @@ struct NotesView: View {
         .contextMenu {
             Button("编辑") { editor = .editTodo(item) }
             Button("删除", role: .destructive) {
-                withAnimation(.snappy) { todos.remove(id: item.id) }
+                deleteTodo(item)
             }
         }
     }
@@ -366,7 +396,7 @@ struct NotesView: View {
         .contextMenu {
             Button("编辑") { editor = .editDiary(entry) }
             Button("删除", role: .destructive) {
-                withAnimation(.snappy) { diary.remove(id: entry.id) }
+                deleteDiary(entry)
             }
         }
     }
@@ -471,6 +501,33 @@ struct NotesView: View {
 
     private var voiceHint: String {
         mode == .todo ? "说说要做什么，说完可以先改" : "说说今天发生了什么，说完可以先改"
+    }
+
+    private func deleteTodo(_ item: TodoItem) {
+        guard let index = todos.items.firstIndex(where: { $0.id == item.id }) else { return }
+        withAnimation(.snappy) { todos.remove(id: item.id) }
+        showUndo("已删除待办") {
+            todos.insert(item, at: index)
+        }
+    }
+
+    private func deleteDiary(_ entry: DiaryEntry) {
+        guard let index = diary.entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        withAnimation(.snappy) { diary.remove(id: entry.id) }
+        showUndo("已删除日记") {
+            diary.insert(entry, at: index)
+        }
+    }
+
+    private func showUndo(_ text: String, restore: @escaping () -> Void) {
+        let item = UndoItem(text: text, restore: restore)
+        withAnimation(.snappy) { undoItem = item }
+        Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if undoItem?.id == item.id {
+                withAnimation(.snappy) { undoItem = nil }
+            }
+        }
     }
 
     private var trimmedDraft: String {

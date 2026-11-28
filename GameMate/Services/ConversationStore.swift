@@ -70,8 +70,11 @@ final class ConversationStore {
         guard let index = metas.firstIndex(where: { $0.id == id }) else { return }
 
         let trimmed = Array(messages.suffix(100))
-        if let data = try? JSONEncoder().encode(trimmed) {
-            try? data.write(to: fileURL(id), options: .atomic)
+        do {
+            let data = try JSONEncoder().encode(trimmed)
+            try data.write(to: fileURL(id), options: .atomic)
+        } catch {
+            AppLog.error("对话保存失败：\(error.localizedDescription)")
         }
 
         var meta = metas[index]
@@ -130,8 +133,12 @@ final class ConversationStore {
     }
 
     private func saveIndex() {
-        guard let data = try? JSONEncoder().encode(metas) else { return }
-        try? data.write(to: indexURL, options: .atomic)
+        do {
+            let data = try JSONEncoder().encode(metas)
+            try data.write(to: indexURL, options: .atomic)
+        } catch {
+            AppLog.error("对话索引保存失败：\(error.localizedDescription)")
+        }
     }
 
     /// 老版本只有一个 assistant_chat.json，搬成第一条对话再删掉

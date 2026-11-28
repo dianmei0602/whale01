@@ -159,8 +159,13 @@ enum AssistantMemory {
     @discardableResult
     private static func save(_ facts: [AssistantMemoryFact]) -> Bool {
         cached = facts
-        guard let data = try? JSONEncoder().encode(facts) else { return false }
-        try? data.write(to: fileURL, options: .atomic)
-        return true
+        do {
+            let data = try JSONEncoder().encode(facts)
+            try data.write(to: fileURL, options: .atomic)
+            return true
+        } catch {
+            AppLog.error("记忆保存失败：\(error.localizedDescription)")
+            return false
+        }
     }
 }

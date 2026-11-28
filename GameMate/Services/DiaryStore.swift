@@ -49,16 +49,28 @@ final class DiaryStore {
         save()
     }
 
+    /// 撤销删除：放回原来的位置
+    func insert(_ entry: DiaryEntry, at index: Int) {
+        let clamped = min(max(index, 0), entries.count)
+        entries.insert(entry, at: clamped)
+        save()
+    }
+
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode([DiaryEntry].self, from: data) else {
-            return
+        guard let data = try? Data(contentsOf: fileURL) else { return }
+        do {
+            entries = try JSONDecoder().decode([DiaryEntry].self, from: data)
+        } catch {
+            AppLog.error("日记读取失败：\(error.localizedDescription)")
         }
-        entries = decoded
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(entries) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        do {
+            let data = try JSONEncoder().encode(entries)
+            try data.write(to: fileURL, options: .atomic)
+        } catch {
+            AppLog.error("日记保存失败：\(error.localizedDescription)")
+        }
     }
 }

@@ -35,6 +35,7 @@ struct SettingsView: View {
     @State private var iflytekMessage: String?
     @State private var showIFlytek = false
     @State private var speech = SpeechSpeaker()
+    @State private var backupURL: URL?
 
     var body: some View {
         NavigationStack {
@@ -234,6 +235,20 @@ struct SettingsView: View {
                     Toggle("朗读助手回复", isOn: settings.binding(\.speakReplies))
                         .font(.footnote)
 
+                    Stepper(
+                        "早上问候从 \(settings.briefMorningStart) 点开始",
+                        value: settings.binding(\.briefMorningStart),
+                        in: 0...11
+                    )
+                    .font(.footnote)
+
+                    Stepper(
+                        "晚间问候从 \(settings.briefEveningStart) 点开始",
+                        value: settings.binding(\.briefEveningStart),
+                        in: 12...23
+                    )
+                    .font(.footnote)
+
                     HStack {
                         Text("Tavily Key")
                             .font(.footnote)
@@ -281,15 +296,6 @@ struct SettingsView: View {
                             }
                         }
                         .pickerStyle(.segmented)
-                    }
-
-                    Toggle("语音连续对话", isOn: settings.binding(\.continuousVoice))
-                        .font(.footnote)
-
-                    if settings.continuousVoice {
-                        Text("它说完一句会自动再开麦听下一句；说话时点一下麦克风就能打断它。")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.tertiaryText)
                     }
 
                     if memoryFacts.isEmpty {
@@ -411,6 +417,30 @@ struct SettingsView: View {
                             .font(.caption2)
                             .foregroundStyle(Theme.tertiaryText)
                     }
+                }
+
+                Section {
+                    Text("对话会发给 DeepSeek 生成回答；联网搜索会发给 Tavily；点朗读时文字会发给讯飞。待办、日记和对话记录只保存在这台手机上。")
+                        .font(.caption)
+                        .foregroundStyle(Theme.secondaryText)
+
+                    Button("生成备份文件") {
+                        backupURL = BackupBuilder.makeFile(todos: todos.items, diary: diary.entries)
+                    }
+                    .font(.footnote.weight(.semibold))
+
+                    if let backupURL {
+                        ShareLink(item: backupURL) {
+                            Label("分享备份文件", systemImage: "square.and.arrow.up")
+                                .font(.footnote)
+                        }
+                    }
+
+                    Text("备份包含待办、日记、长期记忆和全部对话，JSON 格式，可以直接存到「文件」或发给别的设备。")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.tertiaryText)
+                } header: {
+                    Text("隐私与数据")
                 }
 
                 Section("榜单区域") {

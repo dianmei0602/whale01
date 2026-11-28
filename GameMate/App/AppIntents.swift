@@ -7,6 +7,8 @@ import Observation
 enum PendingCommand: Equatable {
     case ask(String)
     case addTodo(title: String, due: String?)
+    case addDiary(String)
+    case startCall
     /// 只打开对话页并把光标放进输入框（意图没带问题时）
     case focusInput
 }
@@ -61,6 +63,40 @@ struct AddTodoIntent: AppIntent {
     }
 }
 
+struct AddDiaryIntent: AppIntent {
+    static let title: LocalizedStringResource = "记一则日记"
+    static let description: IntentDescription? = IntentDescription("把一段话记成今天的日记。")
+    static var openAppWhenRun: Bool { true }
+
+    @Parameter(title: "内容")
+    var text: String
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            CommandBridge.shared.pending = .addDiary(trimmed)
+        }
+        return .result()
+    }
+}
+
+struct StartCallIntent: AppIntent {
+    static let title: LocalizedStringResource = "和鲸通话"
+    static let description: IntentDescription? = IntentDescription("打开 App，直接开始免提语音通话。")
+    static var openAppWhenRun: Bool { true }
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        CommandBridge.shared.pending = .startCall
+        return .result()
+    }
+}
+
 // MARK: - 快捷指令
 
 struct WhaleShortcuts: AppShortcutsProvider {
@@ -73,6 +109,26 @@ struct WhaleShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "问鲸",
             systemImageName: "bubble.left.and.bubble.right.fill"
+        )
+
+        AppShortcut(
+            intent: AddDiaryIntent(),
+            phrases: [
+                "用\(.applicationName)记日记",
+                "让\(.applicationName)记一则日记"
+            ],
+            shortTitle: "记日记",
+            systemImageName: "book.closed.fill"
+        )
+
+        AppShortcut(
+            intent: StartCallIntent(),
+            phrases: [
+                "和\(.applicationName)通话",
+                "用\(.applicationName)打个语音电话"
+            ],
+            shortTitle: "和鲸通话",
+            systemImageName: "phone.fill"
         )
 
         AppShortcut(

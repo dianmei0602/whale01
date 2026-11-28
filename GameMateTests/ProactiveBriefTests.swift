@@ -50,3 +50,12 @@ final class ProactiveBriefTests: XCTestCase {
         XCTAssertFalse(ProactiveBrief.isMutedToday(now: morning))
     }
 }
+
+extension ProactiveBriefTests {
+    func testCustomBriefWindows() {
+        let now = time(hour: 7)
+        XCTAssertNil(ProactiveBrief.dueSlot(now: now, morningStart: 9))
+        XCTAssertEqual(ProactiveBrief.dueSlot(now: time(hour: 9), morningStart: 9), .morning)
+        XCTAssertEqual(ProactiveBrief.dueSlot(now: time(hour: 18), eveningStart: 18), .evening)
+    }
+}

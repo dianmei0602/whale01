@@ -26,10 +26,16 @@ enum ProactiveBrief {
     }
 
     /// 只在合理的时间段里主动说话：太晚或中午都不打扰
-    static func dueSlot(now: Date = Date()) -> Slot? {
+    static func dueSlot(
+        now: Date = Date(),
+        morningStart: Int = 6,
+        eveningStart: Int = 20
+    ) -> Slot? {
         let hour = Calendar.current.component(.hour, from: now)
-        if (6..<12).contains(hour) { return .morning }
-        if (20..<24).contains(hour) { return .evening }
+        let morning = min(max(morningStart, 0), 11)
+        let evening = min(max(eveningStart, 12), 23)
+        if (morning..<12).contains(hour) { return .morning }
+        if (evening..<24).contains(hour) { return .evening }
         return nil
     }
 

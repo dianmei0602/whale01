@@ -97,6 +97,13 @@ final class TodoStore {
         save()
     }
 
+    /// 撤销删除：放回原来的位置
+    func insert(_ item: TodoItem, at index: Int) {
+        let clamped = min(max(index, 0), items.count)
+        items.insert(item, at: clamped)
+        save()
+    }
+
     func clearCompleted() {
         items.removeAll { $0.isDone }
         save()
@@ -104,13 +111,20 @@ final class TodoStore {
 
     private func load() {
         guard let data = try? Data(contentsOf: fileURL) else { return }
-        guard let decoded = try? JSONDecoder().decode([TodoItem].self, from: data) else { return }
-        items = decoded
+        do {
+            items = try JSONDecoder().decode([TodoItem].self, from: data)
+        } catch {
+            AppLog.error("待办读取失败：\(error.localizedDescription)")
+        }
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(items) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        do {
+            let data = try JSONEncoder().encode(items)
+            try data.write(to: fileURL, options: .atomic)
+        } catch {
+            AppLog.error("待办保存失败：\(error.localizedDescription)")
+        }
         let snapshot = items
         Task { await Reminders.sync(snapshot) }
     }

@@ -456,24 +456,19 @@ enum AssistantToolbox {
             return json(["error": "搜索地址无效"])
         }
 
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 30
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-
         let body: [String: Any] = [
             "query": query,
             "max_results": 5,
             "search_depth": "basic"
         ]
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
 
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-                return json(["error": "搜索服务返回 \(http.statusCode)"])
-            }
+            let data = try await HTTP.postJSON(
+                url,
+                body: body,
+                headers: ["Authorization": "Bearer \(apiKey)"],
+                timeout: 30
+            )
             guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let results = root["results"] as? [[String: Any]] else {
                 return json(["error": "搜索没有返回结果"])

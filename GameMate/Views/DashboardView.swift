@@ -270,7 +270,12 @@ struct DashboardView: View {
     // MARK: - 待办
 
     private var todoSection: some View {
-        SectionBox("稍后要做", note: todos.active.isEmpty ? nil : "\(todos.active.count) 项") {
+        SectionBox(
+            "稍后要做",
+            note: todos.active.isEmpty ? nil : "\(todos.active.count) 项",
+            actionTitle: "去记事",
+            action: { AppRouter.shared.tab = .notes }
+        ) {
             if todos.active.isEmpty {
                 GroupCard {
                     GroupRow(showDivider: false) {
@@ -288,29 +293,25 @@ struct DashboardView: View {
                 GroupCard {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
                         GroupRow(showDivider: index < visible.count - 1) {
-                            Button {
-                                if !item.isDone { TodoFeedback.completed() }
-                                withAnimation(.snappy) {
-                                    todos.toggle(item)
-                                }
-                            } label: {
-                                HStack(spacing: Space.m) {
-                                    Image(systemName: "circle")
-                                        .font(.system(size: 15))
-                                        .foregroundStyle(item.priority.color)
-                                    Text(item.title)
-                                        .font(.gmBody)
-                                        .foregroundStyle(Theme.textPrimary)
-                                        .lineLimit(1)
-                                    Spacer(minLength: Space.s)
-                                    if let due = item.dueDate {
-                                        Text(Format.relative(due))
-                                            .font(.gmMeta)
-                                            .foregroundStyle(item.isOverdue ? Color.orange : Theme.tertiaryText)
-                                    }
+                            HStack(spacing: Space.m) {
+                                Image(systemName: "circle")
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(item.priority.color)
+                                Text(item.title)
+                                    .font(.gmBody)
+                                    .foregroundStyle(Theme.textPrimary)
+                                    .lineLimit(1)
+                                Spacer(minLength: Space.s)
+                                if let due = item.dueDate {
+                                    Text(Format.relative(due))
+                                        .font(.gmMeta)
+                                        .foregroundStyle(item.isOverdue ? Color.orange : Theme.tertiaryText)
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                AppRouter.shared.tab = .notes
+                            }
                         }
                     }
                 }

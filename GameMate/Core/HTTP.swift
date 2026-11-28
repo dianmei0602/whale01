@@ -33,7 +33,7 @@ enum HTTP {
         for (key, value) in headers {
             request.setValue(value, forHTTPHeaderField: key)
         }
-        return try await send(request)
+        return try await send(request, retries: 1)
     }
 
     static func postJSON(
@@ -54,22 +54,36 @@ enum HTTP {
         return try await send(request)
     }
 
-    private static func send(_ request: URLRequest) async throws -> Data {
+    private static func send(_ request: URLRequest, retries: Int = 0) async throws -> Data {
         let url = request.url?.absoluteString ?? "-"
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard status < 400 else {
-                let message = serverMessage(from: data)
-                AppLog.error("HTTP \(status) \(url)\(message.map { " · \($0)" } ?? "")")
-                throw HTTPError.badStatus(code: status, message: message)
+        var attempt = 0
+
+        while true {
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if status >= 400 {
+                    let message = serverMessage(from: data)
+                    if attempt < retries, status == 429 || status >= 500 {
+                        attempt += 1
+                        try? await Task.sleep(nanoseconds: UInt64(attempt) * 400_000_000)
+                        continue
+                    }
+                    AppLog.error("HTTP \(status) \(url)\(message.map { " · \($0)" } ?? "")")
+                    throw HTTPError.badStatus(code: status, message: message)
+                }
+                return data
+            } catch let error as HTTPError {
+                throw error
+            } catch {
+                if attempt < retries, !(error is CancellationError) {
+                    attempt += 1
+                    try? await Task.sleep(nanoseconds: UInt64(attempt) * 400_000_000)
+                    continue
+                }
+                AppLog.error("HTTP 失败 \(url)：\(error.localizedDescription)")
+                throw error
             }
-            return data
-        } catch let error as HTTPError {
-            throw error
-        } catch {
-            AppLog.error("HTTP 失败 \(url)：\(error.localizedDescription)")
-            throw error
         }
     }
 
