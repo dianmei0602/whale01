@@ -14,7 +14,7 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $router.tab) {
             AssistantView()
-                .tabItem { Label("对话", systemImage: "bubble.left.and.bubble.right.fill") }
+                .tabItem { Label("鲸鱼", systemImage: "bubble.left.and.bubble.right.fill") }
                 .tag(AppTab.assistant)
 
             DashboardView()

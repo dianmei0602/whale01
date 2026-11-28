@@ -8,6 +8,7 @@ struct AssistantView: View {
     @Environment(DiaryStore.self) private var diary
 
     @Environment(AssistantViewModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var bridge = CommandBridge.shared
     @State private var input = ""
     @State private var showVoice = false
@@ -181,6 +182,15 @@ struct AssistantView: View {
                 .onChange(of: model.isThinking) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.toolNote) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: model.streamingText) { _, _ in scrollToBottom(proxy) }
+                .onChange(of: model.activeConversationID) { _, _ in jumpToBottom(proxy) }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { jumpToBottom(proxy) }
+                }
+                .task {
+                    // 等布局稳定再跳：恢复的对话第一次显示时容易停在最上面
+                    try? await Task.sleep(nanoseconds: 120_000_000)
+                    jumpToBottom(proxy)
+                }
             }
             .background(chatBackground)
             .environment(\.openURL, OpenURLAction { url in
@@ -777,6 +787,11 @@ struct AssistantView: View {
         withAnimation(.easeOut(duration: 0.2)) {
             proxy.scrollTo("bottom", anchor: .bottom)
         }
+    }
+
+    /// 打开页面、切回前台或换会话时直接跳到底，不做动画
+    private func jumpToBottom(_ proxy: ScrollViewProxy) {
+        proxy.scrollTo("bottom", anchor: .bottom)
     }
 
     private func timeText(_ date: Date) -> String {
