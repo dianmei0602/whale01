@@ -17,7 +17,7 @@ struct AssistantView: View {
     @State private var showBackgroundSheet = false
     @State private var showHistory = false
     @State private var showCapabilities = false
-    @FocusState private var inputFocused: Bool
+    @State private var inputFocused = false
     /// 用户是不是正停在最新一条附近；回前台时据此决定要不要跳底
     @State private var isNearBottom = true
     @State private var speaker = SpeechSpeaker()
@@ -767,13 +767,24 @@ struct AssistantView: View {
 
             HStack(alignment: .bottom, spacing: Space.s) {
                 HStack(alignment: .bottom, spacing: 2) {
-                    TextField("说点什么…", text: $input, axis: .vertical)
-                        .font(.gmBody)
-                        .lineLimit(1...4)
-                        .focused($inputFocused)
-                        .padding(.leading, Space.m)
-                        .padding(.vertical, Space.s + 2)
-                        .disabled(!hasKey)
+                    ZStack(alignment: .topLeading) {
+                        if input.isEmpty {
+                            Text("说点什么…")
+                                .font(.gmBody)
+                                .foregroundStyle(hasKey ? Theme.tertiaryText : Theme.tertiaryText.opacity(0.6))
+                                .padding(.top, 8)
+                                .allowsHitTesting(false)
+                        }
+
+                        GrowingTextView(
+                            text: $input,
+                            isFocused: $inputFocused,
+                            isEditable: hasKey,
+                            onSubmit: submitInput
+                        )
+                        .frame(minHeight: 36)
+                    }
+                    .padding(.leading, Space.m)
 
                     Button {
                         speaker.stop()
@@ -795,16 +806,10 @@ struct AssistantView: View {
                         .fill(Theme.cardHigh)
                 )
 
-                // 右侧只留一个按钮：平时是「+」，有文字就变发送，生成中是停止
+                // 右侧只留「+」：有文字时回车直接发送
                 if model.isThinking {
                     InputIconButton(systemName: "stop.fill") {
                         stopGenerating()
-                    }
-                } else if canSend {
-                    InputIconButton(systemName: "arrow.up", filled: true) {
-                        let text = input
-                        input = ""
-                        send(text)
                     }
                 } else {
                     InputIconButton(systemName: "plus", isEnabled: hasKey) {
@@ -820,6 +825,14 @@ struct AssistantView: View {
     }
 
     // MARK: - 动作
+
+    /// 回车或键盘上的发送：把输入框里的文字交出去
+    private func submitInput() {
+        guard canSend else { return }
+        let text = input
+        input = ""
+        send(text)
+    }
 
     private func send(_ text: String) {
         sendTask?.cancel()
