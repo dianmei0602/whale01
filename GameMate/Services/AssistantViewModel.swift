@@ -18,6 +18,17 @@ final class AssistantViewModel {
     /// 流式回复正在逐字出现的内容
     var streamingText: String = ""
 
+    /// 写操作等用户点「允许」时挂在这
+    struct PendingAction: Identifiable {
+        let id = UUID()
+        let prompt: String
+    }
+
+    var pendingAction: PendingAction?
+    private var confirmationContinuation: CheckedContinuation<Bool, Never>?
+    /// 这一轮里被拒绝过的调用，防止模型换个说法反复弹卡片
+    private var deniedCalls: Set<String> = []
+
     private var history: [[String: Any]] = []
     /// 当前这一轮在 history 里的起点，裁剪上下文时不能被裁掉
     private var turnStart = 0
@@ -148,11 +159,20 @@ final class AssistantViewModel {
     }
 
     func clear() {
+        confirmPendingAction(false)
         messages = []
         history = []
         errorMessage = nil
         toolNote = nil
         try? FileManager.default.removeItem(at: chatFileURL)
+    }
+
+    /// 写操作卡上的「允许 / 取消」
+    func confirmPendingAction(_ approved: Bool) {
+        guard let continuation = confirmationContinuation else { return }
+        confirmationContinuation = nil
+        pendingAction = nil
+        continuation.resume(returning: approved)
     }
 
     func send(
@@ -174,6 +194,7 @@ final class AssistantViewModel {
         errorMessage = nil
         SourceRegistry.reset()
         PlaceRegistry.reset()
+        deniedCalls.removeAll()
         contextSnapshot = AssistantContext.snapshot(todos: todos, diary: diary)
         personaNote = personaInstruction(settings)
         turnStart = history.count
@@ -211,15 +232,9 @@ final class AssistantViewModel {
                 }
 
                 history.append(toolCallMessage(reply.toolCalls))
+                let context = ToolContext(settings: settings, todos: todos, diary: diary)
                 for call in reply.toolCalls {
-                    toolNote = note(for: call.name)
-                    let result = await AssistantToolbox.execute(
-                        name: call.name,
-                        arguments: call.arguments,
-                        settings: settings,
-                        todos: todos,
-                        diary: diary
-                    )
+                    let result = await perform(call, context: context)
                     history.append([
                         "role": "tool",
                         "tool_call_id": call.id,
@@ -265,6 +280,50 @@ final class AssistantViewModel {
     }
 
     // MARK: - 内部
+
+    /// 执行一个工具调用：按注册表找工具，写操作先问一句，再统一走超时和重试
+    private func perform(_ call: DeepSeekReply.ToolCall, context: ToolContext) async -> String {
+        let arguments = (try? JSONSerialization.jsonObject(with: Data(call.arguments.utf8))) as? [String: Any] ?? [:]
+
+        guard let tool = AssistantToolbox.tool(named: call.name) else {
+            return ToolRunner.errorJSON(tool: call.name, message: "没有这个工具")
+        }
+
+        let signature = "\(call.name)|\(call.arguments)"
+        guard !deniedCalls.contains(signature) else {
+            return ToolRunner.errorJSON(tool: call.name, message: "用户已经拒绝过这次操作，不要重试")
+        }
+
+        if tool.access == .write, let prompt = tool.confirmationText(for: arguments) {
+            toolNote = "等你确认…"
+            let approved = await askConfirmation(prompt)
+            toolNote = nil
+            guard approved else {
+                deniedCalls.insert(signature)
+                return ToolRunner.errorJSON(tool: call.name, message: "用户拒绝了这次操作，不要重试")
+            }
+        }
+
+        toolNote = note(for: call.name)
+        defer { toolNote = nil }
+        return await ToolRunner.run(tool, arguments: arguments, context: context)
+    }
+
+    /// 挂起这一轮，等界面上的按钮把结果送回来；用户中途停止时按拒绝处理
+    private func askConfirmation(_ prompt: String) async -> Bool {
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                confirmationContinuation = continuation
+                pendingAction = PendingAction(prompt: prompt)
+                // 取消可能发生在挂上之前，这里补一刀，避免这一轮永远等下去
+                if Task.isCancelled {
+                    confirmPendingAction(false)
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in self.confirmPendingAction(false) }
+        }
+    }
 
     /// 文字在前，地图卡和来源按工具执行顺序跟在后面；顺序就是界面上从上到下的顺序
     private func parts(text: String) -> [ChatMessagePart] {

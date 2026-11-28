@@ -464,8 +464,52 @@ struct AssistantView: View {
         .padding(.top, Space.xs)
     }
 
+    /// 写操作要问一句：允许才执行，取消就当作没做过
+    private func confirmationCard(_ pending: AssistantViewModel.PendingAction) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .top, spacing: Space.s) {
+                Image(systemName: "hand.raised.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.top, 2)
+
+                Text(pending.prompt)
+                    .font(.gmBody)
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: Space.s) {
+                Spacer(minLength: 0)
+
+                Button("取消") {
+                    model.confirmPendingAction(false)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button("允许") {
+                    model.confirmPendingAction(true)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .tint(Theme.accent)
+            }
+        }
+        .padding(Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, Space.s)
+        .padding(.top, Space.s)
+    }
+
     private var inputBar: some View {
         VStack(spacing: 0) {
+            if let pending = model.pendingAction {
+                confirmationCard(pending)
+            }
+
             if let error = model.errorMessage {
                 Text(error)
                     .font(.gmMeta)

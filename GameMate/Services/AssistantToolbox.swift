@@ -4,7 +4,7 @@ import MapKit
 
 @MainActor
 enum AssistantToolbox {
-    static var specs: [[String: Any]] {
+    private static var specList: [[String: Any]] {
         [
             function(
                 name: "get_weather",
@@ -98,33 +98,95 @@ enum AssistantToolbox {
         ]
     }
 
-    static func execute(name: String, arguments: String, settings: SettingsStore, todos: TodoStore, diary: DiaryStore) async -> String {
-        let parsed = (try? JSONSerialization.jsonObject(with: Data(arguments.utf8))) as? [String: Any] ?? [:]
+    /// 工具注册表：加一个工具只在这里加一条，描述、权限、执行体放在一起
+    static let all: [AssistantTool] = [
+        AssistantTool(
+            name: "get_weather",
+            access: .read,
+            spec: spec(named: "get_weather"),
+            confirmation: nil,
+            run: { args, context in await weather(args, settings: context.settings) }
+        ),
+        AssistantTool(
+            name: "get_my_location",
+            access: .read,
+            spec: spec(named: "get_my_location"),
+            confirmation: nil,
+            run: { _, _ in await location() }
+        ),
+        AssistantTool(
+            name: "search_nearby",
+            access: .read,
+            spec: spec(named: "search_nearby"),
+            confirmation: nil,
+            run: { args, _ in await nearby(args) }
+        ),
+        AssistantTool(
+            name: "get_news",
+            access: .read,
+            spec: spec(named: "get_news"),
+            confirmation: nil,
+            run: { args, context in await news(args, settings: context.settings) }
+        ),
+        AssistantTool(
+            name: "get_rankings",
+            access: .read,
+            spec: spec(named: "get_rankings"),
+            confirmation: nil,
+            run: { args, context in await rankings(args, settings: context.settings) }
+        ),
+        AssistantTool(
+            name: "web_search",
+            access: .read,
+            spec: spec(named: "web_search"),
+            confirmation: nil,
+            run: { args, _ in await webSearch(args) }
+        ),
+        AssistantTool(
+            name: "fetch_url",
+            access: .read,
+            spec: spec(named: "fetch_url"),
+            confirmation: nil,
+            run: { args, _ in await fetchURL(args) }
+        ),
+        AssistantTool(
+            name: "remember",
+            access: .read,
+            spec: spec(named: "remember"),
+            confirmation: nil,
+            run: { args, _ in remember(args) }
+        ),
+        AssistantTool(
+            name: "manage_todos",
+            access: .write,
+            spec: spec(named: "manage_todos"),
+            confirmation: { args in
+                guard (args["action"] as? String) == "add" else { return nil }
+                let title = (args["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                return title.isEmpty ? nil : "要加一条待办「\(title)」吗？"
+            },
+            run: { args, context in manageTodos(args, todos: context.todos) }
+        ),
+        AssistantTool(
+            name: "read_diary",
+            access: .read,
+            spec: spec(named: "read_diary"),
+            confirmation: nil,
+            run: { args, context in readDiary(args, diary: context.diary) }
+        )
+    ]
 
-        switch name {
-        case "get_weather":
-            return await weather(parsed, settings: settings)
-        case "get_my_location":
-            return await location()
-        case "search_nearby":
-            return await nearby(parsed)
-        case "get_news":
-            return await news(parsed, settings: settings)
-        case "get_rankings":
-            return await rankings(parsed, settings: settings)
-        case "web_search":
-            return await webSearch(parsed)
-        case "fetch_url":
-            return await fetchURL(parsed)
-        case "remember":
-            return remember(parsed)
-        case "manage_todos":
-            return manageTodos(parsed, todos: todos)
-        case "read_diary":
-            return readDiary(parsed, diary: diary)
-        default:
-            return json(["error": "未知工具 \(name)"])
-        }
+    static var specs: [[String: Any]] { specList }
+
+    static func tool(named name: String) -> AssistantTool? {
+        all.first { $0.name == name }
+    }
+
+    /// 工具描述还是从上面那张表里取，避免两处维护
+    private static func spec(named name: String) -> [String: Any] {
+        specList.first { spec in
+            (spec["function"] as? [String: Any])?["name"] as? String == name
+        } ?? [:]
     }
 
     // MARK: - 工具实现
