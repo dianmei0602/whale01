@@ -6,6 +6,7 @@ struct DailyQuote: Identifiable, Hashable {
         case caution = "警世"
         case statecraft = "治国"
         case cultivation = "修身"
+        case world = "海外"
 
         var id: String { rawValue }
     }
@@ -227,6 +228,54 @@ enum DailyQuotes {
         DailyQuote(text: "不患寡而患不均，不患贫而患不安。", source: "《论语·季氏》", category: .statecraft),
         DailyQuote(text: "治大国若烹小鲜。", source: "《道德经·第六十章》", category: .statecraft),
         DailyQuote(text: "民之难治，以其上之有为。", source: "《道德经·第七十五章》", category: .statecraft),
-        DailyQuote(text: "与时迁移，应物变化。", source: "《史记·太史公自序》", category: .statecraft)
+        DailyQuote(text: "与时迁移，应物变化。", source: "《史记·太史公自序》", category: .statecraft),
+
+        // 海外 · 经典与哲思
+        DailyQuote(text: "未经省察的人生不值得过。", source: "苏格拉底《申辩篇》", category: .world),
+        DailyQuote(text: "我唯一知道的，就是我一无所知。", source: "苏格拉底", category: .world),
+        DailyQuote(text: "良好的开端是成功的一半。", source: "柏拉图", category: .world),
+        DailyQuote(text: "求知是所有人的本性。", source: "亚里士多德《形而上学》", category: .world),
+        DailyQuote(text: "吾爱吾师，吾更爱真理。", source: "亚里士多德", category: .world),
+        DailyQuote(text: "不要浪费你的余生去猜想别人怎么想。", source: "马可·奥勒留《沉思录》", category: .world),
+        DailyQuote(text: "人生并不短促，是我们把它弄短了。", source: "塞内加《论生命之短暂》", category: .world),
+        DailyQuote(text: "让我们困扰的不是事情本身，而是我们对事情的看法。", source: "爱比克泰德《手册》", category: .world),
+        DailyQuote(text: "知识就是力量。", source: "培根", category: .world),
+        DailyQuote(text: "读书使人充实，讨论使人机敏，笔记使人准确。", source: "培根《论读书》", category: .world),
+        DailyQuote(text: "我知道什么呢？", source: "蒙田《随笔集》", category: .world),
+        DailyQuote(text: "我思故我在。", source: "笛卡尔《第一哲学沉思集》", category: .world),
+        DailyQuote(text: "人是一根会思想的芦苇。", source: "帕斯卡《思想录》", category: .world),
+        DailyQuote(text: "有两样东西越思考越觉神奇：头顶的星空与心中的道德律。", source: "康德《实践理性批判》", category: .world),
+        DailyQuote(text: "人生而自由，却无往不在枷锁之中。", source: "卢梭《社会契约论》", category: .world),
+        DailyQuote(text: "不笑，不哭，也不诅咒，而是要理解。", source: "斯宾诺莎《政治论》", category: .world),
+        DailyQuote(text: "凡不可说的，必须保持沉默。", source: "维特根斯坦《逻辑哲学论》", category: .world),
+        DailyQuote(text: "人只要努力，就难免迷误。", source: "歌德《浮士德》", category: .world),
+        DailyQuote(text: "读一本好书，就像和一个高尚的人谈话。", source: "歌德", category: .world),
+        DailyQuote(text: "凡是过往，皆为序章。", source: "莎士比亚《暴风雨》", category: .world),
+        DailyQuote(text: "简洁是智慧的灵魂，冗长是肤浅的藻饰。", source: "莎士比亚《哈姆雷特》", category: .world),
+        DailyQuote(text: "世界上最宽阔的是海洋，比海洋更宽阔的是天空，比天空更宽阔的是人的心灵。", source: "雨果《悲惨世界》", category: .world),
+        DailyQuote(text: "人类的全部智慧就包含在这两个词里：等待和希望。", source: "大仲马《基督山伯爵》", category: .world),
+        DailyQuote(text: "幸福的家庭都是相似的，不幸的家庭各有各的不幸。", source: "托尔斯泰《安娜·卡列尼娜》", category: .world),
+        DailyQuote(text: "美将拯救世界。", source: "陀思妥耶夫斯基《白痴》", category: .world),
+        DailyQuote(text: "那些杀不死我的，使我更强大。", source: "尼采《偶像的黄昏》", category: .world),
+        DailyQuote(text: "一个人知道自己为什么而活，就可以忍受任何一种生活。", source: "尼采《偶像的黄昏》", category: .world),
+        DailyQuote(text: "世上只有一种英雄主义，就是认清生活的真相后依然热爱生活。", source: "罗曼·罗兰《米开朗基罗传》", category: .world),
+        DailyQuote(text: "在冬天的正中心，我终于发现，我身上有一个不可战胜的夏天。", source: "加缪《夏天》", category: .world),
+        DailyQuote(text: "一本书必须是劈开我们内心冰封大海的斧头。", source: "卡夫卡", category: .world),
+        DailyQuote(text: "一个人可以被毁灭，但不能被打败。", source: "海明威《老人与海》", category: .world),
+        DailyQuote(text: "真正重要的东西，用眼睛是看不见的。", source: "圣埃克苏佩里《小王子》", category: .world),
+        DailyQuote(text: "大多数人过着平静的绝望生活。", source: "梭罗《瓦尔登湖》", category: .world),
+        DailyQuote(text: "自信是成功的第一秘诀。", source: "爱默生", category: .world),
+        DailyQuote(text: "时间就是金钱。", source: "富兰克林", category: .world),
+        DailyQuote(text: "想象力比知识更重要。", source: "爱因斯坦", category: .world),
+        DailyQuote(text: "成功不是终点，失败并非末日，重要的是继续前行。", source: "丘吉尔", category: .world),
+        DailyQuote(text: "生如夏花之绚烂，死如秋叶之静美。", source: "泰戈尔《飞鸟集》", category: .world),
+        DailyQuote(text: "天空没有留下鸟的痕迹，但我已飞过。", source: "泰戈尔《飞鸟集》", category: .world),
+        DailyQuote(text: "你的孩子不是你的孩子，他们是生命对于自身渴望的儿女。", source: "纪伯伦《先知》", category: .world),
+        DailyQuote(text: "教育是改变世界最强大的武器。", source: "曼德拉", category: .world),
+        DailyQuote(text: "以眼还眼，世界只会更盲目。", source: "甘地", category: .world),
+        DailyQuote(text: "如果一个人不知道他出生之前的历史，他就永远是个孩子。", source: "西塞罗", category: .world),
+        DailyQuote(text: "战争是政治的延续。", source: "克劳塞维茨《战争论》", category: .statecraft),
+        DailyQuote(text: "我们的晚餐并非来自屠夫、酿酒师和面包师的恩惠，而是来自他们对自身利益的关切。", source: "亚当·斯密《国富论》", category: .statecraft),
+        DailyQuote(text: "骄傲在败坏以先，狂心在跌倒之前。", source: "《箴言》", category: .caution)
     ]
 }

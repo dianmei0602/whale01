@@ -318,13 +318,13 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - 每日醍醐灌顶
+    // MARK: - 醍醐灌顶
 
     private var dailySection: some View {
         let quote = DailyQuotes.quote(slot: selectedSlot)
 
         return SectionBox(
-            "每日醍醐灌顶",
+            "醍醐灌顶",
             note: "下一次 \(clockText(DailyQuotes.nextChange())) 更换",
             actionTitle: "文库",
             action: { sheet = .library }

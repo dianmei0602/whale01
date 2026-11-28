@@ -66,7 +66,7 @@ struct AssistantView: View {
                             .frame(height: 1)
                             .id("bottom")
                     }
-                    .padding(.horizontal, Space.l)
+                    .padding(.horizontal, Space.s)
                     .padding(.vertical, Space.m)
                 }
                 .scrollIndicators(.hidden)
@@ -282,7 +282,7 @@ struct AssistantView: View {
                 .lineSpacing(3)
                 .foregroundStyle(isUser ? Color.white : Theme.textPrimary)
                 .multilineTextAlignment(.leading)
-                .padding(.horizontal, Space.m + 2)
+                .padding(.horizontal, Space.s + 4)
                 .padding(.vertical, Space.s + 2)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -344,7 +344,7 @@ struct AssistantView: View {
                 .lineSpacing(3)
                 .foregroundStyle(Theme.textPrimary)
                 .multilineTextAlignment(.leading)
-                .padding(.horizontal, Space.m + 2)
+                .padding(.horizontal, Space.s + 4)
                 .padding(.vertical, Space.s + 2)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -464,7 +464,7 @@ struct AssistantView: View {
                     .font(.gmMeta)
                     .foregroundStyle(.orange)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Space.l)
+                    .padding(.horizontal, Space.s)
                     .padding(.top, Space.s)
             }
 
@@ -501,7 +501,7 @@ struct AssistantView: View {
                     }
                 }
             }
-            .padding(.horizontal, Space.m)
+            .padding(.horizontal, Space.s)
             .padding(.vertical, Space.s)
         }
         .background(Theme.card)
