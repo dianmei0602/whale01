@@ -13,6 +13,8 @@ enum DailyBriefs {
         center.removePendingNotificationRequests(withIdentifiers: [morningID, eveningID])
 
         guard settings.morningBrief || settings.eveningBrief else { return }
+        // 用户说了今天别打扰，通知也一起停
+        guard !ProactiveBrief.isMutedToday() else { return }
 
         let status = await authorizationStatus(center)
         var allowed = status == .authorized || status == .provisional

@@ -231,6 +231,7 @@ final class AssistantViewModel {
     /// 打开 App 时如果正赶上早上或晚上，它主动说一句
     func deliverBriefIfDue(todos: TodoStore, diary: DiaryStore) async {
         guard !isThinking, !isBriefing, !ProactiveBrief.isSuppressedForAutomation else { return }
+        guard !ProactiveBrief.isMutedToday() else { return }
         guard let slot = ProactiveBrief.dueSlot(), !ProactiveBrief.hasDelivered(slot) else { return }
 
         isBriefing = true
@@ -428,7 +429,8 @@ final class AssistantViewModel {
             streamBuffer = ""
             let message = (error as? DeepSeekError)?.errorDescription ?? FriendlyError.text(error)
             errorMessage = message
-            messages.append(ChatMessage(role: .assistant, text: "抱歉，出了点问题：\(message)"))
+            // 已经查到的卡片和痕迹不该因为最后一步失败就消失
+            messages.append(ChatMessage(role: .assistant, parts: parts(text: "抱歉，出了点问题：\(message)")))
             saveChat()
         }
     }

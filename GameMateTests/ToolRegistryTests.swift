@@ -12,6 +12,17 @@ final class ToolRegistryTests: XCTestCase {
         XCTAssertTrue(names.contains("manage_todos"))
     }
 
+    /// 注册表里的每个工具都必须出现在发给模型的描述里，
+    /// 否则它能执行但模型不知道它存在
+    func testEveryRegisteredToolIsAdvertised() {
+        let advertised = AssistantToolbox.specs.compactMap { spec in
+            (spec["function"] as? [String: Any])?["name"] as? String
+        }
+
+        XCTAssertEqual(Set(advertised), Set(AssistantToolbox.all.map(\.name)))
+        XCTAssertEqual(advertised.count, AssistantToolbox.all.count)
+    }
+
     /// 第三层补的工具都要真的进注册表，否则模型看不到
     func testActionToolsAreRegistered() {
         for name in ["get_stock", "manage_position", "write_diary", "update_todo", "control_music", "open_screen"] {

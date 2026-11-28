@@ -85,6 +85,19 @@ struct AssistantView: View {
                 } label: {
                     Label("新对话", systemImage: "square.and.pencil")
                 }
+                if ProactiveBrief.isMutedToday() {
+                    Button {
+                        ProactiveBrief.unmute()
+                    } label: {
+                        Label("恢复今天的提醒", systemImage: "bell")
+                    }
+                } else {
+                    Button {
+                        ProactiveBrief.muteToday()
+                    } label: {
+                        Label("今天别打扰", systemImage: "moon.zzz")
+                    }
+                }
                 Divider()
                 ShareLink(item: exportText) {
                     Label("导出对话", systemImage: "square.and.arrow.down")

@@ -10,6 +10,20 @@ enum ProactiveBrief {
     }
 
     private static let storageKey = "assistant.lastBrief"
+    private static let muteKey = "assistant.briefMuteDay"
+
+    /// 「今天别打扰」：只压今天，明天自动恢复
+    static func isMutedToday(now: Date = Date()) -> Bool {
+        UserDefaults.standard.string(forKey: muteKey) == dayToken(now)
+    }
+
+    static func muteToday(now: Date = Date()) {
+        UserDefaults.standard.set(dayToken(now), forKey: muteKey)
+    }
+
+    static func unmute() {
+        UserDefaults.standard.removeObject(forKey: muteKey)
+    }
 
     /// 只在合理的时间段里主动说话：太晚或中午都不打扰
     static func dueSlot(now: Date = Date()) -> Slot? {
@@ -63,8 +77,12 @@ enum ProactiveBrief {
     }
 
     private static func token(_ slot: Slot, _ now: Date) -> String {
+        "\(dayToken(now))-\(slot.rawValue)"
+    }
+
+    private static func dayToken(_ now: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
-        return "\(formatter.string(from: now))-\(slot.rawValue)"
+        return formatter.string(from: now)
     }
 }

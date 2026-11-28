@@ -32,4 +32,21 @@ final class ProactiveBriefTests: XCTestCase {
 
         ProactiveBrief.resetDelivery()
     }
+
+    /// 「今天别打扰」只管今天，明天自动恢复
+    func testMuteOnlyAppliesToToday() {
+        ProactiveBrief.unmute()
+
+        let morning = time(hour: 8)
+        XCTAssertFalse(ProactiveBrief.isMutedToday(now: morning))
+
+        ProactiveBrief.muteToday(now: morning)
+        XCTAssertTrue(ProactiveBrief.isMutedToday(now: morning))
+
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: morning) ?? morning
+        XCTAssertFalse(ProactiveBrief.isMutedToday(now: tomorrow))
+
+        ProactiveBrief.unmute()
+        XCTAssertFalse(ProactiveBrief.isMutedToday(now: morning))
+    }
 }

@@ -183,7 +183,9 @@ enum AssistantToolbox {
         )
     ] + AssistantActionTools.all
 
-    static var specs: [[String: Any]] { specList }
+    /// 发给模型的工具描述：注册表里有什么就发什么，
+    /// 否则新加的工具虽然能执行，模型却根本不知道它存在
+    static var specs: [[String: Any]] { all.map(\.spec) }
 
     static func tool(named name: String) -> AssistantTool? {
         all.first { $0.name == name }
