@@ -249,7 +249,7 @@ final class AssistantViewModel {
     }
 
     /// 打开 App 时如果正赶上早上或晚上，它主动说一句
-    func deliverBriefIfDue(todos: TodoStore, diary: DiaryStore) async {
+    func deliverBriefIfDue(todos: TodoStore, diary: DiaryStore, settings: SettingsStore) async {
         guard !isThinking, !isBriefing, !ProactiveBrief.isSuppressedForAutomation else { return }
         guard !ProactiveBrief.isMutedToday() else { return }
         guard let slot = ProactiveBrief.dueSlot(

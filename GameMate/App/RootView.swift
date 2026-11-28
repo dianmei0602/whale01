@@ -41,7 +41,7 @@ struct RootView: View {
             // 先排通知：简报要等模型，不能让它拖住通知
             await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
             // 主动消息跟着 App 走，不再依赖用户点开对话页
-            await assistant.deliverBriefIfDue(todos: todos, diary: diary)
+            await assistant.deliverBriefIfDue(todos: todos, diary: diary, settings: settings)
         }
         .onChange(of: bridge.pending) { _, _ in
             routePendingCommand()
@@ -50,7 +50,7 @@ struct RootView: View {
             guard phase == .active else { return }
             Task {
                 await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
-                await assistant.deliverBriefIfDue(todos: todos, diary: diary)
+                await assistant.deliverBriefIfDue(todos: todos, diary: diary, settings: settings)
             }
         }
     }
