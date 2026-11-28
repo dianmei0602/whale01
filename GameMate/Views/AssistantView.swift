@@ -8,6 +8,7 @@ struct AssistantView: View {
     @Environment(DiaryStore.self) private var diary
 
     @State private var model = AssistantViewModel()
+    @State private var bridge = CommandBridge.shared
     @State private var input = ""
     @State private var showVoice = false
     @State private var reading: ReadingLink?
@@ -31,6 +32,18 @@ struct AssistantView: View {
 
         let sources = model.messages.last(where: { $0.role == .assistant })?.sources.count ?? 0
         return sources > 0 ? "在线 · 刚查过 \(sources) 个来源" : "在线"
+    }
+
+    /// 快捷指令带来的问题：有 Key 直接问，没 Key 先放进输入框，别把用户的话弄丢
+    private func consumePendingQuestion() {
+        guard case .ask(let text)? = bridge.pending else { return }
+        bridge.pending = nil
+
+        guard hasKey else {
+            input = text
+            return
+        }
+        send(text)
     }
 
     /// 顶部一行：名字和状态靠左，菜单靠右。比系统导航栏矮，也更像聊天工具
@@ -179,6 +192,7 @@ struct AssistantView: View {
         .task {
             hasKey = model.hasAPIKey
             await model.deliverBriefIfDue(todos: todos, diary: diary)
+            consumePendingQuestion()
             // CI 端到端测试用：带 -askAssistant 时自动问一句。
             // 用「最后一条不是同一句」判断，而不是 messages.isEmpty——
             // 对话会从磁盘恢复，用 isEmpty 会让第二次启动问不出去
@@ -187,6 +201,9 @@ struct AssistantView: View {
                model.messages.last?.text != question {
                 send(question)
             }
+        }
+        .onChange(of: bridge.pending) { _, _ in
+            consumePendingQuestion()
         }
         .onChange(of: showSettings) { _, presented in
             if !presented { hasKey = model.hasAPIKey }

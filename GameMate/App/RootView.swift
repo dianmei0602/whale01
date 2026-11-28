@@ -3,6 +3,7 @@ import Foundation
 
 struct RootView: View {
     @State private var router = AppRouter.shared
+    @State private var bridge = CommandBridge.shared
 
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
@@ -32,11 +33,39 @@ struct RootView: View {
         .tint(Theme.accent)
         .sensoryFeedback(.selection, trigger: router.tab)
         .task {
+            routePendingCommand()
             await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
+        }
+        .onChange(of: bridge.pending) { _, _ in
+            routePendingCommand()
         }
         .onChange(of: scenePhase, initial: false) { _, phase in
             guard phase == .active else { return }
             Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
+        }
+    }
+
+    /// 快捷指令递进来的命令：待办在这里直接写，问题切到对话页交给 AssistantView
+    private func routePendingCommand() {
+        guard let command = bridge.pending else { return }
+
+        switch command {
+        case .ask:
+            router.tab = .assistant
+
+        case .addTodo(let title, let due):
+            bridge.pending = nil
+
+            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return }
+
+            var item = TodoItem()
+            item.title = trimmed
+            if let due, let date = NaturalDate.parse(due) {
+                item.dueDate = date
+            }
+            todos.add(item)
+            router.tab = .notes
         }
     }
 }

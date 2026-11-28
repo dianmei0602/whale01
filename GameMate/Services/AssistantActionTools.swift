@@ -170,7 +170,7 @@ enum AssistantActionTools {
                         "description": "complete 完成，reschedule 改时间，delete 删除"
                     ] as [String: Any],
                     "query": ["type": "string", "description": "待办标题里的关键词，能唯一定位就行"] as [String: Any],
-                    "due": ["type": "string", "description": "reschedule 时填新时间，格式 2026-11-29 20:00"] as [String: Any]
+                    "due": ["type": "string", "description": "reschedule 时填新时间，自然语言也行：明天下午三点、周五、2026-11-29 20:00"] as [String: Any]
                 ],
                 required: ["action", "query"]
             ),
@@ -208,8 +208,9 @@ enum AssistantActionTools {
             return json(["completed": item.title])
 
         case "reschedule":
-            guard let raw = args["due"] as? String, let date = parseDue(raw) else {
-                return json(["error": "时间要写成 2026-11-29 20:00 这样"])
+            guard let raw = args["due"] as? String,
+                  let date = NaturalDate.parse(raw) else {
+                return json(["error": "没看懂这个时间，换个说法试试，比如「明天下午三点」"])
             }
             var updated = item
             updated.dueDate = date
@@ -232,19 +233,6 @@ enum AssistantActionTools {
         default:
             return json(["error": "action 只能是 complete / reschedule / delete"])
         }
-    }
-
-    private static func parseDue(_ raw: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.timeZone = .current
-        for template in ["yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd"] {
-            formatter.dateFormat = template
-            if let date = formatter.date(from: raw.trimmingCharacters(in: .whitespaces)) {
-                return date
-            }
-        }
-        return nil
     }
 
     private static func dayTime(_ date: Date) -> String {

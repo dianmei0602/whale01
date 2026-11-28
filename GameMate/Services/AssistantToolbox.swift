@@ -81,10 +81,11 @@ enum AssistantToolbox {
             ),
             function(
                 name: "manage_todos",
-                description: "查看用户的待办列表，或新增一条待办。",
+                description: "查看用户的待办列表，或新增一条待办（可以带截止时间）。",
                 properties: [
                     "action": ["type": "string", "enum": ["list", "add"]] as [String: Any],
-                    "title": ["type": "string", "description": "新增时必填，待办内容"] as [String: Any]
+                    "title": ["type": "string", "description": "新增时必填，待办内容"] as [String: Any],
+                    "due": ["type": "string", "description": "新增时的截止时间，自然语言也行：明天下午三点、周五、2026-11-29 20:00"] as [String: Any]
                 ],
                 required: ["action"]
             ),
@@ -164,7 +165,12 @@ enum AssistantToolbox {
             confirmation: { args in
                 guard (args["action"] as? String) == "add" else { return nil }
                 let title = (args["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                return title.isEmpty ? nil : "要加一条待办「\(title)」吗？"
+                guard !title.isEmpty else { return nil }
+
+                if let raw = args["due"] as? String, let date = NaturalDate.parse(raw) {
+                    return "要加一条待办「\(title)」（\(Format.relative(date))）吗？"
+                }
+                return "要加一条待办「\(title)」吗？"
             },
             run: { args, context in manageTodos(args, todos: context.todos) }
         ),
@@ -652,11 +658,31 @@ enum AssistantToolbox {
         if action == "add" {
             let title = ((args["title"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { return json(["error": "缺少待办内容"]) }
+
             var item = TodoItem()
             item.title = title
+
+            var warning: String?
+            if let raw = (args["due"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+                if let date = NaturalDate.parse(raw) {
+                    item.dueDate = date
+                } else {
+                    warning = "没看懂时间「\(raw)」，先按不限时间记下了"
+                }
+            }
+
             todos.add(item)
-            CardRegistry.add(.todo(TodoCard(title: title, detail: nil, state: .added)))
-            return json(["added": title, "active_count": todos.active.count])
+            CardRegistry.add(.todo(TodoCard(
+                title: title,
+                detail: item.dueDate.map { Format.relative($0) },
+                state: .added
+            )))
+
+            var payload: [String: Any] = ["added": title, "active_count": todos.active.count]
+            if let warning {
+                payload["warning"] = warning
+            }
+            return json(payload)
         }
 
         let items: [[String: Any]] = todos.active.prefix(10).map { item -> [String: Any] in
