@@ -1,0 +1,58 @@
+import XCTest
+@testable import GameMate
+
+final class ChatMessageTests: XCTestCase {
+    private let encoder = JSONEncoder()
+    private let decoder = JSONDecoder()
+
+    /// 老版本只存了 text，读进来要变成一段文字，别把历史丢掉
+    func testLegacyMessageDecodesIntoTextPart() throws {
+        let json = """
+        [{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","role":"user","text":"你好","date":760000000}]
+        """
+        let messages = try decoder.decode([ChatMessage].self, from: Data(json.utf8))
+
+        XCTAssertEqual(messages.count, 1)
+        XCTAssertEqual(messages[0].text, "你好")
+        XCTAssertEqual(messages[0].parts.count, 1)
+        XCTAssertTrue(messages[0].places.isEmpty)
+        XCTAssertTrue(messages[0].sources.isEmpty)
+    }
+
+    /// 卡片跟着消息一起落盘，重启后还能读出来
+    func testPartsRoundTrip() throws {
+        let message = ChatMessage(role: .assistant, parts: [
+            .text("星巴克步行 6 分钟"),
+            .places([
+                ChatPlace(
+                    id: "p1",
+                    name: "星巴克（网商路店）",
+                    address: "网商路 399 号",
+                    latitude: 30.18,
+                    longitude: 120.19,
+                    distanceMeters: 420
+                )
+            ]),
+            .sources([ChatSource(title: "大众点评", url: URL(string: "https://example.com/a")!)])
+        ])
+
+        let data = try encoder.encode([message])
+        let restored = try decoder.decode([ChatMessage].self, from: data)
+
+        XCTAssertEqual(restored.count, 1)
+        XCTAssertEqual(restored[0].text, "星巴克步行 6 分钟")
+        XCTAssertEqual(restored[0].places.first?.name, "星巴克（网商路店）")
+        XCTAssertEqual(restored[0].places.first?.distanceMeters, 420)
+        XCTAssertEqual(restored[0].sources.first?.title, "大众点评")
+    }
+
+    /// 只有文字时不要凭空造出空卡片片段
+    func testTextOnlyMessageHasNoCards() {
+        let message = ChatMessage(role: .assistant, text: "好的")
+
+        XCTAssertEqual(message.parts.count, 1)
+        XCTAssertEqual(message.text, "好的")
+        XCTAssertTrue(message.places.isEmpty)
+        XCTAssertTrue(message.sources.isEmpty)
+    }
+}

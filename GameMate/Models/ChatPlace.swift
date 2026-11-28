@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-struct ChatPlace: Identifiable, Hashable {
+struct ChatPlace: Identifiable, Hashable, Codable {
     let id: String
     let name: String
     let address: String?

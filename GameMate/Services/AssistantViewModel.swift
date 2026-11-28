@@ -14,10 +14,6 @@ final class AssistantViewModel {
     var messages: [ChatMessage] = []
     var isThinking = false
     var errorMessage: String?
-    /// 这一轮回答用到的网页来源
-    var sources: [ChatSource] = []
-    /// 这一轮出现过的地方，聊天里画成地图卡片
-    var places: [ChatPlace] = []
     var toolNote: String?
     /// 流式回复正在逐字出现的内容
     var streamingText: String = ""
@@ -177,9 +173,7 @@ final class AssistantViewModel {
 
         errorMessage = nil
         SourceRegistry.reset()
-        sources = []
         PlaceRegistry.reset()
-        places = []
         contextSnapshot = AssistantContext.snapshot(todos: todos, diary: diary)
         personaNote = personaInstruction(settings)
         turnStart = history.count
@@ -231,7 +225,6 @@ final class AssistantViewModel {
                         "tool_call_id": call.id,
                         "content": result
                     ])
-                    places = PlaceRegistry.items
                 }
                 toolNote = nil
             }
@@ -239,12 +232,11 @@ final class AssistantViewModel {
             toolNote = nil
             isThinking = false
             streamingText = ""
-            sources = SourceRegistry.items
 
             guard let finalText, !finalText.isEmpty else {
                 throw DeepSeekError.emptyReply
             }
-            messages.append(ChatMessage(role: .assistant, text: finalText))
+            messages.append(ChatMessage(role: .assistant, parts: parts(text: finalText)))
             saveChat()
             if speakReply {
                 speaker.speak(finalText)
@@ -257,9 +249,8 @@ final class AssistantViewModel {
             if Task.isCancelled || (error as? URLError)?.code == .cancelled {
                 let partial = streamingText.trimmingCharacters(in: .whitespacesAndNewlines)
                 streamingText = ""
-                sources = SourceRegistry.items
                 if !partial.isEmpty {
-                    messages.append(ChatMessage(role: .assistant, text: partial))
+                    messages.append(ChatMessage(role: .assistant, parts: parts(text: partial)))
                     saveChat()
                 }
                 return
@@ -274,6 +265,23 @@ final class AssistantViewModel {
     }
 
     // MARK: - 内部
+
+    /// 文字在前，地图卡和来源按工具执行顺序跟在后面；顺序就是界面上从上到下的顺序
+    private func parts(text: String) -> [ChatMessagePart] {
+        var parts: [ChatMessagePart] = [.text(text)]
+
+        let places = PlaceRegistry.items
+        if !places.isEmpty {
+            parts.append(.places(places))
+        }
+
+        let sources = SourceRegistry.items
+        if !sources.isEmpty {
+            parts.append(.sources(sources))
+        }
+
+        return parts
+    }
 
     private var requestMessages: [[String: Any]] {
         // 至少要保住当前这一轮：多轮工具调用几张来回就能把 20 条窗口填满，

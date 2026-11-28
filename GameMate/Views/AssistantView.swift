@@ -37,13 +37,7 @@ struct AssistantView: View {
                                 || !Calendar.current.isDate(message.date, inSameDayAs: model.messages[index - 1].date) {
                                 dayDivider(message.date)
                             }
-                            bubble(message)
-
-                            if message.role == .user,
-                               index == lastUserIndex,
-                               !model.places.isEmpty {
-                                PlaceCardView(places: model.places)
-                            }
+                            messageRow(message)
                         }
 
                         if !model.streamingText.isEmpty {
@@ -56,10 +50,6 @@ struct AssistantView: View {
 
                         if model.isThinking && model.streamingText.isEmpty {
                             thinkingRow
-                        }
-
-                        if !model.isThinking && !model.sources.isEmpty {
-                            sourcesCard
                         }
 
                         Color.clear
@@ -255,6 +245,37 @@ struct AssistantView: View {
 
     // MARK: - 消息气泡
 
+    /// 一条消息 = 气泡 + 它自己带的卡片 + 时间。卡片从消息里读，不再问当前这一轮出现过什么
+    private func messageRow(_ message: ChatMessage) -> some View {
+        let isUser = message.role == .user
+        let indent: CGFloat = 50
+
+        return VStack(alignment: isUser ? .trailing : .leading, spacing: Space.s) {
+            bubble(message)
+
+            if !message.places.isEmpty {
+                PlaceCardView(places: message.places)
+                    .padding(.leading, isUser ? 0 : indent)
+            }
+
+            if !message.sources.isEmpty {
+                sourcesCard(message.sources)
+                    .padding(.leading, isUser ? 0 : indent)
+            }
+
+            HStack(spacing: Space.s) {
+                Text(timeText(message.date))
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.tertiaryText)
+
+                if !isUser {
+                    assistantActions(message)
+                }
+            }
+            .padding(isUser ? .trailing : .leading, indent)
+        }
+    }
+
     private func bubble(_ message: ChatMessage) -> some View {
         HStack(alignment: .top, spacing: Space.s) {
             if message.role == .assistant {
@@ -289,16 +310,6 @@ struct AssistantView: View {
                         .fill(isUser ? AnyShapeStyle(Theme.userBubble) : AnyShapeStyle(Theme.assistantBubble))
                 )
                 .textSelection(.enabled)
-
-            HStack(spacing: Space.s) {
-                Text(timeText(message.date))
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.tertiaryText)
-
-                if !isUser {
-                    assistantActions(message)
-                }
-            }
         }
     }
 
@@ -395,10 +406,6 @@ struct AssistantView: View {
         .joined(separator: "\n\n")
     }
 
-    private var lastUserIndex: Int? {
-        model.messages.lastIndex { $0.role == .user }
-    }
-
     private func dayDivider(_ date: Date) -> some View {
         Text(dayText(date))
             .font(.system(size: 12))
@@ -417,13 +424,13 @@ struct AssistantView: View {
         return formatter.string(from: date)
     }
 
-    private var sourcesCard: some View {
+    private func sourcesCard(_ sources: [ChatSource]) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text("来源")
                 .font(.gmMeta)
                 .foregroundStyle(Theme.secondaryText)
 
-            ForEach(model.sources) { source in
+            ForEach(sources) { source in
                 Button {
                     reading = ReadingLink(source.url)
                 } label: {

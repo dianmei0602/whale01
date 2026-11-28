@@ -1,6 +1,6 @@
 import Foundation
 
-struct ChatSource: Identifiable, Hashable {
+struct ChatSource: Identifiable, Hashable, Codable {
     let title: String
     let url: URL
 
