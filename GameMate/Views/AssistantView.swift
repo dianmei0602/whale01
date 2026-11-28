@@ -837,7 +837,7 @@ struct AssistantView: View {
                     }
                 }
             }
-            .padding(.horizontal, Space.s)
+            .padding(.horizontal, Space.l)
             .padding(.vertical, Space.s)
         }
         .background(Theme.card)
