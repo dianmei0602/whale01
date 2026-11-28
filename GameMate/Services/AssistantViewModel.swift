@@ -18,6 +18,11 @@ final class AssistantViewModel {
     /// 流式回复正在逐字出现的内容
     var streamingText: String = ""
 
+    var conversations: ConversationStore { ConversationStore.shared }
+    private var conversationID: UUID?
+
+    var activeConversationID: UUID? { conversationID }
+
     /// 写操作等用户点「允许」时挂在这
     struct PendingAction: Identifiable {
         let id = UUID()
@@ -28,6 +33,15 @@ final class AssistantViewModel {
     private var confirmationContinuation: CheckedContinuation<Bool, Never>?
     /// 这一轮里被拒绝过的调用，防止模型换个说法反复弹卡片
     private var deniedCalls: Set<String> = []
+
+    /// 一轮里要调三个以上工具时，把步骤摊开给用户看
+    struct RunStep: Identifiable {
+        let id = UUID()
+        let title: String
+        var done = false
+    }
+
+    var steps: [RunStep] = []
 
     private var history: [[String: Any]] = []
     /// 当前这一轮在 history 里的起点，裁剪上下文时不能被裁掉
@@ -127,32 +141,22 @@ final class AssistantViewModel {
     }
 
     init() {
-        restoreChat()
-    }
-
-    private var chatFileURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        return base.appendingPathComponent("assistant_chat.json")
+        conversationID = conversations.currentID ?? conversations.newConversation()
+        restoreConversation()
     }
 
     /// 只恢复对话文字，不恢复工具结果——那些数据放久了会过时
-    private func restoreChat() {
-        guard let data = try? Data(contentsOf: chatFileURL),
-              let saved = try? JSONDecoder().decode([ChatMessage].self, from: data) else {
-            return
-        }
-        messages = saved
-        history = saved.map { message -> [String: Any] in
+    private func restoreConversation() {
+        guard let id = conversationID else { return }
+        messages = conversations.messages(for: id)
+        history = messages.map { message -> [String: Any] in
             ["role": message.role.rawValue, "content": message.text]
         }
     }
 
     private func saveChat() {
-        let trimmed = Array(messages.suffix(100))
-        guard let data = try? JSONEncoder().encode(trimmed) else { return }
-        try? data.write(to: chatFileURL, options: .atomic)
+        guard let id = conversationID else { return }
+        conversations.save(messages, into: id)
     }
 
     func delete(_ message: ChatMessage) {
@@ -160,13 +164,46 @@ final class AssistantViewModel {
         saveChat()
     }
 
-    func clear() {
-        confirmPendingAction(false)
+    // MARK: - 多条对话
+
+    func startNewConversation() {
+        guard !isThinking else { return }
+        conversationID = conversations.newConversation()
         messages = []
         history = []
         errorMessage = nil
         toolNote = nil
-        try? FileManager.default.removeItem(at: chatFileURL)
+        SourceRegistry.reset()
+        PlaceRegistry.reset()
+    }
+
+    func switchTo(_ id: UUID) {
+        guard !isThinking, id != conversationID else { return }
+        conversations.select(id)
+        conversationID = id
+        restoreConversation()
+        errorMessage = nil
+        toolNote = nil
+        streamingText = ""
+    }
+
+    func deleteConversation(_ id: UUID) {
+        guard !isThinking else { return }
+        conversations.delete(id)
+        guard id == conversationID else { return }
+        conversationID = conversations.currentID ?? conversations.newConversation()
+        restoreConversation()
+    }
+
+    func clear() {
+        confirmPendingAction(false)
+        guard let id = conversationID else { return }
+        conversations.delete(id)
+        conversationID = conversations.newConversation()
+        messages = []
+        history = []
+        errorMessage = nil
+        toolNote = nil
     }
 
     /// 写操作卡上的「允许 / 取消」
@@ -197,6 +234,7 @@ final class AssistantViewModel {
         SourceRegistry.reset()
         PlaceRegistry.reset()
         deniedCalls.removeAll()
+        steps = []
         contextSnapshot = AssistantContext.snapshot(todos: todos, diary: diary)
         personaNote = personaInstruction(settings)
         turnStart = history.count
@@ -234,6 +272,9 @@ final class AssistantViewModel {
                 }
 
                 history.append(toolCallMessage(reply.toolCalls))
+                if steps.isEmpty, reply.toolCalls.count >= 3 {
+                    steps = reply.toolCalls.map { RunStep(title: label(for: $0.name)) }
+                }
                 let context = ToolContext(settings: settings, todos: todos, diary: diary)
                 for call in reply.toolCalls {
                     let result = await perform(call, context: context)
@@ -242,6 +283,7 @@ final class AssistantViewModel {
                         "tool_call_id": call.id,
                         "content": result
                     ])
+                    markStepDone(call.name)
                 }
                 toolNote = nil
             }
@@ -249,6 +291,7 @@ final class AssistantViewModel {
             toolNote = nil
             isThinking = false
             streamingText = ""
+            steps = []
 
             guard let finalText, !finalText.isEmpty else {
                 throw DeepSeekError.emptyReply
@@ -261,6 +304,7 @@ final class AssistantViewModel {
         } catch {
             toolNote = nil
             isThinking = false
+            steps = []
 
             // 用户点了停止：把已经吐出来的半截回答留下，不报错
             if Task.isCancelled || (error as? URLError)?.code == .cancelled {
@@ -375,6 +419,35 @@ final class AssistantViewModel {
             "content": NSNull(),
             "tool_calls": encoded
         ]
+    }
+
+    /// 进度清单上的短标签，和 note(for:) 的「正在…」文案分开
+    private func label(for tool: String) -> String {
+        switch tool {
+        case "get_weather": return "查天气"
+        case "get_my_location": return "定位"
+        case "search_nearby": return "搜附近"
+        case "get_news": return "看资讯"
+        case "get_rankings": return "拉榜单"
+        case "web_search": return "联网搜索"
+        case "fetch_url": return "读网页"
+        case "remember": return "记下来"
+        case "manage_todos": return "看待办"
+        case "read_diary": return "读日记"
+        case "get_stock": return "看行情"
+        case "write_diary": return "写日记"
+        case "update_todo": return "改待办"
+        case "control_music": return "控制音乐"
+        case "open_screen": return "打开页面"
+        default: return tool
+        }
+    }
+
+    private func markStepDone(_ tool: String) {
+        guard let index = steps.firstIndex(where: { !$0.done && $0.title == label(for: tool) }) else {
+            return
+        }
+        steps[index].done = true
     }
 
     private func note(for tool: String) -> String {

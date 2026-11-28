@@ -13,6 +13,7 @@ struct AssistantView: View {
     @State private var reading: ReadingLink?
     @State private var sendTask: Task<Void, Never>?
     @State private var showBackgroundSheet = false
+    @State private var showHistory = false
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
@@ -38,6 +39,10 @@ struct AssistantView: View {
                                 dayDivider(message.date)
                             }
                             messageRow(message)
+                        }
+
+                        if !model.steps.isEmpty {
+                            stepsCard
                         }
 
                         if !model.streamingText.isEmpty {
@@ -83,6 +88,17 @@ struct AssistantView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Button {
+                            showHistory = true
+                        } label: {
+                            Label("对话记录", systemImage: "clock.arrow.circlepath")
+                        }
+                        Button {
+                            model.startNewConversation()
+                        } label: {
+                            Label("新对话", systemImage: "square.and.pencil")
+                        }
+                        Divider()
                         ShareLink(item: exportText) {
                             Label("导出对话", systemImage: "square.and.arrow.down")
                         }
@@ -112,6 +128,9 @@ struct AssistantView: View {
             }
             .sheet(isPresented: $showBackgroundSheet) {
                 ChatBackgroundSheet()
+            }
+            .sheet(isPresented: $showHistory) {
+                ConversationListView(model: model)
             }
             .sheet(item: $reading) { link in
                 SafariView(url: link.url)
@@ -342,6 +361,31 @@ struct AssistantView: View {
         .foregroundStyle(Theme.tertiaryText)
         .buttonStyle(.plain)
         .accessibilityLabel("回答操作")
+    }
+
+    /// 一次要做三件以上时，把步骤摊开：做一件划掉一件
+    private var stepsCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(model.steps) { step in
+                HStack(spacing: Space.s) {
+                    Image(systemName: step.done ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 13))
+                        .foregroundStyle(step.done ? Theme.accentAlt : Theme.tertiaryText)
+
+                    Text(step.title)
+                        .font(.gmMeta)
+                        .foregroundStyle(step.done ? Theme.secondaryText : Theme.textPrimary)
+
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.leading, 50)
     }
 
     private var streamingBubble: some View {

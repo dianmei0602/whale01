@@ -71,10 +71,11 @@ enum AssistantToolbox {
             ),
             function(
                 name: "remember",
-                description: "记住一条关于用户的长期信息：常看的城市、喜欢的游戏、称呼、作息等。下次对话会自动带上。",
+                description: "记住一条关于用户的长期信息：常看的城市、喜欢的游戏、称呼、作息等。下次对话会自动带上。同一件事再提到时，用同一个 key 覆盖旧值。",
                 properties: [
                     "fact": ["type": "string", "description": "一句话，例如：用户常驻上海"] as [String: Any],
-                    "kind": ["type": "string", "enum": ["preference", "person", "event"], "description": "preference=长期偏好，person=用户身边的人或称呼，event=发生过的事"] as [String: Any]
+                    "kind": ["type": "string", "enum": ["preference", "person", "event"], "description": "preference=长期偏好，person=用户身边的人或称呼，event=发生过的事"] as [String: Any],
+                    "key": ["type": "string", "description": "可选。稳定标识，比如 home_city、call_me、work_schedule；同一个 key 再写会覆盖"] as [String: Any]
                 ],
                 required: ["fact"]
             ),
@@ -602,8 +603,11 @@ enum AssistantToolbox {
         let fact = ((args["fact"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !fact.isEmpty else { return json(["error": "没有可记住的内容"]) }
         let kind = AssistantMemoryFact.Kind(rawValue: (args["kind"] as? String) ?? "event") ?? .event
-        let stored = AssistantMemory.add(fact, kind: kind)
-        return stored ? json(["remembered": fact]) : json(["error": "记忆写入失败"])
+        let key = ((args["key"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let stored = AssistantMemory.add(fact, kind: kind, key: key.isEmpty ? nil : key)
+        return stored
+            ? json(["remembered": fact, "key": key])
+            : json(["error": "记忆写入失败"])
     }
 
     private static func readDiary(_ args: [String: Any], diary: DiaryStore) -> String {

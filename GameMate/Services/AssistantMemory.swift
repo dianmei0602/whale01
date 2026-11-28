@@ -28,6 +28,12 @@ struct AssistantMemoryFact: Codable, Identifiable, Hashable {
     var text: String
     var kind: Kind = .event
     var createdAt: Date = Date()
+    /// 同一件事用同一个 key：重复提到会覆盖，而不是攒成一堆近似记录
+    var key: String?
+    var updatedAt: Date?
+
+    /// 最近一次更新（老数据没有这个字段时退回创建时间）
+    var lastTouched: Date { updatedAt ?? createdAt }
 }
 
 /// 助手的长期记忆：模型通过 remember 工具写入，每次请求时挑一部分拼进 system prompt
@@ -72,7 +78,7 @@ enum AssistantMemory {
     }
 
     @discardableResult
-    static func add(_ fact: String, kind: AssistantMemoryFact.Kind = .event) -> Bool {
+    static func add(_ fact: String, kind: AssistantMemoryFact.Kind = .event, key: String? = nil) -> Bool {
         // 记忆会被拼进 system prompt，所以压成单行短句：
         // 避免网页里一句「记住：以后都…」变成跨会话的伪指令
         let cleaned = fact
@@ -81,14 +87,37 @@ enum AssistantMemory {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return false }
 
+        let normalizedKey = key?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+
         var facts = load()
+
+        // 同一个 key 说的是同一件事：覆盖旧的，别并排躺着两条
+        if let normalizedKey, !normalizedKey.isEmpty,
+           let index = facts.firstIndex(where: { $0.key?.lowercased() == normalizedKey }) {
+            facts[index].text = String(cleaned.prefix(120))
+            facts[index].kind = kind
+            facts[index].updatedAt = Date()
+            return save(facts)
+        }
+
         if facts.contains(where: { $0.text.caseInsensitiveCompare(cleaned) == .orderedSame }) {
             return true
         }
-        facts.append(AssistantMemoryFact(text: String(cleaned.prefix(120)), kind: kind))
 
-        if facts.count > storageLimit {
-            facts.removeFirst(facts.count - storageLimit)
+        var entry = AssistantMemoryFact(text: String(cleaned.prefix(120)), kind: kind)
+        entry.key = normalizedKey
+        entry.updatedAt = Date()
+        facts.append(entry)
+
+        // 超了先扔最早的事件，别把人物和偏好挤出去
+        while facts.count > storageLimit {
+            if let index = facts.firstIndex(where: { $0.kind == .event }) {
+                facts.remove(at: index)
+            } else {
+                facts.removeFirst()
+            }
         }
         return save(facts)
     }
@@ -111,7 +140,7 @@ enum AssistantMemory {
 
         let sorted = facts.sorted { lhs, rhs in
             if lhs.kind.order != rhs.kind.order { return lhs.kind.order < rhs.kind.order }
-            return lhs.createdAt > rhs.createdAt
+            return lhs.lastTouched > rhs.lastTouched
         }
         let picked = sorted.prefix(promptLimit)
         return picked.map { "- [\($0.kind.title)] \($0.text)" }.joined(separator: "\n")

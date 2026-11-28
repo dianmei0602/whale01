@@ -1,0 +1,169 @@
+import Foundation
+import Observation
+
+struct ConversationMeta: Codable, Identifiable, Hashable {
+    var id: UUID
+    var title: String
+    var preview: String
+    var createdAt: Date
+    var updatedAt: Date
+}
+
+/// 多条对话：索引存标题和摘要，正文各自一个文件。
+/// 老的单文件 assistant_chat.json 在第一次启动时搬成第一条对话。
+@MainActor
+@Observable
+final class ConversationStore {
+    static let shared = ConversationStore()
+
+    private(set) var metas: [ConversationMeta] = []
+    private(set) var currentID: UUID?
+
+    private let root: URL
+
+    init(root: URL? = nil) {
+        let base = root
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        self.root = base.appendingPathComponent("conversations", isDirectory: true)
+        try? FileManager.default.createDirectory(at: self.root, withIntermediateDirectories: true)
+        loadIndex()
+        migrateLegacyIfNeeded()
+        if currentID == nil {
+            currentID = metas.first?.id
+        }
+    }
+
+    var current: ConversationMeta? {
+        metas.first { $0.id == currentID }
+    }
+
+    // MARK: - 读取
+
+    func messages(for id: UUID) -> [ChatMessage] {
+        guard let data = try? Data(contentsOf: fileURL(id)),
+              let list = try? JSONDecoder().decode([ChatMessage].self, from: data) else {
+            return []
+        }
+        return list
+    }
+
+    // MARK: - 写入
+
+    @discardableResult
+    func newConversation() -> UUID {
+        let meta = ConversationMeta(
+            id: UUID(),
+            title: "新对话",
+            preview: "",
+            createdAt: Date(),
+            updatedAt: Date()
+        )
+        metas.insert(meta, at: 0)
+        currentID = meta.id
+        saveIndex()
+        return meta.id
+    }
+
+    /// 每次回答结束存一次；最近用过的排到最前面
+    func save(_ messages: [ChatMessage], into id: UUID) {
+        guard let index = metas.firstIndex(where: { $0.id == id }) else { return }
+
+        let trimmed = Array(messages.suffix(100))
+        if let data = try? JSONEncoder().encode(trimmed) {
+            try? data.write(to: fileURL(id), options: .atomic)
+        }
+
+        var meta = metas[index]
+        if let first = trimmed.first(where: { $0.role == .user }) {
+            meta.title = Self.shortTitle(first.text)
+        }
+        if let last = trimmed.last {
+            meta.preview = Self.shortPreview(last.text)
+        }
+        meta.updatedAt = Date()
+
+        metas.remove(at: index)
+        metas.insert(meta, at: 0)
+        saveIndex()
+    }
+
+    func select(_ id: UUID) {
+        guard metas.contains(where: { $0.id == id }) else { return }
+        currentID = id
+    }
+
+    func delete(_ id: UUID) {
+        try? FileManager.default.removeItem(at: fileURL(id))
+        metas.removeAll { $0.id == id }
+        if currentID == id {
+            currentID = metas.first?.id
+        }
+        saveIndex()
+    }
+
+    func rename(_ id: UUID, to title: String) {
+        guard let index = metas.firstIndex(where: { $0.id == id }) else { return }
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        metas[index].title = trimmed
+        saveIndex()
+    }
+
+    // MARK: - 内部
+
+    private func fileURL(_ id: UUID) -> URL {
+        root.appendingPathComponent("\(id.uuidString).json")
+    }
+
+    private var indexURL: URL {
+        root.appendingPathComponent("index.json")
+    }
+
+    private func loadIndex() {
+        guard let data = try? Data(contentsOf: indexURL),
+              let list = try? JSONDecoder().decode([ConversationMeta].self, from: data) else {
+            return
+        }
+        metas = list
+    }
+
+    private func saveIndex() {
+        guard let data = try? JSONEncoder().encode(metas) else { return }
+        try? data.write(to: indexURL, options: .atomic)
+    }
+
+    /// 老版本只有一个 assistant_chat.json，搬成第一条对话再删掉
+    private func migrateLegacyIfNeeded() {
+        guard metas.isEmpty else { return }
+
+        let legacy = root
+            .deletingLastPathComponent()
+            .appendingPathComponent("assistant_chat.json")
+        guard let data = try? Data(contentsOf: legacy),
+              let messages = try? JSONDecoder().decode([ChatMessage].self, from: data),
+              !messages.isEmpty else {
+            return
+        }
+
+        let id = newConversation()
+        save(messages, into: id)
+        try? FileManager.default.removeItem(at: legacy)
+    }
+
+    private static func shortTitle(_ text: String) -> String {
+        let line = text
+            .components(separatedBy: .newlines)
+            .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }?
+            .trimmingCharacters(in: .whitespaces) ?? ""
+        if line.isEmpty { return "新对话" }
+        return line.count > 18 ? String(line.prefix(18)) : line
+    }
+
+    private static func shortPreview(_ text: String) -> String {
+        let line = text
+            .replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespaces)
+        return line.count > 40 ? String(line.prefix(40)) + "…" : line
+    }
+}
