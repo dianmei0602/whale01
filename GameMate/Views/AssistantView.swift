@@ -14,12 +14,23 @@ struct AssistantView: View {
     @State private var sendTask: Task<Void, Never>?
     @State private var showBackgroundSheet = false
     @State private var showHistory = false
+    @State private var showCapabilities = false
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
 
     private var canSend: Bool {
         hasKey && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !model.isThinking
+    }
+
+    /// 顶栏副标题：在干活时显示当前步骤，闲下来显示上一轮查了几个来源
+    private var statusLine: String {
+        if model.isThinking {
+            return model.toolNote ?? "正在想…"
+        }
+
+        let sources = model.messages.last(where: { $0.role == .assistant })?.sources.count ?? 0
+        return sources > 0 ? "在线 · 刚查过 \(sources) 个来源" : "在线"
     }
 
     var body: some View {
@@ -83,11 +94,23 @@ struct AssistantView: View {
                 return .handled
             })
             .safeAreaInset(edge: .bottom) { inputBar }
-            .navigationTitle("鲸")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.card, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text("鲸")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Theme.textPrimary)
+
+                        Text(statusLine)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button {
@@ -133,6 +156,11 @@ struct AssistantView: View {
             }
             .sheet(isPresented: $showHistory) {
                 ConversationListView(model: model)
+            }
+            .sheet(isPresented: $showCapabilities) {
+                CapabilitySheet { prompt in
+                    send(prompt)
+                }
             }
             .sheet(item: $reading) { link in
                 SafariView(url: link.url)
@@ -290,7 +318,7 @@ struct AssistantView: View {
             }
 
             if !message.sources.isEmpty {
-                sourcesCard(message.sources)
+                sourceChips(message.sources)
                     .padding(.leading, isUser ? 0 : indent)
             }
 
@@ -476,44 +504,38 @@ struct AssistantView: View {
         return formatter.string(from: date)
     }
 
-    private func sourcesCard(_ sources: [ChatSource]) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text("来源")
-                .font(.gmMeta)
-                .foregroundStyle(Theme.secondaryText)
-
-            ForEach(sources) { source in
-                Button {
-                    reading = ReadingLink(source.url)
-                } label: {
-                    HStack(spacing: Space.s) {
-                        Image(systemName: "link")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.accent)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(source.title)
-                                .font(.gmMeta.weight(.medium))
-                                .foregroundStyle(Theme.textPrimary)
-                                .lineLimit(1)
-                            Text(source.url.host ?? "")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Theme.tertiaryText)
+    /// 来源做成小胶囊，横向排一行；点开还是内置浏览器
+    private func sourceChips(_ sources: [ChatSource]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(sources.prefix(5)) { source in
+                    Button {
+                        reading = ReadingLink(source.url)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "link")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text(chipTitle(source))
+                                .font(.system(size: 11, weight: .medium))
                                 .lineLimit(1)
                         }
-                        Spacer(minLength: 0)
+                        .foregroundStyle(Theme.secondaryText)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.card))
                     }
-                    .padding(.horizontal, Space.m)
-                    .padding(.vertical, Space.s)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Theme.card)
-                    )
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
-        .padding(.top, Space.xs)
+    }
+
+    private func chipTitle(_ source: ChatSource) -> String {
+        let title = source.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !title.isEmpty, title.count <= 12 { return title }
+
+        let host = (source.url.host ?? "").replacingOccurrences(of: "www.", with: "")
+        return host.isEmpty ? "来源" : host
     }
 
     @ViewBuilder
@@ -588,21 +610,38 @@ struct AssistantView: View {
                 .frame(height: 1)
 
             HStack(alignment: .bottom, spacing: Space.s) {
-                InputIconButton(systemName: "mic.fill", isEnabled: hasKey) {
-                    speaker.stop()
-                    showVoice = true
+                InputIconButton(systemName: "plus", isEnabled: hasKey) {
+                    hideKeyboard()
+                    showCapabilities = true
                 }
 
-                TextField("说点什么…", text: $input, axis: .vertical)
-                    .font(.gmBody)
-                    .lineLimit(1...4)
-                    .padding(.horizontal, Space.m)
-                    .padding(.vertical, Space.s)
-                    .background(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(Theme.cardHigh)
-                    )
+                HStack(alignment: .bottom, spacing: 2) {
+                    TextField("说点什么…", text: $input, axis: .vertical)
+                        .font(.gmBody)
+                        .lineLimit(1...4)
+                        .padding(.leading, Space.m)
+                        .padding(.vertical, Space.s + 2)
+                        .disabled(!hasKey)
+
+                    Button {
+                        speaker.stop()
+                        showVoice = true
+                    } label: {
+                        Image(systemName: "mic.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
+                            .frame(width: 34, height: 34)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
                     .disabled(!hasKey)
+                    .padding(.trailing, 4)
+                    .padding(.bottom, 4)
+                }
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Theme.cardHigh)
+                )
 
                 if model.isThinking {
                     InputIconButton(systemName: "stop.fill") {
