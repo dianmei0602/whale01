@@ -286,7 +286,7 @@ struct AssistantView: View {
                 .padding(.vertical, Space.s + 2)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(isUser ? Theme.accent : Theme.assistantBubble)
+                        .fill(isUser ? AnyShapeStyle(Theme.userBubble) : AnyShapeStyle(Theme.assistantBubble))
                 )
                 .textSelection(.enabled)
 

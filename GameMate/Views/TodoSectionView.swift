@@ -102,7 +102,7 @@ struct TodoSectionView: View {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color(uiColor: .tertiarySystemFill))
+                        .fill(Theme.stroke.opacity(0.55))
                     Capsule()
                         .fill(Theme.gradient)
                         .frame(width: max(0, geometry.size.width * progress))
