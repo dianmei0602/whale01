@@ -58,6 +58,7 @@ struct NotesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.m) {
                     header
+                    segmentTabs
 
                     if segment == .todos {
                         TodoSectionView(
@@ -119,20 +120,9 @@ struct NotesView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 2) {
-                Menu {
-                    Button("待办") { switchTo(.todos) }
-                    Button("日记") { switchTo(.diary) }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(segment == .todos ? "待办" : "日记")
-                            .font(.system(size: 34, weight: .bold))
-                            .foregroundStyle(Theme.textPrimary)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Theme.tertiaryText)
-                    }
-                }
-                .buttonStyle(.plain)
+                Text(segment == .todos ? "待办" : "日记")
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
 
                 Text(todayLine)
                     .font(.gmMeta)
@@ -168,6 +158,29 @@ struct NotesView: View {
         return formatter.string(from: Date())
     }
 
+    /// 待办 / 日记 用明确的文字页签，不再藏进标题菜单
+    private var segmentTabs: some View {
+        HStack(spacing: Space.l) {
+            ForEach(Segment.allCases) { item in
+                Button {
+                    switchTo(item)
+                } label: {
+                    VStack(spacing: 4) {
+                        Text(item.title)
+                            .font(.gmBody.weight(segment == item ? .semibold : .regular))
+                            .foregroundStyle(segment == item ? Theme.textPrimary : Theme.tertiaryText)
+                        Capsule()
+                            .fill(segment == item ? Theme.accent : Color.clear)
+                            .frame(width: 18, height: 2)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+        .padding(.top, -6)
+    }
+
     private func switchTo(_ next: Segment) {
         guard next != segment else { return }
         inputFocused = false
@@ -181,58 +194,49 @@ struct NotesView: View {
     // MARK: - 底部快速输入
 
     private var quickAddBar: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: Space.s) {
-                Button {
-                    editor = .voice
-                } label: {
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(Theme.cardHigh))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("语音记待办")
+        HStack(alignment: .bottom, spacing: Space.s) {
+            InputIconButton(systemName: "plus", isEnabled: true) {
+                inputFocused = false
+                editor = .newTodo
+            }
 
-                TextField("记一件事，或点击麦克风", text: $draft)
+            HStack(alignment: .bottom, spacing: 2) {
+                TextField("记一件事，或点麦克风", text: $draft, axis: .vertical)
                     .font(.gmBody)
+                    .lineLimit(1...4)
                     .focused($inputFocused)
                     .submitLabel(.send)
                     .onSubmit(submitDraft)
+                    .padding(.leading, Space.m)
+                    .padding(.vertical, Space.s + 2)
 
-                Button(action: submitDraft) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
-                        .background(
-                            Circle().fill(trimmedDraft.isEmpty ? Theme.tertiaryText.opacity(0.45) : Theme.accent)
-                        )
+                Button {
+                    inputFocused = false
+                    editor = .voice
+                } label: {
+                    Image(systemName: "wave.3.right.circle")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .disabled(trimmedDraft.isEmpty)
-                .accessibilityLabel("提交")
+                .padding(.trailing, 4)
+                .padding(.bottom, 4)
+                .accessibilityLabel("语音记待办")
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 6)
             .background(
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(Theme.card)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .strokeBorder(Theme.stroke.opacity(0.6), lineWidth: 1)
-                    )
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Theme.cardHigh)
             )
 
-            Text("点击提交后保存；语音识别后可先检查内容")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.tertiaryText)
+            InputIconButton(systemName: "arrow.up", isEnabled: !trimmedDraft.isEmpty, filled: !trimmedDraft.isEmpty) {
+                submitDraft()
+            }
         }
-        .padding(.horizontal, Space.l)
-        .padding(.top, Space.s)
-        .padding(.bottom, 6)
-        .background(Theme.bg)
+        .padding(.horizontal, Space.s)
+        .padding(.vertical, Space.s)
+        .background(Theme.card)
     }
 
     private var trimmedDraft: String {

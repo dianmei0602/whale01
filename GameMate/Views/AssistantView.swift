@@ -23,6 +23,7 @@ struct AssistantView: View {
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
+    @State private var showCall = false
     /// 删除要走二次确认，避免和分享、复制挨在一起误点
     @State private var pendingDelete: ChatMessage?
 
@@ -78,6 +79,19 @@ struct AssistantView: View {
                 .lineLimit(1)
 
             Spacer(minLength: Space.s)
+
+            Button {
+                speaker.stop()
+                showCall = true
+            } label: {
+                Image(systemName: "phone.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .disabled(!hasKey)
+            .accessibilityLabel("语音通话")
 
             Menu {
                 Button {
@@ -266,6 +280,9 @@ struct AssistantView: View {
                 }
             } message: {
                 Text("删除后不能恢复。")
+            }
+            .fullScreenCover(isPresented: $showCall) {
+                VoiceCallView()
             }
         }
         .task {
