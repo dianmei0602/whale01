@@ -1,192 +1,191 @@
 import SwiftUI
 
+/// 待办页：进度、状态筛选、便签列表。按参考稿的版式排，输入栏放在页面底部（见 NotesView）
 struct TodoSectionView: View {
     @Environment(TodoStore.self) private var todos
 
     let onEdit: (TodoItem) -> Void
+    let onCreate: () -> Void
 
-    @State private var showCompleted = false
-    @State private var scope: Scope = .all
-    @State private var showSearch = false
-    @State private var query = ""
+    @State private var status: Status = .waiting
 
-    enum Scope: String, CaseIterable, Identifiable {
-        case today = "今天"
-        case all = "全部"
+    enum Status: String, CaseIterable, Identifiable {
+        case waiting = "待办"
+        case doing = "进行中"
+        case done = "已完成"
 
         var id: String { rawValue }
     }
 
-    private struct DayGroup: Identifiable {
-        let id: String
-        let title: String
-        let isOverdue: Bool
-        let items: [TodoItem]
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            summaryCard
+            progressCard
+            statusBar
 
-            if todos.items.isEmpty {
-                EmptyStateView(
-                    icon: "checklist",
-                    title: "还没有待办",
-                    message: "点右上角的 + 或者麦克风，记下第一件想做的事"
-                )
-                .card()
+            HStack(alignment: .firstTextBaseline) {
+                Text("待办便签")
+                    .font(.gmSection)
+                    .foregroundStyle(Theme.textPrimary)
+                Spacer()
+                Text("\(rows.count) 项")
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.tertiaryText)
+            }
+            .padding(.top, Space.xs)
+
+            if rows.isEmpty {
+                emptyCard
             } else {
-                SegmentedBar(items: Scope.allCases, title: { $0.rawValue }, selection: $scope)
-
-                if showSearch {
-                    searchField
-                }
-
-                if groups.isEmpty {
-                    EmptyStateView(
-                        icon: "checkmark.seal",
-                        title: scope == .today ? "今天没有要做的" : "没有符合条件的待办",
-                        message: query.isEmpty ? "去「全部」看看，或者加一条新的" : "换个关键词试试"
-                    )
-                    .card()
-                } else {
-                    VStack(alignment: .leading, spacing: Space.l) {
-                        ForEach(groups) { group in
-                            daySection(group)
-                        }
-                    }
-                }
-
-                if !todos.completed.isEmpty {
-                    completedSection
-                }
+                itemList
             }
         }
         .animation(.snappy, value: todos.items.count)
     }
 
-    // MARK: - 摘要
+    // MARK: - 进度
 
-    private var summaryCard: some View {
+    private var progressCard: some View {
         let total = todos.items.count
         let done = todos.completed.count
-        let progress = total == 0 ? 0.0 : Double(done) / Double(total)
+        let remaining = todos.active.count
+        let progress = total == 0 ? 0 : Double(done) / Double(total)
 
-        return VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text("\(todos.active.count) 件进行中")
-                    .font(.gmSection)
-                    .foregroundStyle(Theme.textPrimary)
-                Text("本周完成 \(todos.completedThisWeek) 条")
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.secondaryText)
-                Spacer(minLength: Space.s)
-                if !todos.todayItems.isEmpty {
-                    TagPill(text: "\(todos.todayItems.count) 件今天到期", color: .orange)
-                }
-                Button {
-                    withAnimation(.snappy) {
-                        showSearch.toggle()
-                        if !showSearch { query = "" }
+        return VStack(spacing: Space.m) {
+            HStack(spacing: Space.l) {
+                ZStack {
+                    Circle()
+                        .stroke(Theme.stroke.opacity(0.5), lineWidth: 9)
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.snappy, value: progress)
+
+                    VStack(spacing: 0) {
+                        Text("\(Int((progress * 100).rounded()))%")
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundStyle(Theme.textPrimary)
+                            .monospacedDigit()
+                        Text("完成")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.secondaryText)
                     }
-                } label: {
-                    Image(systemName: showSearch ? "xmark.circle.fill" : "magnifyingglass")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(Theme.tertiaryText)
-                        .frame(width: 30, height: 30)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(showSearch ? "关闭搜索" : "搜索待办")
+                .frame(width: 88, height: 88)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "chart.line.uptrend.xyaxis")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("任务进度")
+                            .font(.gmMeta.weight(.medium))
+                    }
+                    .foregroundStyle(Theme.secondaryText)
+
+                    Text(remaining == 0 ? "全部完成" : "还剩 \(remaining) 项待完成")
+                        .font(.gmTitle)
+                        .foregroundStyle(Theme.textPrimary)
+
+                    Text(remaining == 0 ? "所有任务都已完成" : "一件一件来，别急")
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+
+                Spacer(minLength: 0)
             }
 
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Theme.stroke.opacity(0.55))
-                    Capsule()
-                        .fill(Theme.gradient)
-                        .frame(width: max(0, geometry.size.width * progress))
-                }
+            Rectangle()
+                .fill(Theme.stroke.opacity(0.5))
+                .frame(height: 0.5)
+
+            HStack(spacing: 0) {
+                stat("全部", value: total)
+                divider
+                stat("已完成", value: done)
+                divider
+                stat("待完成", value: remaining)
             }
-            .frame(height: 4)
         }
-        .padding(.horizontal, Space.xs)
+        .padding(Space.l)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private var searchField: some View {
-        HStack(spacing: Space.s) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Theme.tertiaryText)
-            TextField("搜索标题或备注", text: $query)
-                .font(.gmBody)
-                .autocorrectionDisabled()
-            if !query.isEmpty {
+    private func stat(_ title: String, value: Int) -> some View {
+        VStack(spacing: 3) {
+            Text("\(value)")
+                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                .foregroundStyle(Theme.textPrimary)
+                .monospacedDigit()
+            Text(title)
+                .font(.gmMeta)
+                .foregroundStyle(Theme.secondaryText)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Theme.stroke.opacity(0.5))
+            .frame(width: 0.5, height: 26)
+    }
+
+    // MARK: - 状态切换
+
+    private var statusBar: some View {
+        HStack(spacing: 4) {
+            ForEach(Status.allCases) { item in
                 Button {
-                    query = ""
+                    withAnimation(.snappy) { status = item }
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Theme.tertiaryText)
+                    Text("\(item.rawValue) \(count(of: item))")
+                        .font(.gmMeta.weight(.medium))
+                        .foregroundStyle(status == item ? Color.white : Theme.secondaryText)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(
+                            Capsule().fill(status == item ? Theme.accent : Color.clear)
+                        )
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.s)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Theme.cardHigh)
-        )
+        .padding(3)
+        .background(Capsule().fill(Theme.cardHigh))
     }
 
-    // MARK: - 按天分组（像日历那样）
-
-    private var groups: [DayGroup] {
-        let calendar = Calendar.current
-        let now = Date()
-
-        var overdue: [TodoItem] = []
-        var byDay: [Date: [TodoItem]] = [:]
-        var someday: [TodoItem] = []
-
-        for item in todos.active where matches(item) {
-            guard let due = item.dueDate else {
-                someday.append(item)
-                continue
-            }
-            if due < now {
-                overdue.append(item)
-                continue
-            }
-            byDay[calendar.startOfDay(for: due), default: []].append(item)
+    private func count(of status: Status) -> Int {
+        switch status {
+        case .waiting: return waitingItems.count
+        case .doing: return doingItems.count
+        case .done: return todos.completed.count
         }
-
-        var result: [DayGroup] = []
-
-        if !overdue.isEmpty {
-            result.append(DayGroup(id: "overdue", title: "已逾期", isOverdue: true, items: sortedByTime(overdue)))
-        }
-
-        for day in byDay.keys.sorted() {
-            if scope == .today && !calendar.isDateInToday(day) { continue }
-            result.append(
-                DayGroup(
-                    id: "day-\(day.timeIntervalSince1970)",
-                    title: dayTitle(day),
-                    isOverdue: false,
-                    items: sortedByTime(byDay[day] ?? [])
-                )
-            )
-        }
-
-        if scope == .all, !someday.isEmpty {
-            result.append(DayGroup(id: "someday", title: "没排期", isOverdue: false, items: someday))
-        }
-
-        return result
     }
 
-    private func sortedByTime(_ items: [TodoItem]) -> [TodoItem] {
+    // MARK: - 列表
+
+    private var doingItems: [TodoItem] {
+        let endOfToday = Calendar.current.startOfDay(for: Date()).addingTimeInterval(24 * 60 * 60)
+        return sorted(todos.active.filter { item in
+            guard let due = item.dueDate else { return false }
+            return due < endOfToday
+        })
+    }
+
+    private var waitingItems: [TodoItem] {
+        let doing = Set(doingItems.map(\.id))
+        return sorted(todos.active.filter { !doing.contains($0.id) })
+    }
+
+    private var rows: [TodoItem] {
+        switch status {
+        case .waiting: return waitingItems
+        case .doing: return doingItems
+        case .done: return todos.completed
+        }
+    }
+
+    private func sorted(_ items: [TodoItem]) -> [TodoItem] {
         items.sorted { lhs, rhs in
             let left = lhs.dueDate ?? .distantFuture
             let right = rhs.dueDate ?? .distantFuture
@@ -195,56 +194,90 @@ struct TodoSectionView: View {
         }
     }
 
-    private func dayTitle(_ day: Date) -> String {
-        let calendar = Calendar.current
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月d日 EEE"
-        let text = formatter.string(from: day)
-
-        if calendar.isDateInToday(day) { return "今天 · \(text)" }
-        if calendar.isDateInTomorrow(day) { return "明天 · \(text)" }
-        return text
-    }
-
-    private func daySection(_ group: DayGroup) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Space.s) {
-                Text(group.title)
-                    .font(.gmMeta.weight(.semibold))
-                    .foregroundStyle(group.isOverdue ? Color.orange : Theme.secondaryText)
-                Spacer(minLength: 0)
-                Text("\(group.items.count) 条")
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.tertiaryText)
-            }
-            .padding(.horizontal, Space.xs)
-            .padding(.bottom, Space.xs)
-
-            VStack(spacing: 0) {
-                ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
-                    SwipeRow(
-                        onComplete: {
-                            withAnimation(.snappy) { todos.toggle(item) }
-                        },
-                        onDelete: {
-                            withAnimation(.snappy) { todos.remove(id: item.id) }
-                        }
-                    ) {
-                        rowContent(item)
-                            .padding(.vertical, Space.s + 2)
+    private var itemList: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
+                SwipeRow(
+                    onComplete: {
+                        withAnimation(.snappy) { todos.toggle(item) }
+                    },
+                    onDelete: {
+                        withAnimation(.snappy) { todos.remove(id: item.id) }
                     }
+                ) {
+                    rowContent(item)
+                        .padding(.vertical, Space.s + 2)
+                }
 
-                    if index < group.items.count - 1 {
-                        Rectangle()
-                            .fill(Theme.stroke.opacity(0.45))
-                            .frame(height: 0.5)
-                            .padding(.leading, 62)
-                    }
+                if index < rows.count - 1 {
+                    Rectangle()
+                        .fill(Theme.stroke.opacity(0.45))
+                        .frame(height: 0.5)
+                        .padding(.leading, 62)
                 }
             }
-            .background(Theme.card)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private var emptyCard: some View {
+        VStack(spacing: Space.m) {
+            Image(systemName: status == .done ? "checkmark.circle" : "checkmark.circle")
+                .font(.system(size: 30, weight: .light))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(Theme.accent.opacity(0.1)))
+
+            Text(emptyTitle)
+                .font(.gmTitle)
+                .foregroundStyle(Theme.textPrimary)
+
+            Text(emptyDetail)
+                .font(.gmMeta)
+                .foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if status != .done {
+                Button {
+                    onCreate()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("新建任务")
+                            .font(.gmBody.weight(.semibold))
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, Space.l)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(Theme.accent.opacity(0.12)))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, Space.xs)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Space.xl)
+        .padding(.horizontal, Space.l)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var emptyTitle: String {
+        switch status {
+        case .waiting: return "还没有待办"
+        case .doing: return "今天没有要做的"
+        case .done: return "还没有完成的任务"
+        }
+    }
+
+    private var emptyDetail: String {
+        switch status {
+        case .waiting: return "为新任务补充标题、描述和提醒时间，或者直接在底部输入一句话"
+        case .doing: return "今天和已逾期的任务会出现在这里，先歇一会儿"
+        case .done: return "完成的任务会收在这里，方便回看"
         }
     }
 
@@ -330,64 +363,5 @@ struct TodoSectionView: View {
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "HH:mm"
         return formatter.string(from: due)
-    }
-
-    // MARK: - 已完成
-
-    private var completedSection: some View {
-        let items = todos.completed
-
-        return VStack(alignment: .leading, spacing: Space.s) {
-            Button {
-                withAnimation(.snappy) {
-                    showCompleted.toggle()
-                }
-            } label: {
-                HStack {
-                    Text("已完成 \(items.count)")
-                        .font(.gmMeta.weight(.semibold))
-                        .foregroundStyle(Theme.secondaryText)
-                    Spacer()
-                    Image(systemName: showCompleted ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.tertiaryText)
-                }
-                .padding(.horizontal, Space.xs)
-            }
-            .buttonStyle(.plain)
-
-            if showCompleted {
-                VStack(spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        rowContent(item)
-                            .padding(.vertical, Space.s)
-
-                        if index < items.count - 1 {
-                            Rectangle()
-                                .fill(Theme.stroke.opacity(0.45))
-                                .frame(height: 0.5)
-                                .padding(.leading, 62)
-                        }
-                    }
-                }
-                .background(Theme.card)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-                Button("清除已完成") {
-                    withAnimation(.snappy) {
-                        todos.clearCompleted()
-                    }
-                }
-                .font(.gmMeta)
-                .foregroundStyle(Theme.tertiaryText)
-                .padding(.leading, Space.xs)
-            }
-        }
-    }
-
-    private func matches(_ item: TodoItem) -> Bool {
-        guard !query.isEmpty else { return true }
-        return item.title.localizedCaseInsensitiveContains(query)
-            || item.notes.localizedCaseInsensitiveContains(query)
     }
 }

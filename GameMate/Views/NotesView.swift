@@ -39,6 +39,8 @@ struct NotesView: View {
 
     @State private var segment: Segment = NotesView.initialSegment
     @State private var editor: EditorTarget?
+    @State private var draft = ""
+    @FocusState private var inputFocused: Bool
 
     // 允许 `-startSegment diary` 直接打开某个分段，方便截图
     private static var initialSegment: Segment {
@@ -51,54 +53,40 @@ struct NotesView: View {
         return .todos
     }
 
-    private var isCurrentSegmentEmpty: Bool {
-        switch segment {
-        case .todos: return todos.active.isEmpty && todos.completed.isEmpty
-        case .diary: return diary.entries.isEmpty
-        }
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.m) {
                     header
-                    SegmentedBar(items: Segment.allCases, title: { $0.title }, selection: $segment)
 
-                    switch segment {
-                    case .todos:
-                        if isCurrentSegmentEmpty {
-                            voicePrompt(
-                                headline: "还没有待办",
-                                detail: "点右上角的麦克风，直接说「晚上八点打副本」，说完就是一条待办"
-                            )
-                        } else {
-                            TodoSectionView { item in
-                                editor = .editTodo(item)
-                            }
-                        }
-                    case .diary:
-                        if isCurrentSegmentEmpty {
-                            voicePrompt(
-                                headline: "今天还没写",
-                                detail: "点右上角的麦克风，说一段话，自动记成今天的日记"
-                            )
-                        } else {
-                            DiarySectionView { entry in
-                                editor = .editDiary(entry)
-                            }
+                    if segment == .todos {
+                        TodoSectionView(
+                            onEdit: { editor = .editTodo($0) },
+                            onCreate: { editor = .newTodo }
+                        )
+                    } else if diary.entries.isEmpty {
+                        voicePrompt(
+                            headline: "今天还没写",
+                            detail: "点右上角的麦克风，说一段话，自动记成今天的日记"
+                        )
+                    } else {
+                        DiarySectionView { entry in
+                            editor = .editDiary(entry)
                         }
                     }
                 }
                 .padding(.horizontal, Space.l)
                 .padding(.top, Space.s)
-                .padding(.bottom, 100)
+                .padding(.bottom, Space.l)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.immediately)
             .dismissKeyboardOnTap()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if segment == .todos { quickAddBar }
+            }
             .sheet(item: $editor) { target in
                 switch target {
                 case .newTodo:
@@ -111,7 +99,15 @@ struct NotesView: View {
                     DiaryEditorView(entry: entry)
                 case .voice:
                     VoiceInputSheet(hint: voiceHint) { spoken in
-                        saveByVoice(spoken)
+                        if segment == .todos {
+                            // 识别完先放进输入框，确认或改一改再提交
+                            draft = spoken
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                                inputFocused = true
+                            }
+                        } else {
+                            saveByVoice(spoken)
+                        }
                     }
                 }
             }
@@ -121,17 +117,137 @@ struct NotesView: View {
     // MARK: - 顶部
 
     private var header: some View {
-        PageHeader(
-            title: "记事",
-            subtitle: segment == .todos ? "说一句，就多一条待办" : "说一段，记成今天的日记"
-        ) {
-            headerButton(icon: "wave.3.right.circle", iconSize: 26) { editor = .voice }
-            headerButton(icon: "plus") { editor = (segment == .todos) ? .newTodo : .newDiary }
+        HStack(alignment: .center, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Menu {
+                    Button("待办") { switchTo(.todos) }
+                    Button("日记") { switchTo(.diary) }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(segment == .todos ? "待办" : "日记")
+                            .font(.system(size: 34, weight: .bold))
+                            .foregroundStyle(Theme.textPrimary)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.tertiaryText)
+                    }
+                }
+                .buttonStyle(.plain)
+
+                Text(todayLine)
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.secondaryText)
+            }
+
+            Spacer(minLength: Space.s)
+
+            HStack(spacing: Space.s) {
+                if segment == .diary {
+                    headerButton(icon: "wave.3.right.circle", iconSize: 26) { editor = .voice }
+                }
+
+                Button {
+                    editor = (segment == .todos) ? .newTodo : .newDiary
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 52, height: 52)
+                        .background(Circle().fill(Theme.accent))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(segment == .todos ? "新建任务" : "新建日记")
+            }
         }
+    }
+
+    private var todayLine: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 EEEE"
+        return formatter.string(from: Date())
+    }
+
+    private func switchTo(_ next: Segment) {
+        guard next != segment else { return }
+        inputFocused = false
+        withAnimation(.snappy) { segment = next }
     }
 
     private func headerButton(icon: String, iconSize: CGFloat = 20, action: @escaping () -> Void) -> some View {
         HeaderIconButton(systemName: icon, iconSize: iconSize, action: action)
+    }
+
+    // MARK: - 底部快速输入
+
+    private var quickAddBar: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: Space.s) {
+                Button {
+                    editor = .voice
+                } label: {
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(Theme.cardHigh))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("语音记待办")
+
+                TextField("记一件事，或点击麦克风", text: $draft)
+                    .font(.gmBody)
+                    .focused($inputFocused)
+                    .submitLabel(.send)
+                    .onSubmit(submitDraft)
+
+                Button(action: submitDraft) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .background(
+                            Circle().fill(trimmedDraft.isEmpty ? Theme.tertiaryText.opacity(0.45) : Theme.accent)
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(trimmedDraft.isEmpty)
+                .accessibilityLabel("提交")
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(Theme.card)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            .strokeBorder(Theme.stroke.opacity(0.6), lineWidth: 1)
+                    )
+            )
+
+            Text("点击提交后保存；语音识别后可先检查内容")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.tertiaryText)
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.top, Space.s)
+        .padding(.bottom, 6)
+        .background(Theme.bg)
+    }
+
+    private var trimmedDraft: String {
+        draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func submitDraft() {
+        let text = trimmedDraft
+        guard !text.isEmpty else { return }
+        var item = TodoItem()
+        item.title = text
+        item.dueDate = NaturalDate.parse(text)
+        todos.add(item)
+        draft = ""
+        inputFocused = false
     }
 
     private var voiceHint: String {
