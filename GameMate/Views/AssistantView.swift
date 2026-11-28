@@ -419,7 +419,7 @@ struct AssistantView: View {
     private func bubble(_ message: ChatMessage) -> some View {
         HStack(alignment: .top, spacing: Space.s) {
             if message.role == .assistant {
-                QQAvatar(kind: .assistant, size: 34)
+                AssistantAvatar(size: 34)
                 bubbleBody(message)
                 Spacer(minLength: 42)
             } else {
@@ -497,7 +497,7 @@ struct AssistantView: View {
 
     private var streamingBubble: some View {
         HStack(alignment: .top, spacing: Space.s) {
-            QQAvatar(kind: .assistant, size: 34)
+            AssistantAvatar(size: 34)
             TimelineView(.periodic(from: .now, by: 0.55)) { context in
                 let showCaret = Int(context.date.timeIntervalSinceReferenceDate / 0.55) % 2 == 0
                 Text(LinkText.attributed(model.streamingText) + AttributedString(showCaret ? "▍" : " "))
