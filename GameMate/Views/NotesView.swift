@@ -50,6 +50,9 @@ struct NotesView: View {
         let restore: () -> Void
     }
 
+    @ScaledMetric(relativeTo: .title2) private var ringSize: CGFloat = 58
+    @ScaledMetric(relativeTo: .title2) private var ringLine: CGFloat = 6
+
     /// CI 截图仍可以用 `-startSegment diary` 直接落在日记模式
     private static var initialMode: Mode {
         let arguments = ProcessInfo.processInfo.arguments
@@ -163,48 +166,46 @@ struct NotesView: View {
         let remaining = todos.active.count
         let progress = total == 0 ? 0 : Double(done) / Double(total)
 
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center, spacing: Space.m) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(Int((progress * 100).rounded()))%")
-                        .font(.system(size: 46, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                    Text(remaining == 0 ? "待办都完成了" : "还剩 \(remaining) 项待办")
-                        .font(.gmMeta.weight(.medium))
-                        .opacity(0.9)
-                }
+        return HStack(spacing: Space.m) {
+            ZStack {
+                Circle()
+                    .stroke(Theme.stroke.opacity(0.45), lineWidth: ringLine)
+                Circle()
+                    .trim(from: 0, to: progress)
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: ringLine, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.snappy, value: progress)
 
-                Spacer(minLength: 0)
+                Text("\(Int((progress * 100).rounded()))%")
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(ringLine)
+            }
+            .frame(width: ringSize, height: ringSize)
 
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text("已完成 \(done)/\(total)")
-                        .font(.gmMeta.weight(.semibold))
-                    Text("今天 \(todos.todayItems.count) 项到期")
-                        .font(.gmMeta)
-                        .opacity(0.75)
-                }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(remaining == 0 ? "待办都完成了" : "还剩 \(remaining) 项待办")
+                    .font(.gmSection)
+                    .foregroundStyle(Theme.textPrimary)
+                Text("已完成 \(done) 项 · 今天 \(todos.todayItems.count) 项到期")
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.secondaryText)
             }
 
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(.white.opacity(0.18))
-                    Capsule()
-                        .fill(.white)
-                        .frame(width: proxy.size.width * CGFloat(progress))
-                }
-            }
-            .frame(height: 8)
-            .animation(.snappy, value: progress)
+            Spacer(minLength: 0)
         }
-        .foregroundStyle(.white)
-        .padding(20)
+        .padding(Space.m)
         .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Theme.cardGradient)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Theme.card)
         )
-        .shadow(color: Color.black.opacity(0.14), radius: 14, y: 6)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Theme.accent.opacity(0.12), lineWidth: 1)
+        )
     }
 
     // MARK: - 卡片

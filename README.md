@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 首页 | 今日天气、今日待办、新闻/游戏速览、迷你播放器（点开是完整播放页，含本地导入音频） | 汇总自下面各接口 + MediaPlayer / AVAudioPlayer |
 | 记事 | 待办（优先级、截止时间、完成、删除）与日记（按日期倒序），两者都支持语音输入 | 本地 JSON（Application Support）+ 系统 Speech 框架 |
-| 发现 | 游戏资讯/畅销榜/Steam、AI 科技资讯、微博与知乎热搜、股市行情（一条 chip 栏切换 5 个来源）；英文内容可一键翻译 | GameSpot / PC Gamer / RPS 的 RSS；量子位 RSS；iTunes RSS（genre 6014）；Steam `featuredcategories`；微博 `ajax/side/hotSearch`；知乎 `api.zhihu.com/topstory/hot-lists`；新浪财经滚动接口；翻译走 DeepSeek |
+| 发现 | 游戏资讯/畅销榜/Steam、AI 科技资讯、微博与知乎热搜、股市行情（大盘动向、快讯、个股资料；一条 chip 栏切换 5 个来源）；英文内容可一键翻译 | GameSpot / PC Gamer / RPS 的 RSS；量子位 RSS；iTunes RSS（genre 6014）；Steam `featuredcategories`；微博 `ajax/side/hotSearch`；知乎 `api.zhihu.com/topstory/hot-lists`；新浪财经滚动接口；东方财富 F10 个股资料；翻译走 DeepSeek |
 | 助手 | 仿微信的语音/文字对话，能查天气、定位、资讯、榜单，也能记待办 | DeepSeek `chat/completions` + 本地工具调用（function calling） |
 
 音乐没有单独页签：首页底部有迷你播放器，点一下打开完整播放页（资料库里已下载的歌曲，或从「文件」导入的 mp3/flac）。GitHub 也不在发现页单独列出——想看得问助手，它会调 `get_rankings`。

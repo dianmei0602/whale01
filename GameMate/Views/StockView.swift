@@ -12,6 +12,7 @@ struct StockView: View {
     @Environment(StockStore.self) private var store
 
     @State private var indices: [StockQuote] = []
+    @State private var indexTrends: [String: [Double]] = [:]
     @State private var sectors: [StockService.Sector] = []
     @State private var watchQuotes: [StockQuote] = []
     @State private var news = NewsFeedViewModel(kind: .finance)
@@ -82,6 +83,8 @@ struct StockView: View {
     private var marketContent: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             marketSection
+            trendSection
+            flashSection
             sectorSection
             watchSection
             addSection
@@ -107,6 +110,89 @@ struct StockView: View {
                             detail: quote.percentText,
                             tint: GainColor.of(quote.change)
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 大盘动向
+
+    @ViewBuilder
+    private var trendSection: some View {
+        if !indices.isEmpty {
+            SectionBox("大盘动向") {
+                GroupCard {
+                    ForEach(Array(indices.enumerated()), id: \.element.id) { index, quote in
+                        GroupRow(showDivider: index < indices.count - 1) {
+                            HStack(spacing: Space.m) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(quote.name)
+                                        .font(.gmBody.weight(.medium))
+                                        .foregroundStyle(Theme.textPrimary)
+                                    Text(quote.priceText)
+                                        .font(.gmMeta)
+                                        .foregroundStyle(Theme.secondaryText)
+                                        .monospacedDigit()
+                                }
+                                Spacer(minLength: Space.s)
+                                Sparkline(points: indexTrends[quote.code] ?? [], color: GainColor.of(quote.change))
+                                    .frame(width: 88, height: 30)
+                                Text(quote.percentText)
+                                    .font(.gmMeta.weight(.semibold))
+                                    .foregroundStyle(GainColor.of(quote.change))
+                                    .monospacedDigit()
+                                    .frame(width: 62, alignment: .trailing)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 快讯
+
+    @ViewBuilder
+    private var flashSection: some View {
+        SectionBox("快讯", note: news.lastUpdated.map { Format.relative($0) }) {
+            if news.isLoading && news.items.isEmpty {
+                LoadingView().card()
+            } else if news.items.isEmpty {
+                Text("暂无快讯")
+                    .font(.gmBody)
+                    .foregroundStyle(Theme.tertiaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card()
+            } else {
+                GroupCard {
+                    let items = Array(news.items.prefix(4))
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        GroupRow(showDivider: index < items.count - 1) {
+                            Button {
+                                if let link = item.link {
+                                    sheet = .reading(ReadingLink(link))
+                                }
+                            } label: {
+                                HStack(alignment: .top, spacing: Space.s) {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(item.title)
+                                            .font(.gmBody.weight(.medium))
+                                            .foregroundStyle(Theme.textPrimary)
+                                            .multilineTextAlignment(.leading)
+                                            .lineLimit(2)
+                                        Text(Format.relative(item.publishedAt))
+                                            .font(.gmMeta)
+                                            .foregroundStyle(Theme.tertiaryText)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(Theme.tertiaryText)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
             }
@@ -433,7 +519,32 @@ struct StockView: View {
             sectors = list
         }
 
+        Task { await loadIndexTrends() }
+        if news.items.isEmpty && !news.isLoading {
+            Task { await news.load() }
+        }
+
         await loadWatchQuotes()
+    }
+
+    private func loadIndexTrends() async {
+        let codes = indices.map(\.code)
+        guard !codes.isEmpty else { return }
+
+        await withTaskGroup(of: (String, [Double]).self) { group in
+            for code in codes {
+                group.addTask {
+                    let points = (try? await StockService.trend(code: code, points: 28, timeout: 6)) ?? []
+                    return (code, points)
+                }
+            }
+
+            var result: [String: [Double]] = [:]
+            for await (code, points) in group {
+                result[code] = points
+            }
+            indexTrends = result
+        }
     }
 
     private func loadWatchQuotes() async {
@@ -450,6 +561,34 @@ struct StockView: View {
     }
 }
 
+// MARK: - 迷你走势
+
+private struct Sparkline: View {
+    let points: [Double]
+    let color: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            if points.count > 1, let low = points.min(), let high = points.max() {
+                let span = high - low
+                Path { path in
+                    for (index, value) in points.enumerated() {
+                        let x = proxy.size.width * CGFloat(index) / CGFloat(points.count - 1)
+                        let ratio = span == 0 ? 0.5 : (value - low) / span
+                        let y = proxy.size.height * (1 - CGFloat(ratio))
+                        if index == 0 {
+                            path.move(to: CGPoint(x: x, y: y))
+                        } else {
+                            path.addLine(to: CGPoint(x: x, y: y))
+                        }
+                    }
+                }
+                .stroke(color, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+            }
+        }
+    }
+}
+
 // MARK: - 个股详情
 
 struct StockDetailView: View {
@@ -457,6 +596,8 @@ struct StockDetailView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var flow: StockService.MoneyFlow?
+    @State private var details: StockDetailData?
+    @State private var loadingDetails = true
 
     var body: some View {
         NavigationStack {
@@ -467,7 +608,21 @@ struct StockDetailView: View {
                     if let flow {
                         flowCard(flow)
                     }
-                    Text("行情与资金数据来自腾讯财经、新浪财经，可能有延迟")
+
+                    if loadingDetails {
+                        LoadingView().card()
+                    } else if let details {
+                        if hasDetailContent(details) {
+                            detailSections(details)
+                        } else {
+                            Text("公司资料暂时没有拿到，稍后再试")
+                                .font(.gmBody)
+                                .foregroundStyle(Theme.tertiaryText)
+                                .card()
+                        }
+                    }
+
+                    Text("行情与资金数据来自腾讯财经、新浪财经，公司资料来自东方财富，可能有延迟")
                         .font(.gmMeta)
                         .foregroundStyle(Theme.tertiaryText)
                         .padding(.top, Space.xs)
@@ -485,6 +640,8 @@ struct StockDetailView: View {
             }
             .task {
                 flow = try? await StockService.moneyFlow(code: quote.code)
+                details = await StockService.detail(code: quote.code)
+                loadingDetails = false
             }
         }
         .presentationDetents([.medium, .large])
@@ -571,6 +728,427 @@ struct StockDetailView: View {
         .padding(.vertical, Space.xs)
     }
 
+    private func hasDetailContent(_ data: StockDetailData) -> Bool {
+        data.company != nil
+            || !data.metrics.isEmpty
+            || data.business != nil
+            || !data.performance.isEmpty
+            || !data.events.isEmpty
+            || data.shareholders != nil
+            || data.industry != nil
+    }
+
+    @ViewBuilder
+    private func detailSections(_ data: StockDetailData) -> some View {
+        if !data.events.isEmpty {
+            eventsCard(data.events)
+        }
+        if !data.metrics.isEmpty {
+            metricsCard(data.metrics, report: data.metricReport)
+        }
+        if let company = data.company {
+            companyCard(company)
+        }
+        if let business = data.business {
+            businessCard(business)
+        }
+        if !data.performance.isEmpty {
+            performanceCard(data.performance)
+        }
+        if let holders = data.shareholders {
+            shareholdersCard(holders)
+        }
+        if let industry = data.industry {
+            industryCard(industry)
+        }
+    }
+
+    private func detailCard<Content: View>(
+        _ title: String,
+        subtitle: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text(title)
+                    .font(.gmSection)
+                    .foregroundStyle(Theme.textPrimary)
+                Spacer(minLength: 0)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.tertiaryText)
+                        .lineLimit(1)
+                }
+            }
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func eventsCard(_ events: [StockEvent]) -> some View {
+        detailCard("大事提醒") {
+            VStack(spacing: 0) {
+                ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
+                    HStack(alignment: .top, spacing: Space.m) {
+                        Text(event.date)
+                            .font(.gmMeta)
+                            .foregroundStyle(Theme.tertiaryText)
+                            .monospacedDigit()
+                            .frame(width: 44, alignment: .leading)
+                        Text(event.title)
+                            .font(.gmBody)
+                            .foregroundStyle(Theme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 7)
+                    if index < events.count - 1 { divider }
+                }
+            }
+        }
+    }
+
+    private func metricsCard(_ metrics: [StockMetric], report: String) -> some View {
+        detailCard("主要指标", subtitle: report) {
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: Space.s),
+                    GridItem(.flexible(), spacing: Space.s)
+                ],
+                spacing: Space.s
+            ) {
+                ForEach(metrics) { metric in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(metric.name)
+                            .font(.gmMeta)
+                            .foregroundStyle(Theme.secondaryText)
+                        Text(metric.value)
+                            .font(.gmBody.weight(.semibold))
+                            .foregroundStyle(metric.change.map { GainColor.of($0) } ?? Theme.textPrimary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Theme.cardHigh)
+                    )
+                }
+            }
+        }
+    }
+
+    private func companyCard(_ company: StockCompany) -> some View {
+        let rows: [(String, String)] = [
+            ("公司全称", company.name),
+            ("所属行业", company.industry),
+            ("成立 / 上市", [company.founded, company.listed].filter { !$0.isEmpty }.joined(separator: " / ")),
+            ("董事长", company.chairman),
+            ("员工", company.employees > 0 ? "\(company.employees) 人" : ""),
+            ("注册资本", company.registeredCapital > 0 ? capitalText(company.registeredCapital) : ""),
+            ("官网", company.website)
+        ].filter { !$0.1.isEmpty }
+
+        return detailCard("公司简介") {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    infoRow(row.0, row.1)
+                    if index < rows.count - 1 { divider }
+                }
+
+                if !company.profile.isEmpty {
+                    if !rows.isEmpty { divider }
+                    ExpandableText(text: company.profile, collapsedLines: 4)
+                        .padding(.top, 8)
+                }
+            }
+        }
+    }
+
+    private func businessCard(_ business: StockBusiness) -> some View {
+        detailCard("经营分析", subtitle: business.reportDate) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                if !business.review.isEmpty {
+                    ExpandableText(text: business.review, collapsedLines: 5)
+                }
+                if !business.products.isEmpty {
+                    segmentBlock("按产品", business.products)
+                }
+                if !business.regions.isEmpty {
+                    segmentBlock("按地区", business.regions)
+                }
+                if !business.scope.isEmpty {
+                    Text("经营范围")
+                        .font(.gmMeta.weight(.semibold))
+                        .foregroundStyle(Theme.secondaryText)
+                        .padding(.top, 4)
+                    ExpandableText(text: business.scope, collapsedLines: 3)
+                }
+            }
+        }
+    }
+
+    private func segmentBlock(_ title: String, _ items: [StockSegment]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.gmMeta.weight(.semibold))
+                .foregroundStyle(Theme.secondaryText)
+
+            ForEach(items) { item in
+                HStack(spacing: Space.s) {
+                    Text(item.name)
+                        .font(.gmBody)
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: Space.s)
+                    Text(amountText(item.income))
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.secondaryText)
+                        .monospacedDigit()
+                    Text(String(format: "%.1f%%", item.ratio))
+                        .font(.gmMeta.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .monospacedDigit()
+                        .frame(width: 52, alignment: .trailing)
+                }
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func performanceCard(_ items: [StockYearPerformance]) -> some View {
+        detailCard("业绩趋势") {
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    HStack(alignment: .center, spacing: Space.m) {
+                        HStack(spacing: 4) {
+                            Text(String(item.year))
+                                .font(.gmBody.weight(.semibold))
+                                .foregroundStyle(Theme.textPrimary)
+                                .monospacedDigit()
+                            if item.isEstimate {
+                                Text("E")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(Theme.accent)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(Theme.accent.opacity(0.12)))
+                            }
+                        }
+                        .frame(width: 66, alignment: .leading)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("营收 \(amountText(item.revenue))")
+                                .font(.gmBody.weight(.medium))
+                                .foregroundStyle(Theme.textPrimary)
+                            Text("净利 \(amountText(item.profit))")
+                                .font(.gmMeta)
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+
+                        Spacer(minLength: Space.s)
+
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(String(format: "ROE %.2f%%", item.roe))
+                                .font(.gmMeta)
+                                .foregroundStyle(Theme.secondaryText)
+                            Text(String(format: "EPS %.2f", item.eps))
+                                .font(.gmMeta)
+                                .foregroundStyle(Theme.tertiaryText)
+                        }
+                    }
+                    .padding(.vertical, 7)
+                    if index < items.count - 1 { divider }
+                }
+            }
+        }
+    }
+
+    private func shareholdersCard(_ holders: StockShareholderInfo) -> some View {
+        let rows: [(String, String)] = [
+            ("股东户数", holders.count > 0 ? holderCountText(holders.count) : ""),
+            ("较上期", holders.countChange != 0 ? String(format: "%+.2f%%", holders.countChange) : ""),
+            ("筹码集中度", holders.focus),
+            ("实际控制人", holders.controller),
+            ("十大股东 / 其他流通", String(format: "%.2f%% / %.2f%%", holders.topRatio, holders.otherFloatRatio))
+        ].filter { !$0.1.isEmpty }
+
+        return detailCard("股本股东") {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    infoRow(row.0, row.1)
+                    if index < rows.count - 1 { divider }
+                }
+
+                if !holders.top.isEmpty {
+                    if !rows.isEmpty { divider }
+                    Text("前五大流通股东")
+                        .font(.gmMeta.weight(.semibold))
+                        .foregroundStyle(Theme.secondaryText)
+                        .padding(.top, 8)
+
+                    ForEach(Array(holders.top.enumerated()), id: \.element.id) { index, holder in
+                        HStack(alignment: .top, spacing: Space.s) {
+                            Text("\(index + 1)")
+                                .font(.gmMeta)
+                                .foregroundStyle(Theme.tertiaryText)
+                                .frame(width: 16, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(holder.name)
+                                    .font(.gmBody)
+                                    .foregroundStyle(Theme.textPrimary)
+                                    .lineLimit(1)
+                                if !holder.change.isEmpty {
+                                    Text(holder.change)
+                                        .font(.gmMeta)
+                                        .foregroundStyle(Theme.tertiaryText)
+                                }
+                            }
+                            Spacer(minLength: Space.s)
+                            Text(String(format: "%.2f%%", holder.ratio))
+                                .font(.gmBody.weight(.medium))
+                                .foregroundStyle(Theme.textPrimary)
+                                .monospacedDigit()
+                        }
+                        .padding(.vertical, 6)
+                        if index < holders.top.count - 1 { divider }
+                    }
+                }
+            }
+        }
+    }
+
+    private func industryCard(_ industry: StockIndustryComparison) -> some View {
+        detailCard("行业对比", subtitle: industry.industry) {
+            VStack(spacing: 0) {
+                compareRow("市盈率", stock: industry.pe, average: industry.industryPE, unit: "")
+                divider
+                compareRow("市净率", stock: industry.pb, average: industry.industryPB, unit: "")
+                divider
+                compareRow("ROE", stock: industry.roe, average: industry.industryROE, unit: "%")
+                divider
+                compareRow("净利率", stock: industry.netMargin, average: industry.industryNetMargin, unit: "%")
+
+                if industry.capRank > 0 || industry.revenueRank > 0 || industry.profitRank > 0 {
+                    divider
+                    HStack(spacing: Space.s) {
+                        Text("行业排名")
+                            .font(.gmBody)
+                            .foregroundStyle(Theme.secondaryText)
+                        Spacer(minLength: Space.s)
+                        Text(rankText(industry))
+                            .font(.gmMeta.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .padding(.vertical, 8)
+                }
+
+                if !industry.peers.isEmpty {
+                    divider
+                    Text("同业对比")
+                        .font(.gmMeta.weight(.semibold))
+                        .foregroundStyle(Theme.secondaryText)
+                        .padding(.top, 8)
+
+                    ForEach(Array(industry.peers.enumerated()), id: \.element.id) { index, peer in
+                        HStack(alignment: .center, spacing: Space.s) {
+                            Text(peer.name)
+                                .font(.gmBody)
+                                .foregroundStyle(Theme.textPrimary)
+                                .lineLimit(1)
+                            Spacer(minLength: Space.s)
+                            VStack(alignment: .trailing, spacing: 1) {
+                                Text("市值 \(amountText(peer.marketCap))")
+                                    .font(.gmMeta)
+                                    .foregroundStyle(Theme.secondaryText)
+                                    .monospacedDigit()
+                                Text("净利 \(amountText(peer.profit))")
+                                    .font(.gmMeta)
+                                    .foregroundStyle(Theme.tertiaryText)
+                                    .monospacedDigit()
+                            }
+                        }
+                        .padding(.vertical, 6)
+                        if index < industry.peers.count - 1 { divider }
+                    }
+                }
+            }
+        }
+    }
+
+    private func compareRow(_ label: String, stock: Double, average: Double, unit: String) -> some View {
+        HStack(spacing: Space.s) {
+            Text(label)
+                .font(.gmBody)
+                .foregroundStyle(Theme.secondaryText)
+            Spacer(minLength: Space.s)
+            Text(compareText(stock, unit: unit))
+                .font(.gmBody.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .monospacedDigit()
+            Text("行业 \(compareText(average, unit: unit))")
+                .font(.gmMeta)
+                .foregroundStyle(Theme.tertiaryText)
+                .monospacedDigit()
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func infoRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .top, spacing: Space.m) {
+            Text(label)
+                .font(.gmBody)
+                .foregroundStyle(Theme.secondaryText)
+            Spacer(minLength: Space.m)
+            Text(value)
+                .font(.gmBody.weight(.medium))
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 7)
+    }
+
+    private func compareText(_ value: Double, unit: String) -> String {
+        unit == "%" ? String(format: "%.2f%%", value) : String(format: "%.2f", value)
+    }
+
+    private func rankText(_ industry: StockIndustryComparison) -> String {
+        var parts: [String] = []
+        if industry.capRank > 0 { parts.append("市值 #\(industry.capRank)") }
+        if industry.revenueRank > 0 { parts.append("营收 #\(industry.revenueRank)") }
+        if industry.profitRank > 0 { parts.append("净利 #\(industry.profitRank)") }
+        return parts.joined(separator: " · ")
+    }
+
+    private func holderCountText(_ count: Int) -> String {
+        if count >= 10_000 {
+            return String(format: "%.2f 万户", Double(count) / 10_000)
+        }
+        return "\(count) 户"
+    }
+
+    private func capitalText(_ value: Double) -> String {
+        // 东方财富的注册资本单位是万元
+        String(format: "%.2f 亿元", value / 10_000)
+    }
+
+    private func amountText(_ value: Double) -> String {
+        let sign = value < 0 ? "-" : ""
+        let magnitude = abs(value)
+        if magnitude >= 100_000_000 {
+            return sign + String(format: "%.2f亿", magnitude / 100_000_000)
+        }
+        if magnitude >= 10_000 {
+            return sign + String(format: "%.2f万", magnitude / 10_000)
+        }
+        return sign + String(format: "%.0f", magnitude)
+    }
+
     private var divider: some View {
         Rectangle()
             .fill(Theme.stroke.opacity(0.5))
@@ -614,5 +1192,30 @@ struct StockDetailView: View {
         if quote.isUp { return Color(red: 0.85, green: 0.22, blue: 0.20) }
         if quote.isDown { return Color(red: 0.09, green: 0.60, blue: 0.34) }
         return Theme.textPrimary
+    }
+}
+private struct ExpandableText: View {
+    let text: String
+    let collapsedLines: Int
+
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(text)
+                .font(.gmBody)
+                .foregroundStyle(Theme.secondaryText)
+                .lineSpacing(3)
+                .lineLimit(expanded ? nil : collapsedLines)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button(expanded ? "收起" : "展开") {
+                withAnimation(.snappy) {
+                    expanded.toggle()
+                }
+            }
+            .font(.gmMeta.weight(.semibold))
+            .foregroundStyle(Theme.accent)
+        }
     }
 }
