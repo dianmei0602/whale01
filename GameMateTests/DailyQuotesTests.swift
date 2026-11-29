@@ -61,4 +61,12 @@ final class DailyQuotesTests: XCTestCase {
     func testLibraryComesFromResource() {
         XCTAssertGreaterThanOrEqual(DailyQuotes.all.count, 1400)
     }
+
+    /// 「醍醐灌顶」取一段：同一出处，最多三句
+    func testExcerptStaysWithinOneSource() {
+        let excerpt = DailyQuotes.excerpt(now: Date())
+        XCTAssertFalse(excerpt.isEmpty)
+        XCTAssertLessThanOrEqual(excerpt.count, 3)
+        XCTAssertEqual(Set(excerpt.map(\.source)).count, 1)
+    }
 }

@@ -124,10 +124,8 @@ enum Theme {
         UIColor(red: 0.180, green: 0.494, blue: 0.659, alpha: 1),
         UIColor(red: 0.129, green: 0.435, blue: 0.627, alpha: 1)
     )
-    static let bubbleIncoming = dynamic(
-        UIColor(red: 0.914, green: 0.914, blue: 0.922, alpha: 1),
-        UIColor(red: 0.145, green: 0.145, blue: 0.161, alpha: 1)
-    )
+    /// 和输入框同一个底色
+    static let bubbleIncoming = cardHigh
 
     static var gradient: LinearGradient {
         LinearGradient(colors: [accent, accentAlt], startPoint: .topLeading, endPoint: .bottomTrailing)

@@ -31,6 +31,7 @@ struct RootView: View {
         }
         .onChange(of: router.tab) { _, _ in
             router.rememberTab()
+            hideKeyboard()
         }
         .toolbarBackground(Theme.card, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)

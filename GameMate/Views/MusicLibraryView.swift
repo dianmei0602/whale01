@@ -43,7 +43,7 @@ struct MusicLibraryView: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.immediately)
+            .scrollDismissesKeyboard(.interactively)
             .dismissKeyboardOnTap()
             .background(AppBackground())
             .navigationTitle("曲库")

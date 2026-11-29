@@ -93,7 +93,7 @@ struct NotesView: View {
                 .padding(.bottom, Space.l)
             }
             .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.immediately)
+            .scrollDismissesKeyboard(.interactively)
             .dismissKeyboardOnTap()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
@@ -260,7 +260,16 @@ struct NotesView: View {
     }
 
     private func daySection(_ group: TimelineDay) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let todos = group.items.compactMap { item -> TodoItem? in
+            if case .todo(let todo) = item { return todo }
+            return nil
+        }
+        let entries = group.items.compactMap { item -> DiaryEntry? in
+            if case .diary(let entry) = item { return entry }
+            return nil
+        }
+
+        return VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
                 Text(dayTitle(group.day))
                     .font(.gmMeta.weight(.semibold))
@@ -271,32 +280,65 @@ struct NotesView: View {
                     .foregroundStyle(Theme.tertiaryText)
             }
             .padding(.horizontal, Space.xs)
-            .padding(.bottom, Space.xs)
 
-            VStack(spacing: 0) {
-                ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
-                    row(item)
-
-                    if index < group.items.count - 1 {
-                        Rectangle()
-                            .fill(Theme.stroke.opacity(0.45))
-                            .frame(height: 0.5)
-                            .padding(.leading, 60)
+            if !todos.isEmpty {
+                labeledArea("待办", color: Theme.accent) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(todos.enumerated()), id: \.element.id) { index, todo in
+                            todoRow(todo)
+                            if index < todos.count - 1 { divider }
+                        }
                     }
                 }
             }
-            .background(Theme.card)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+            if !entries.isEmpty {
+                labeledArea("日记", color: Theme.accentAlt) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                            diaryRow(entry)
+                            if index < entries.count - 1 { divider }
+                        }
+                    }
+                }
+            }
         }
     }
 
-    @ViewBuilder
-    private func row(_ item: TimelineItem) -> some View {
-        switch item {
-        case .todo(let todo):
-            todoRow(todo)
-        case .diary(let entry):
-            diaryRow(entry)
+    private var divider: some View {
+        Rectangle()
+            .fill(Theme.stroke.opacity(0.45))
+            .frame(height: 0.5)
+            .padding(.leading, 60)
+    }
+
+    private func labeledArea<Content: View>(
+        _ title: String,
+        color: Color,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 5, height: 5)
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(color)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Space.xs)
+
+            content()
+                .background(
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Theme.card)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(color.opacity(0.05))
+                    }
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 
@@ -443,6 +485,21 @@ struct NotesView: View {
             .accessibilityLabel("切换到\(mode == .todo ? "日记" : "待办")")
 
             HStack(alignment: .bottom, spacing: 2) {
+                Button {
+                    inputFocused = false
+                    editor = .voice
+                } label: {
+                    Image(systemName: "wave.3.right.circle")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 4)
+                .padding(.bottom, 4)
+                .accessibilityLabel("语音输入")
+
                 ZStack(alignment: .topLeading) {
                     if draft.isEmpty {
                         Text(mode.placeholder)
@@ -463,20 +520,6 @@ struct NotesView: View {
                 }
                 .padding(.leading, Space.m)
 
-                Button {
-                    inputFocused = false
-                    editor = .voice
-                } label: {
-                    Image(systemName: "wave.3.right.circle")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 34, height: 34)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .padding(.trailing, 4)
-                .padding(.bottom, 4)
-                .accessibilityLabel("语音输入")
             }
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)

@@ -91,6 +91,7 @@ struct TodoEditorView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .dismissKeyboardOnTap()
             .background(AppBackground())
             .navigationTitle(isEditing ? "编辑待办" : "新待办")

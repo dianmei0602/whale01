@@ -216,7 +216,7 @@ struct AssistantView: View {
                     .padding(.vertical, Space.m)
                 }
                 .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.immediately)
+                .scrollDismissesKeyboard(.interactively)
                 .dismissKeyboardOnTap()
                 .trackNearBottom($isNearBottom)
                 .onChange(of: model.messages.count) { _, _ in scrollToBottom(proxy) }
@@ -493,29 +493,13 @@ struct AssistantView: View {
     private func bubble(_ message: ChatMessage) -> some View {
         HStack(alignment: .top, spacing: 0) {
             if message.role == .assistant {
-                speakableBubble(message)
+                bubbleBody(message)
                 Spacer(minLength: 48)
             } else {
                 Spacer(minLength: 48)
-                speakableBubble(message)
+                bubbleBody(message)
             }
         }
-    }
-
-    /// 长按气泡读出来；正在读这一条时再长按一次就停，读别的会切换过去
-    private func speakableBubble(_ message: ChatMessage) -> some View {
-        bubbleBody(message)
-            .onLongPressGesture(minimumDuration: 0.45) {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                if speaker.isSpeaking && speaker.currentText == message.text {
-                    speaker.stop()
-                } else {
-                    speaker.speak(message.text)
-                }
-            }
-            .accessibilityAction(named: "朗读") {
-                speaker.speak(message.text)
-            }
     }
 
     private func bubbleBody(_ message: ChatMessage) -> some View {
@@ -527,6 +511,9 @@ struct AssistantView: View {
                 .lineSpacing(2)
                 .foregroundStyle(isUser ? Color.white : Theme.textPrimary)
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 320, alignment: .leading)
+                .textSelection(.enabled)
                 .padding(.horizontal, Space.s + 4)
                 .padding(.vertical, 7)
                 .background(
@@ -775,6 +762,27 @@ struct AssistantView: View {
 
             HStack(alignment: .bottom, spacing: Space.s) {
                 HStack(alignment: .bottom, spacing: 2) {
+                    Image(systemName: "wave.3.right.circle")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
+                        .onTapGesture {
+                            guard hasKey else { return }
+                            speaker.stop()
+                            showVoice = true
+                        }
+                        .onLongPressGesture(minimumDuration: 0.55) {
+                            guard hasKey else { return }
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            speaker.stop()
+                            showCall = true
+                        }
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityLabel("语音输入，长按免提通话")
+                        .padding(.leading, 4)
+                        .padding(.bottom, 4)
+
                     ZStack(alignment: .topLeading) {
                         if input.isEmpty {
                             Text("说点什么…")
@@ -795,26 +803,6 @@ struct AssistantView: View {
                     }
                     .padding(.leading, Space.m)
 
-                    Image(systemName: "wave.3.right.circle")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
-                        .frame(width: 34, height: 34)
-                        .contentShape(Circle())
-                        .onTapGesture {
-                            guard hasKey else { return }
-                            speaker.stop()
-                            showVoice = true
-                        }
-                        .onLongPressGesture(minimumDuration: 0.55) {
-                            guard hasKey else { return }
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            speaker.stop()
-                            showCall = true
-                        }
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityLabel("语音输入，长按免提通话")
-                        .padding(.trailing, 4)
-                        .padding(.bottom, 4)
                 }
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -865,6 +853,7 @@ struct AssistantView: View {
         guard canSend else { return }
         let text = input
         input = ""
+        inputFocused = false
         send(text)
     }
 

@@ -58,7 +58,7 @@ struct SettingsView: View {
             .listStyle(.insetGrouped)
             .listSectionSpacing(8)
             .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.immediately)
+            .scrollDismissesKeyboard(.interactively)
             .dismissKeyboardOnTap()
             .background(AppBackground())
             .navigationTitle("设置")

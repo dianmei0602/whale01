@@ -114,7 +114,7 @@ struct QuoteLibraryView: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.immediately)
+            .scrollDismissesKeyboard(.interactively)
             .dismissKeyboardOnTap()
             .background(AppBackground())
             .navigationTitle("文库")

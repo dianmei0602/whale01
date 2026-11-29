@@ -43,6 +43,26 @@ enum DailyQuotes {
         return all[index]
     }
 
+    /// 当前这一档的「一段」：同一出处往后顺延，最多三句、九十字，形成可读的小段落
+    static func excerpt(now: Date = Date(), maxCount: Int = 3, maxCharacters: Int = 90) -> [DailyQuote] {
+        guard !all.isEmpty else { return [DailyQuote(text: "千里之行，始于足下。", source: "《道德经·第六十四章》", category: .cultivation)] }
+        let start = slotIndex(now: now) % all.count
+        let first = all[start]
+        var result = [first]
+        var length = first.text.count
+        var index = start + 1
+
+        while result.count < maxCount, index < all.count {
+            let next = all[index]
+            guard next.source == first.source,
+                  length + next.text.count <= maxCharacters else { break }
+            result.append(next)
+            length += next.text.count
+            index += 1
+        }
+        return result
+    }
+
     /// 下一次更换的时刻：整点或半点
     static func nextChange(now: Date = Date()) -> Date {
         let calendar = Calendar.current
