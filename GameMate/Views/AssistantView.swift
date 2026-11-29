@@ -223,7 +223,7 @@ struct AssistantView: View {
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
-                .dismissKeyboardOnTap()
+                // 不要在这里加全局点按手势：它会抢走文字长按拖选
                 .trackNearBottom($isNearBottom)
                 .onChange(of: model.messages.count) { _, _ in scrollToBottom(proxy) }
                 // 流式输出时如果用户已经往上翻，就别再把他拽回底部
@@ -519,15 +519,12 @@ struct AssistantView: View {
         let isUser = message.role == .user
 
         return VStack(alignment: isUser ? .trailing : .leading, spacing: 4) {
-            Text(LinkText.attributed(message.text))
-                .font(.body)
-                .lineSpacing(2)
-                .foregroundStyle(isUser ? Color.white : Theme.textPrimary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 320, alignment: .leading)
-                .textSelection(.enabled)
-                .padding(.horizontal, Space.s + 4)
+            SelectableMessageText(
+                text: message.text,
+                textColor: isUser ? .white : UIColor(Theme.textPrimary)
+            )
+            .frame(maxWidth: 320, alignment: .leading)
+            .padding(.horizontal, Space.s + 4)
                 .padding(.vertical, 7)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
