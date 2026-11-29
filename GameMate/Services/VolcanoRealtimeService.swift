@@ -78,10 +78,12 @@ final class VolcanoRealtimeService {
     private var sendTask: Task<Void, Never>?
     private var sendContinuation: AsyncStream<Data>.Continuation?
     private var connectTimeout: Task<Void, Never>?
+    private var idleTask: Task<Void, Never>?
 
     private var sessionID = UUID().uuidString
     private var sessionStarted = false
     private var suppressAudio = false
+    private var sentenceAudio = Data()
 
     var isSpeaking: Bool { phase == .speaking }
     var isActive: Bool {
@@ -192,6 +194,9 @@ final class VolcanoRealtimeService {
         audio.onLevel = { [weak self] value in
             Task { @MainActor in self?.level = value }
         }
+        audio.onPlaybackIdle = { [weak self] in
+            self?.handlePlaybackIdle()
+        }
 
         var request = URLRequest(url: url)
         request.setValue(appID, forHTTPHeaderField: "X-Api-App-ID")
@@ -231,6 +236,8 @@ final class VolcanoRealtimeService {
     func stop() {
         connectTimeout?.cancel()
         connectTimeout = nil
+        idleTask?.cancel()
+        idleTask = nil
         receiveTask?.cancel()
         receiveTask = nil
         sendContinuation?.finish()
@@ -327,6 +334,7 @@ final class VolcanoRealtimeService {
 
         case 450: // 用户开口，先停掉本地播报
             suppressAudio = true
+            sentenceAudio.removeAll()
             audio.stopPlayback()
             transcript = ""
             replyText = ""
@@ -360,17 +368,26 @@ final class VolcanoRealtimeService {
 
         case 350: // 一句 TTS 开始
             suppressAudio = false
+            sentenceAudio.removeAll()
             phase = .speaking
 
         case 352: // TTS 音频
             if !suppressAudio, !frame.payload.isEmpty {
-                audio.enqueue(frame.payload)
+                sentenceAudio.append(frame.payload)
                 phase = .speaking
             }
 
+        case 351: // 一句 TTS 结束，整句交给播放器，避免 20ms 一断
+            flushSentenceAudio()
+
         case 359: // 这一轮结束
             suppressAudio = false
-            phase = .listening
+            flushSentenceAudio()
+            if audio.isPlaying {
+                phase = .speaking
+            } else {
+                phase = .listening
+            }
 
         case 153, 599: // SessionFailed / DialogCommonError
             let message = VolcanoProtocol.json(frame.payload)
@@ -395,7 +412,7 @@ final class VolcanoRealtimeService {
                     "channel": 1
                 ],
                 "extra": [
-                    "end_smooth_window_ms": 800,
+                    "end_smooth_window_ms": 1500,
                     "enable_custom_vad": false,
                     "enable_asr_twopass": false
                 ]
@@ -436,10 +453,28 @@ final class VolcanoRealtimeService {
         enqueue(VolcanoProtocol.encode(event: 100, payload: payload, sessionID: sessionID))
     }
 
+    private func flushSentenceAudio() {
+        guard !sentenceAudio.isEmpty else { return }
+        audio.enqueue(sentenceAudio)
+        sentenceAudio.removeAll(keepingCapacity: true)
+    }
+
+    private func handlePlaybackIdle() {
+        idleTask?.cancel()
+        idleTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard let self, !Task.isCancelled, !self.audio.isPlaying else { return }
+            if case .speaking = self.phase {
+                self.phase = .listening
+            }
+        }
+    }
+
     private func reset() {
         sessionID = UUID().uuidString
         sessionStarted = false
         suppressAudio = false
+        sentenceAudio.removeAll()
         transcript = ""
         replyText = ""
         errorMessage = nil
@@ -498,6 +533,9 @@ final class VolcanoRealtimeService {
         connectTimeout = nil
         receiveTask?.cancel()
         receiveTask = nil
+        idleTask?.cancel()
+        idleTask = nil
+        sentenceAudio.removeAll()
         sendContinuation?.finish()
         sendContinuation = nil
         sendTask?.cancel()
@@ -522,9 +560,13 @@ private final class VolcanoAudioIO {
 
     var onChunk: ((Data) -> Void)?
     var onLevel: ((Double) -> Void)?
+    var onPlaybackIdle: (() -> Void)?
+
+    var isPlaying: Bool { pcmPlayer.isPlaying }
 
     func prepare() throws {
         guard !prepared else { return }
+        pcmPlayer.onIdle = { [weak self] in self?.onPlaybackIdle?() }
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(
             .playAndRecord,
@@ -620,6 +662,9 @@ private final class VolcanoAudioIO {
 private final class VolcanoPCMPlayer: NSObject, AVAudioPlayerDelegate {
     private var player: AVAudioPlayer?
     private var queue: [Data] = []
+    var onIdle: (() -> Void)?
+
+    var isPlaying: Bool { player != nil || !queue.isEmpty }
 
     func enqueue(_ pcm: Data) {
         guard !pcm.isEmpty else { return }
@@ -650,6 +695,9 @@ private final class VolcanoPCMPlayer: NSObject, AVAudioPlayerDelegate {
         Task { @MainActor in
             self.player = nil
             self.playNextIfIdle()
+            if self.player == nil && self.queue.isEmpty {
+                self.onIdle?()
+            }
         }
     }
 

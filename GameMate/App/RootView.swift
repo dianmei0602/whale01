@@ -26,7 +26,7 @@ struct RootView: View {
                 .tag(AppTab.discover)
 
             NotesView()
-                .tabItem { Label("记事", systemImage: "note.text") }
+                .tabItem { Label("足迹", systemImage: "note.text") }
                 .tag(AppTab.notes)
         }
         .onChange(of: router.tab) { _, _ in

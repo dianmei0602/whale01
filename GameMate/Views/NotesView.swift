@@ -17,6 +17,7 @@ struct NotesView: View {
         case editTodo(TodoItem)
         case newDiary
         case editDiary(DiaryEntry)
+        case previewDiary(DiaryEntry)
         case voice
 
         var id: String {
@@ -25,6 +26,7 @@ struct NotesView: View {
             case .editTodo(let item): return "todo-\(item.id.uuidString)"
             case .newDiary: return "newDiary"
             case .editDiary(let entry): return "diary-\(entry.id.uuidString)"
+            case .previewDiary(let entry): return "preview-\(entry.id.uuidString)"
             case .voice: return "voice"
             }
         }
@@ -77,7 +79,7 @@ struct NotesView: View {
                     if todos.items.isEmpty && diary.entries.isEmpty {
                         EmptyStateView(
                             icon: "text.book.closed",
-                            title: "还没有记事",
+                            title: "还没有足迹",
                             message: "在下面记一件待办，或者写一段今天"
                         )
                         .card()
@@ -125,6 +127,8 @@ struct NotesView: View {
                     DiaryEditorView(entry: nil)
                 case .editDiary(let entry):
                     DiaryEditorView(entry: entry)
+                case .previewDiary(let entry):
+                    DiaryPreviewView(entry: entry)
                 case .voice:
                     VoiceInputSheet(hint: voiceHint) { spoken in
                         draft = spoken
@@ -141,7 +145,7 @@ struct NotesView: View {
 
     private var header: some View {
         PageHeader(
-            title: "记事",
+            title: "足迹",
             subtitle: todayLine,
             detail: "\(todos.active.count) 待办 · \(diary.entries.count) 日记"
         ) {
@@ -413,7 +417,7 @@ struct NotesView: View {
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s + 2)
         .contentShape(Rectangle())
-        .onTapGesture { editor = .editDiary(entry) }
+        .onTapGesture { editor = .previewDiary(entry) }
         .contextMenu {
             Button("编辑") { editor = .editDiary(entry) }
             Button("删除", role: .destructive) {
