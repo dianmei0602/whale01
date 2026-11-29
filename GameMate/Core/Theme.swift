@@ -76,6 +76,11 @@ enum Theme {
         UIColor(red: 0.180, green: 0.620, blue: 0.494, alpha: 1),
         UIColor(red: 0.239, green: 0.745, blue: 0.612, alpha: 1)
     )
+    /// 记事页的日记色：暖金，和待办的鲸蓝拉开距离
+    static let journal = dynamic(
+        UIColor(red: 0.722, green: 0.478, blue: 0.161, alpha: 1),
+        UIColor(red: 0.859, green: 0.639, blue: 0.318, alpha: 1)
+    )
 
     /// #EDF2F6 / #08131C
     static let bg = dynamic(

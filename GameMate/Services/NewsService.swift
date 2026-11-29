@@ -202,11 +202,6 @@ enum NewsService {
         try await fetchTopicNews(query: "Nvidia")
     }
 
-    /// 新浪科技滚动新闻（含汽车、智驾等内容，中文自媒体/门户混合）
-    static func fetchSinaTechNews() async throws -> [NewsItem] {
-        try await fetchSinaRoll(lid: 2515, fallbackSource: "新浪科技")
-    }
-
     /// 新浪财经滚动新闻，给股市页用
     static func fetchFinanceNews() async throws -> [NewsItem] {
         try await fetchSinaRoll(lid: 2516, fallbackSource: "新浪财经")
@@ -351,7 +346,6 @@ final class NewsFeedViewModel {
         case games
         case llm
         case nvidia
-        case autoNews
         case aiTech
         case finance
     }
@@ -373,7 +367,7 @@ final class NewsFeedViewModel {
     func load(keywords: String = "LLM", force: Bool = false) async {
         let cacheMatches: Bool
         switch kind {
-        case .games, .nvidia, .autoNews, .aiTech, .finance:
+        case .games, .nvidia, .aiTech, .finance:
             cacheMatches = true
         case .llm:
             cacheMatches = (loadedKeywords == keywords)
@@ -416,12 +410,6 @@ final class NewsFeedViewModel {
             } catch {
                 failure = "加载失败：\(FriendlyError.text(error))"
             }
-        case .autoNews:
-            do {
-                loaded = try await NewsService.fetchSinaTechNews()
-            } catch {
-                failure = "加载失败：\(FriendlyError.text(error))"
-            }
         case .aiTech:
             do {
                 loaded = try await NewsService.fetchFeed(urlString: "https://www.qbitai.com/feed", source: "量子位")
@@ -454,7 +442,6 @@ final class NewsFeedViewModel {
         switch kind {
         case .games: return "news.games"
         case .nvidia: return "news.nvidia"
-        case .autoNews: return "news.auto"
         case .aiTech: return "news.aitech"
         case .finance: return "news.finance"
         case .llm: return "news.llm.\(keywords.lowercased())"

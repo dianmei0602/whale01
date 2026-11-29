@@ -41,6 +41,9 @@ struct NotesView: View {
     @State private var query = ""
     @State private var undoItem: UndoItem?
     @State private var showSettings = false
+    @State private var expandedTodoDays: Set<String> = []
+
+    private static let collapsedTodoLimit = 4
 
     private struct UndoItem: Identifiable {
         let id = UUID()
@@ -269,6 +272,11 @@ struct NotesView: View {
             return nil
         }
 
+        let canCollapse = trimmedQuery.isEmpty && todos.count > Self.collapsedTodoLimit
+        let isCollapsed = canCollapse && !expandedTodoDays.contains(group.id)
+        let visibleTodos = isCollapsed ? Array(todos.prefix(Self.collapsedTodoLimit)) : todos
+        let hiddenCount = todos.count - visibleTodos.count
+
         return VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
                 Text(dayTitle(group.day))
@@ -282,18 +290,23 @@ struct NotesView: View {
             .padding(.horizontal, Space.xs)
 
             if !todos.isEmpty {
-                labeledArea("待办", color: Theme.accent) {
+                labeledArea("待办", icon: "checklist", count: todos.count, color: Theme.accent) {
                     VStack(spacing: 0) {
-                        ForEach(Array(todos.enumerated()), id: \.element.id) { index, todo in
+                        ForEach(Array(visibleTodos.enumerated()), id: \.element.id) { index, todo in
                             todoRow(todo)
-                            if index < todos.count - 1 { divider }
+                            if index < visibleTodos.count - 1 { divider }
+                        }
+
+                        if canCollapse {
+                            if !visibleTodos.isEmpty { divider }
+                            collapseButton(groupID: group.id, hidden: hiddenCount, expanded: !isCollapsed)
                         }
                     }
                 }
             }
 
             if !entries.isEmpty {
-                labeledArea("日记", color: Theme.accentAlt) {
+                labeledArea("日记", icon: "book.closed.fill", count: entries.count, color: Theme.journal) {
                     VStack(spacing: 0) {
                         ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                             diaryRow(entry)
@@ -305,6 +318,31 @@ struct NotesView: View {
         }
     }
 
+    private func collapseButton(groupID: String, hidden: Int, expanded: Bool) -> some View {
+        Button {
+            withAnimation(.snappy) {
+                if expanded {
+                    expandedTodoDays.remove(groupID)
+                } else {
+                    expandedTodoDays.insert(groupID)
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 11, weight: .bold))
+                Text(expanded ? "收起待办" : "还有 \(hidden) 项待办")
+                    .font(.gmMeta.weight(.semibold))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private var divider: some View {
         Rectangle()
             .fill(Theme.stroke.opacity(0.45))
@@ -314,20 +352,29 @@ struct NotesView: View {
 
     private func labeledArea<Content: View>(
         _ title: String,
+        icon: String,
+        count: Int,
         color: Color,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(color)
-                    .frame(width: 5, height: 5)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .bold))
                 Text(title)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(color)
+                    .font(.gmSection.weight(.semibold))
+                Text("\(count)")
+                    .font(.gmMeta.weight(.semibold))
+                    .monospacedDigit()
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(color.opacity(0.18)))
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, Space.xs)
+            .foregroundStyle(color)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(color.opacity(0.13)))
 
             content()
                 .background(
@@ -335,8 +382,12 @@ struct NotesView: View {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .fill(Theme.card)
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(color.opacity(0.05))
+                            .fill(color.opacity(0.10))
                     }
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(color.opacity(0.22), lineWidth: 1)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
@@ -400,9 +451,9 @@ struct NotesView: View {
         HStack(alignment: .top, spacing: Space.m) {
             Image(systemName: "book.closed.fill")
                 .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Theme.accentAlt)
+                .foregroundStyle(Theme.journal)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Theme.accentAlt.opacity(0.12)))
+                .background(Circle().fill(Theme.journal.opacity(0.12)))
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: Space.s) {
@@ -476,10 +527,10 @@ struct NotesView: View {
             } label: {
                 Text(mode.title)
                     .font(.system(.subheadline).weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(modeTint)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
-                    .background(Capsule().fill(Theme.cardHigh))
+                    .background(Capsule().fill(modeTint.opacity(0.14)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("切换到\(mode == .todo ? "日记" : "待办")")
@@ -538,6 +589,10 @@ struct NotesView: View {
 
     private var voiceHint: String {
         mode == .todo ? "说说要做什么，说完可以先改" : "说说今天发生了什么，说完可以先改"
+    }
+
+    private var modeTint: Color {
+        mode == .todo ? Theme.accent : Theme.journal
     }
 
     private func deleteTodo(_ item: TodoItem) {

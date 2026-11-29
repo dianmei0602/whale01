@@ -3,7 +3,7 @@ import Foundation
 
 enum DiscoverSource: String, CaseIterable, Identifiable {
     case games = "游戏"
-    case news = "新闻动态"
+    case news = "AI科技"
     case weibo = "微博"
     case zhihu = "知乎"
     case stock = "股市"
@@ -19,13 +19,6 @@ enum GameTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-enum NewsTab: String, CaseIterable, Identifiable {
-    case auto = "汽车"
-    case ai = "AI科技"
-
-    var id: String { rawValue }
-}
-
 struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
     @State private var router = AppRouter.shared
@@ -33,10 +26,8 @@ struct DiscoverView: View {
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
     @State private var gameTab: GameTab = DiscoverView.initialGameTab
-    @State private var newsTab: NewsTab = DiscoverView.initialNewsTab
 
     @State private var games = NewsFeedViewModel(kind: .games)
-    @State private var autoNews = NewsFeedViewModel(kind: .autoNews)
     @State private var aiNews = NewsFeedViewModel(kind: .aiTech)
     @State private var translations = TranslationStore()
     @State private var appGrossing = AppRankViewModel(chart: .grossing)
@@ -85,16 +76,6 @@ struct DiscoverView: View {
         return .feed
     }
 
-    private static var initialNewsTab: NewsTab {
-        let arguments = ProcessInfo.processInfo.arguments
-        if let index = arguments.firstIndex(of: "-startNews"),
-           arguments.index(after: index) < arguments.endIndex,
-           let tab = NewsTab(rawValue: arguments[arguments.index(after: index)]) {
-            return tab
-        }
-        return .auto
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -122,9 +103,6 @@ struct DiscoverView: View {
                 Task { await loadCurrent(force: false) }
             }
             .onChange(of: gameTab) { _, _ in
-                Task { await loadCurrent(force: false) }
-            }
-            .onChange(of: newsTab) { _, _ in
                 Task { await loadCurrent(force: false) }
             }
             .onAppear { applyPendingSource() }
@@ -175,15 +153,7 @@ struct DiscoverView: View {
             } label: {
                 subTabPill(gameTab.rawValue)
             }
-        case .news:
-            Menu {
-                ForEach(NewsTab.allCases) { tab in
-                    Button(tab.rawValue) { newsTab = tab }
-                }
-            } label: {
-                subTabPill(newsTab.rawValue)
-            }
-        case .weibo, .zhihu, .stock:
+        case .news, .weibo, .zhihu, .stock:
             EmptyView()
         }
     }
@@ -212,7 +182,7 @@ struct DiscoverView: View {
             case .steam: return steam.lastUpdated
             }
         case .news:
-            return newsTab == .auto ? autoNews.lastUpdated : aiNews.lastUpdated
+            return aiNews.lastUpdated
         case .weibo:
             return hotWeibo.lastUpdated
         case .zhihu:
@@ -249,7 +219,7 @@ struct DiscoverView: View {
                 sectionBody("Steam") { steamContent }
             }
         case .news:
-            sectionBody("最新") { newsContent(newsTab == .auto ? autoNews : aiNews) }
+            sectionBody("最新") { newsContent(aiNews) }
         case .weibo:
             sectionBody("微博热搜") { hotContent(hotWeibo) }
         case .zhihu:
@@ -466,12 +436,7 @@ struct DiscoverView: View {
                 await steam.load(region: settings.steamRegion, force: force)
             }
         case .news:
-            switch newsTab {
-            case .auto:
-                await autoNews.load(force: force)
-            case .ai:
-                await aiNews.load(force: force)
-            }
+            await aiNews.load(force: force)
         case .weibo:
             await hotWeibo.load(force: force)
         case .zhihu:
