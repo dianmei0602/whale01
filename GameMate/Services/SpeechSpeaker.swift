@@ -11,6 +11,13 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
     private var pendingText = ""
     private var playbackContinuation: CheckedContinuation<Bool, Never>?
 
+    private var streamTask: Task<Void, Never>?
+    private var streamQueue: [String] = []
+    private var streamBuffer = ""
+    private var streamOpen = false
+    private var streamUsesSystem = false
+    private var streamToken = 0
+
     private(set) var isSpeaking = false
     /// 当前在读的原文，用来判断长按的是不是同一条
     private(set) var currentText = ""
@@ -66,6 +73,104 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
         }
     }
 
+    // MARK: - 通话模式：边生成边按句朗读
+
+    /// 开始接收流式文本，第一句完整后就开始合成，不用等整段回答
+    func beginStream() {
+        stop()
+        AudioSession.activatePlayback()
+        streamToken += 1
+        streamQueue.removeAll()
+        streamBuffer = ""
+        streamOpen = true
+        currentText = ""
+        isSpeaking = false
+
+        guard let credentials = IFlytekCredentials.load() else {
+            streamUsesSystem = true
+            return
+        }
+        streamUsesSystem = false
+        startStreamWorker(credentials, token: streamToken)
+    }
+
+    func feedStream(_ chunk: String) {
+        guard streamOpen else { return }
+        if !chunk.isEmpty { isSpeaking = true }
+        currentText += chunk
+        streamBuffer += chunk
+        guard !streamUsesSystem else { return }
+        drainCompleteSentences()
+    }
+
+    func endStream() {
+        guard streamOpen else { return }
+        streamOpen = false
+
+        if streamUsesSystem {
+            let text = streamBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
+            streamBuffer = ""
+            streamUsesSystem = false
+            if text.isEmpty {
+                isSpeaking = false
+            } else {
+                speakWithSystem(text)
+            }
+            return
+        }
+
+        drainCompleteSentences(force: true)
+        if streamQueue.isEmpty && streamTask == nil {
+            isSpeaking = false
+        }
+    }
+
+    private func drainCompleteSentences(force: Bool = false) {
+        while let index = streamBuffer.firstIndex(where: { "。！？!?；\n".contains($0) }) {
+            let end = streamBuffer.index(after: index)
+            let sentence = String(streamBuffer[..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
+            streamBuffer.removeSubrange(..<end)
+            if !sentence.isEmpty { streamQueue.append(sentence) }
+        }
+
+        if force {
+            let tail = streamBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
+            streamBuffer = ""
+            if !tail.isEmpty { streamQueue.append(tail) }
+        }
+    }
+
+    private func startStreamWorker(_ credentials: IFlytekCredentials, token: Int) {
+        streamTask?.cancel()
+        streamTask = Task { [weak self] in
+            guard let self else { return }
+
+            while !Task.isCancelled {
+                if self.streamQueue.isEmpty {
+                    if !self.streamOpen { break }
+                    try? await Task.sleep(nanoseconds: 60_000_000)
+                    continue
+                }
+
+                let sentence = self.streamQueue.removeFirst()
+                do {
+                    let audio = try await IFlytekTTS.synthesize(sentence, credentials: credentials)
+                    if Task.isCancelled { break }
+                    let finished = await self.playAndWait(audio)
+                    if !finished { break }
+                } catch {
+                    break
+                }
+            }
+
+            guard token == self.streamToken else { return }
+            if !Task.isCancelled {
+                self.isSpeaking = false
+            }
+            self.streamTask = nil
+        }
+    }
+
     private func playAndWait(_ data: Data) async -> Bool {
         do {
             let player = try AVAudioPlayer(data: data)
@@ -92,6 +197,13 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
     func stop() {
         synthesis?.cancel()
         synthesis = nil
+        streamTask?.cancel()
+        streamTask = nil
+        streamToken += 1
+        streamQueue.removeAll()
+        streamBuffer = ""
+        streamOpen = false
+        streamUsesSystem = false
         player?.stop()
         player = nil
         synthesizer.stopSpeaking(at: .immediate)

@@ -51,6 +51,18 @@ final class ToolRegistryTests: XCTestCase {
         XCTAssertNil(tool?.confirmationText(for: ["action": "add", "title": "   "]))
     }
 
+    /// 通话模式不带联网搜索，只保留本地/实时数据工具
+    func testCallModeDoesNotAdvertiseWebSearch() {
+        let names = AssistantToolbox.callSpecs.compactMap { spec in
+            (spec["function"] as? [String: Any])?["name"] as? String
+        }
+
+        XCTAssertFalse(names.contains("web_search"))
+        XCTAssertFalse(names.contains("fetch_url"))
+        XCTAssertTrue(names.contains("get_weather"))
+        XCTAssertEqual(names.count, AssistantToolbox.all.count - 2)
+    }
+
     func testUnknownToolIsNotRegistered() {
         XCTAssertNil(AssistantToolbox.tool(named: "open_settings"))
     }

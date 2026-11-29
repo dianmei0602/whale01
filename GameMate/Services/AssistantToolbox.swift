@@ -187,6 +187,17 @@ enum AssistantToolbox {
     /// 否则新加的工具虽然能执行，模型却根本不知道它存在
     static var specs: [[String: Any]] { all.map(\.spec) }
 
+    /// 通话模式不带联网搜索：日常聊天直接答，避免每句话都先搜一遍
+    static var callSpecs: [[String: Any]] {
+        specs.filter { spec in
+            guard let function = spec["function"] as? [String: Any],
+                  let name = function["name"] as? String else {
+                return false
+            }
+            return name != "web_search" && name != "fetch_url"
+        }
+    }
+
     static func tool(named name: String) -> AssistantTool? {
         all.first { $0.name == name }
     }

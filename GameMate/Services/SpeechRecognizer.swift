@@ -53,7 +53,7 @@ final class SpeechRecognizer {
     private var committed = ""
 
     /// 说完这么久没人说话才收尾。太短会出现「话还没说完就发出去了」
-    private let silenceInterval: TimeInterval = 2.5
+    var silenceInterval: TimeInterval = 2.5
     /// 一直没开口的话最多等这么久
     private let emptyTimeout: TimeInterval = 12
 

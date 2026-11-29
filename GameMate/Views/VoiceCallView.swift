@@ -103,8 +103,8 @@ struct VoiceCallView: View {
                         .lineLimit(2)
                 }
 
-                if !lastReply.isEmpty {
-                    Text(lastReply)
+                if !displayedReply.isEmpty {
+                    Text(displayedReply)
                         .font(.gmBody)
                         .foregroundStyle(Theme.textPrimary)
                         .multilineTextAlignment(.center)
@@ -134,7 +134,14 @@ struct VoiceCallView: View {
             .padding(.horizontal, Space.l)
         }
         .task {
+            // 通话里停顿 1.4 秒就收尾，比文字语音输入的 2.5 秒更跟手
+            recognizer.silenceInterval = 1.4
             await startListening()
+        }
+        .onChange(of: speaker.isSpeaking) { _, speaking in
+            if speaking, phase == .thinking {
+                phase = .speaking
+            }
         }
         .onChange(of: recognizer.isRecording) { _, recording in
             guard !recording, phase == .listening else { return }
@@ -164,10 +171,15 @@ struct VoiceCallView: View {
         }
         switch phase {
         case .listening: return "在听，直接说"
-        case .thinking: return "在想…"
+        case .thinking: return "在回你…"
         case .speaking: return "在说，点一下光球可以打断"
         case .ended: return "通话结束"
         }
+    }
+
+    private var displayedReply: String {
+        let streaming = model.streamingText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return streaming.isEmpty ? lastReply : streaming
     }
 
     private var orbLabel: String {
@@ -186,7 +198,11 @@ struct VoiceCallView: View {
             loop?.cancel()
             speaker.stop()
             Task { await startListening() }
-        case .thinking, .ended:
+        case .thinking:
+            loop?.cancel()
+            speaker.stop()
+            Task { await startListening() }
+        case .ended:
             break
         }
     }
@@ -207,7 +223,8 @@ struct VoiceCallView: View {
                 todos: todos,
                 diary: diary,
                 speakReply: true,
-                speaker: speaker
+                speaker: speaker,
+                voiceCall: true
             )
             guard !Task.isCancelled else { return }
 

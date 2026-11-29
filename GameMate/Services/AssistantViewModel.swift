@@ -68,8 +68,16 @@ final class AssistantViewModel {
     /// 称呼与语气，跟着设置走
     private var personaNote = ""
 
-    private var systemPrompt: String {
-        let base = """
+    private func systemPrompt(callMode: Bool) -> String {
+        let callBase = """
+        你是「鲸」App 里的 AI 助手，正在和用户实时语音通话。
+        像朋友打电话一样聊天：一次只说一两句，口语化、自然，先回应用户的情绪和问题本身；不要复述用户的话，不要列清单，不要念来源，不要用 Markdown。
+        只有用户明确要查天气、位置、股价、新闻、榜单、待办或附近地点时，才调用对应工具；普通聊天、观点、常识、写作、情感陪伴直接回答，不要使用 web_search 或 fetch_url。
+        拿不准的事实就说拿不准，不要为了查证去联网，也不要把搜索结果逐条念出来。
+        可以自然追问一句，让对话继续。回答用简体中文。
+        """
+
+        let appBase = """
         你是「鲸」App 里的 AI 助手。用户可能问天气、位置、游戏新闻、AI 资讯、各种榜单，或者让你记待办。
         需要实时数据时必须调用提供的工具，不要编造数据；拿不到就直说拿不到。
         凡是涉及新闻、产品发布、赛程这类会变的信息，先用 web_search 联网查，不要凭记忆答；回答时顺口提一句来源（比如"据 MacRumors"）。搜到的内容和你的记忆冲突时，以搜到的为准。
@@ -85,7 +93,7 @@ final class AssistantViewModel {
         对话历史里只保留文字，之前的工具调用记录会被丢弃（那些数据会过时）。所以看不到工具记录，不代表你当时没查——不要为此道歉，也不要改口说自己刚才在编。
         """
 
-        var prompt = base
+        var prompt = callMode ? callBase : appBase
 
         if !personaNote.isEmpty {
             prompt += "\n\n" + personaNote
@@ -347,7 +355,8 @@ final class AssistantViewModel {
         todos: TodoStore,
         diary: DiaryStore,
         speakReply: Bool,
-        speaker: SpeechSpeaker
+        speaker: SpeechSpeaker,
+        voiceCall: Bool = false
     ) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isThinking else { return }
@@ -375,18 +384,26 @@ final class AssistantViewModel {
         var finalText: String?
 
         do {
-            // 最多执行 5 轮工具调用，第 6 次请求用来拿最终回答。
-            // 搜索 → 读页 → 再搜 这种链子 3 轮不够用
+            // 文字聊天最多 5 轮工具调用，第 6 次请求用来拿最终回答。
+            // 通话模式压到 2 轮，避免为了查东西让用户干等
             streamingText = ""
             streamBuffer = ""
             lastStreamFlush = .distantPast
-            for round in 0..<6 {
+            if voiceCall && speakReply {
+                speaker.beginStream()
+            }
+            let maxRounds = voiceCall ? 3 : 6
+            let tools = voiceCall ? AssistantToolbox.callSpecs : AssistantToolbox.specs
+            for round in 0..<maxRounds {
                 let reply = try await DeepSeekService.completeStreamed(
                     apiKey: apiKey,
-                    messages: requestMessages,
-                    tools: AssistantToolbox.specs,
+                    messages: requestMessages(callMode: voiceCall),
+                    tools: tools,
                     onDelta: { chunk in
                         pushDelta(chunk)
+                        if voiceCall && speakReply {
+                            speaker.feedStream(chunk)
+                        }
                     }
                 )
 
@@ -398,7 +415,7 @@ final class AssistantViewModel {
                     break
                 }
 
-                if round == 5 {
+                if round == maxRounds - 1 {
                     throw DeepSeekError.toolLoopExceeded
                 }
 
@@ -432,9 +449,16 @@ final class AssistantViewModel {
             messages.append(ChatMessage(role: .assistant, parts: parts(text: finalText)))
             saveChat()
             if speakReply {
-                speaker.speak(finalText)
+                if voiceCall {
+                    speaker.endStream()
+                } else {
+                    speaker.speak(finalText)
+                }
             }
         } catch {
+            if voiceCall && speakReply {
+                speaker.stop()
+            }
             toolNote = nil
             turnState = .idle
             steps = []
@@ -611,7 +635,7 @@ final class AssistantViewModel {
         return parts
     }
 
-    private var requestMessages: [[String: Any]] {
+    private func requestMessages(callMode: Bool) -> [[String: Any]] {
         // 至少要保住当前这一轮：多轮工具调用几张来回就能把 20 条窗口填满，
         // 一旦把用户这句话挤出去，模型就会答非所问
         let windowStart = max(0, history.count - 20)
@@ -621,7 +645,7 @@ final class AssistantViewModel {
         while let first = trimmed.first, (first["role"] as? String) == "tool" {
             trimmed.removeFirst()
         }
-        let system: [String: Any] = ["role": "system", "content": systemPrompt]
+        let system: [String: Any] = ["role": "system", "content": systemPrompt(callMode: callMode)]
         return [system] + trimmed
     }
 
