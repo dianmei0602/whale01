@@ -13,7 +13,9 @@ final class DailyPassageTests: XCTestCase {
     }
 
     func testLibraryIsBundled() {
-        XCTAssertGreaterThanOrEqual(DailyPassages.all.count, 20)
+        XCTAssertEqual(DailyPassages.all.count, 730)
+        XCTAssertTrue(DailyPassages.all.allSatisfy { !$0.title.isEmpty && !$0.text.isEmpty })
+        XCTAssertEqual(Set(DailyPassages.all.map(\.id)).count, DailyPassages.all.count)
     }
 
     func testTwoSlotsPerDayUseDifferentPassages() {
