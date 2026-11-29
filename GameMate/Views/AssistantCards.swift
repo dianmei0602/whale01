@@ -161,38 +161,64 @@ struct TodoCardView: View {
     }
 }
 
-/// 聊天里的天气卡：彩色底，白字
+/// 聊天里的天气卡：紧凑一行，跟随浅色/深色
 struct WeatherCardView: View {
     let card: WeatherCard
 
     var body: some View {
-        HStack(alignment: .center, spacing: Space.m) {
+        HStack(spacing: Space.m) {
+            Image(systemName: icon)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 34)
+
             VStack(alignment: .leading, spacing: 2) {
                 Text(card.city)
-                    .font(.gmMeta.weight(.semibold))
-                    .opacity(0.85)
-
-                Text("\(card.temperature)°")
-                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-
-                Text(card.condition)
                     .font(.gmMeta)
-                    .opacity(0.85)
+                    .foregroundStyle(Theme.secondaryText)
+
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(card.temperature)°")
+                        .font(.system(.title2, design: .rounded).weight(.bold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .monospacedDigit()
+                    Text(card.condition)
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
+                }
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: Space.s)
 
-            VStack(alignment: .trailing, spacing: 4) {
+            VStack(alignment: .trailing, spacing: 2) {
                 Text("最高 \(card.high)°")
                 Text("最低 \(card.low)°")
             }
             .font(.gmMeta)
+            .foregroundStyle(Theme.secondaryText)
             .monospacedDigit()
-            .opacity(0.85)
         }
-        .foregroundStyle(Theme.onColorCard)
         .padding(Space.m)
-        .background(Theme.cardGradient)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: 300, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Theme.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(Theme.stroke.opacity(0.5), lineWidth: 1)
+        )
+    }
+
+    private var icon: String {
+        let condition = card.condition
+        if condition.contains("雷") { return "cloud.bolt.rain.fill" }
+        if condition.contains("雪") { return "cloud.snow.fill" }
+        if condition.contains("雨") { return "cloud.rain.fill" }
+        if condition.contains("雾") || condition.contains("霾") { return "cloud.fog.fill" }
+        if condition.contains("风") { return "wind" }
+        if condition.contains("云") || condition.contains("阴") { return "cloud.fill" }
+        return "sun.max.fill"
     }
 }

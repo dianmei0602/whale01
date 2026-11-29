@@ -453,6 +453,8 @@ struct AssistantView: View {
                         cardView(card)
                     }
                 }
+                .frame(maxWidth: 320, alignment: isUser ? .trailing : .leading)
+                .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
             }
 
             if !message.places.isEmpty {
