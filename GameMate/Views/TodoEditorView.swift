@@ -12,6 +12,8 @@ struct TodoEditorView: View {
     @State private var isDone: Bool
     @State private var repeatRule: RepeatRule?
     @State private var showVoice = false
+    @State private var calendarMessage: String?
+    @State private var syncingCalendar = false
 
     private let original: TodoItem?
 
@@ -84,6 +86,23 @@ struct TodoEditorView: View {
                     .pickerStyle(.segmented)
                 }
 
+                if hasDueDate {
+                    Section {
+                        Button {
+                            saveAndAddToCalendar()
+                        } label: {
+                            Label(
+                                (original?.calendarEventID == nil) ? "保存并加入系统日历" : "保存并更新系统日历",
+                                systemImage: "calendar.badge.plus"
+                            )
+                        }
+                        .disabled(syncingCalendar)
+                    } footer: {
+                        Text("会写成一条系统日历事件；重复待办会同步成重复事件。")
+                            .font(.caption2)
+                    }
+                }
+
                 if isEditing {
                     Section {
                         Toggle("已完成", isOn: $isDone)
@@ -103,6 +122,7 @@ struct TodoEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") { save() }
                         .fontWeight(.semibold)
+                        .disabled(syncingCalendar)
                 }
             }
         }
@@ -111,10 +131,21 @@ struct TodoEditorView: View {
                 title += (title.isEmpty ? "" : " ") + spoken
             }
         }
+        .alert(
+            "系统日历",
+            isPresented: Binding(
+                get: { calendarMessage != nil },
+                set: { if !$0 { calendarMessage = nil } }
+            )
+        ) {
+            Button("好", role: .cancel) { calendarMessage = nil }
+        } message: {
+            Text(calendarMessage ?? "")
+        }
         .presentationDetents([.large])
     }
 
-    private func save() {
+    private func makeItem() -> TodoItem {
         var item = original ?? TodoItem()
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         item.title = trimmed.isEmpty ? "未命名待办" : trimmed
@@ -123,12 +154,42 @@ struct TodoEditorView: View {
         item.dueDate = hasDueDate ? dueDate : nil
         item.isDone = isDone
         item.repeatRule = hasDueDate ? repeatRule : nil
+        return item
+    }
+
+    private func persist(_ item: TodoItem) {
         if isEditing {
-            item.completedAt = isDone ? (item.completedAt ?? Date()) : nil
-            store.update(item)
+            var updated = item
+            updated.completedAt = isDone ? (item.completedAt ?? Date()) : nil
+            store.update(updated)
         } else {
             store.add(item)
         }
+    }
+
+    private func save() {
+        persist(makeItem())
         dismiss()
+    }
+
+    @MainActor
+    private func saveAndAddToCalendar() {
+        guard !syncingCalendar else { return }
+        let item = makeItem()
+        persist(item)
+        syncingCalendar = true
+
+        Task { @MainActor in
+            defer { syncingCalendar = false }
+            do {
+                let identifier = try await CalendarWriter.sync(item)
+                var updated = item
+                updated.calendarEventID = identifier
+                store.update(updated)
+                dismiss()
+            } catch {
+                calendarMessage = FriendlyError.text(error)
+            }
+        }
     }
 }

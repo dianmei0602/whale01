@@ -43,6 +43,7 @@ struct NotesView: View {
     @State private var undoItem: UndoItem?
     @State private var showSettings = false
     @State private var todosExpanded = false
+    @State private var calendarMessage: String?
 
     private static let collapsedTodoLimit = 5
 
@@ -123,6 +124,17 @@ struct NotesView: View {
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
+            }
+            .alert(
+                "系统日历",
+                isPresented: Binding(
+                    get: { calendarMessage != nil },
+                    set: { if !$0 { calendarMessage = nil } }
+                )
+            ) {
+                Button("好", role: .cancel) { calendarMessage = nil }
+            } message: {
+                Text(calendarMessage ?? "")
             }
             .sheet(item: $editor) { target in
                 switch target {
@@ -363,6 +375,12 @@ struct NotesView: View {
                         .font(.gmMeta)
                         .foregroundStyle(item.isOverdue && !item.isDone ? Color.orange : Theme.secondaryText)
                         .monospacedDigit()
+                    if item.calendarEventID != nil {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityLabel("已写入系统日历")
+                    }
                     if !item.notes.isEmpty {
                         Text(item.notes)
                             .font(.gmMeta)
@@ -386,6 +404,16 @@ struct NotesView: View {
         .contentShape(Rectangle())
         .contextMenu {
             Button("编辑") { editor = .editTodo(item) }
+            if item.dueDate != nil {
+                Button {
+                    addToCalendar(item)
+                } label: {
+                    Label(
+                        item.calendarEventID == nil ? "加入系统日历" : "更新系统日历",
+                        systemImage: "calendar.badge.plus"
+                    )
+                }
+            }
             Button("删除", role: .destructive) {
                 deleteTodo(item)
             }
@@ -562,6 +590,21 @@ struct NotesView: View {
 
     private var trimmedDraft: String {
         draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    @MainActor
+    private func addToCalendar(_ item: TodoItem) {
+        Task {
+            do {
+                let identifier = try await CalendarWriter.sync(item)
+                var updated = item
+                updated.calendarEventID = identifier
+                todos.update(updated)
+                calendarMessage = "已写入系统日历"
+            } catch {
+                calendarMessage = FriendlyError.text(error)
+            }
+        }
     }
 
     private func submitDraft() {

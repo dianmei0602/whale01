@@ -54,6 +54,8 @@ struct SettingsView: View {
     @State private var backupURL: URL?
     @State private var importingBackup = false
     @State private var backupMessage: String?
+    @State private var syncingCalendar = false
+    @State private var calendarMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -490,6 +492,23 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.secondaryText)
                 }
 
+                Button {
+                    Task { await syncTodosToCalendar() }
+                } label: {
+                    Label(syncingCalendar ? "正在写入日历…" : "把待办写入系统日历", systemImage: "calendar.badge.plus")
+                }
+                .disabled(syncingCalendar)
+
+                if let calendarMessage {
+                    Text(calendarMessage)
+                        .font(.caption)
+                        .foregroundStyle(Theme.secondaryText)
+                }
+
+                Text("只写入有截止时间、还没完成的待办；重复待办会写成重复事件。")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.tertiaryText)
+
                 Text("对话会发给 DeepSeek，联网搜索会发给 Tavily，朗读文字会发给讯飞。其余数据只留在本机。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -674,6 +693,40 @@ struct SettingsView: View {
             appID: appID,
             accessToken: accessToken
         )
+    }
+
+    @MainActor
+    private func syncTodosToCalendar() async {
+        syncingCalendar = true
+        defer { syncingCalendar = false }
+
+        guard await CalendarWriter.requestAccess() else {
+            calendarMessage = "没有日历权限，请在系统设置里允许「鲸」写入日历"
+            return
+        }
+
+        let pending = todos.items.filter { !$0.isDone && $0.dueDate != nil }
+        guard !pending.isEmpty else {
+            calendarMessage = "没有带截止时间的待办"
+            return
+        }
+
+        var written = 0
+        var failed = 0
+        for item in pending {
+            do {
+                let identifier = try await CalendarWriter.sync(item)
+                var updated = item
+                updated.calendarEventID = identifier
+                todos.update(updated)
+                written += 1
+            } catch {
+                failed += 1
+            }
+        }
+        calendarMessage = failed == 0
+            ? "已写入 \(written) 条待办"
+            : "写入 \(written) 条，失败 \(failed) 条"
     }
 
     private func saveTavilyKey() {

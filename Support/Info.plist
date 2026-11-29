@@ -7,6 +7,10 @@
 		<string>zh-Hans</string>
 		<string>en</string>
 	</array>
+	<key>NSCalendarsUsageDescription</key>
+	<string>用于把带截止时间的待办写入系统日历。</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>用于把带截止时间的待办写入系统日历。</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

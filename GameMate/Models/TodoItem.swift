@@ -27,6 +27,8 @@ struct TodoItem: Identifiable, Codable, Hashable {
     var createdAt: Date = Date()
     var completedAt: Date? = nil
     var repeatRule: RepeatRule? = nil
+    /// 已写入系统日历的事件 id；没有就是还没同步
+    var calendarEventID: String? = nil
 
     var isOverdue: Bool {
         guard let dueDate, !isDone else { return false }

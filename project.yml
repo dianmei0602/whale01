@@ -23,6 +23,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "鲸"
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.entertainment"
         INFOPLIST_KEY_NSAppleMusicUsageDescription: "需要读取音乐资料库，才能播放手机里已下载的歌曲。"
+        INFOPLIST_KEY_NSCalendarsUsageDescription: "用于把带截止时间的待办写入系统日历。"
+        INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription: "用于把带截止时间的待办写入系统日历。"
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "用于获取当前所在地的天气。"
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "用于语音输入，把你说的话转成文字发给助手。"
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "用于把语音转换成文字。"
