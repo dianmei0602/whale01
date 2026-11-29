@@ -9,12 +9,12 @@ enum VolcanoConfig {
     static let accessTokenKey = "volc.accessToken"
 
     static var appID: String? {
-        (KeychainStore.read(appIDKey) ?? bundled?["appid"])?
+        (bundled?["appid"] ?? KeychainStore.read(appIDKey))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static var accessToken: String? {
-        (KeychainStore.read(accessTokenKey) ?? bundled?["accessToken"])?
+        (bundled?["accessToken"] ?? KeychainStore.read(accessTokenKey))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -143,8 +143,20 @@ final class VolcanoRealtimeService {
             }
             return "连接成功"
         } catch {
-            return "连接失败：\(FriendlyError.text(error))"
+            return describe(error, prefix: "连接失败")
         }
+    }
+
+    private static func describe(_ error: Error, prefix: String) -> String {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .badServerResponse, .userAuthenticationRequired, .userCancelledAuthentication:
+                return "\(prefix)：火山鉴权失败，检查 APP ID / Access Token"
+            default:
+                break
+            }
+        }
+        return "\(prefix)：\(FriendlyError.text(error))"
     }
 
     func start() async {
@@ -244,7 +256,7 @@ final class VolcanoRealtimeService {
                 do {
                     try await socket.send(.data(data))
                 } catch {
-                    self.fail("发送失败：\(FriendlyError.text(error))")
+                    self.fail(Self.describe(error, prefix: "发送失败"))
                     break
                 }
             }
@@ -269,7 +281,7 @@ final class VolcanoRealtimeService {
                     }
                 } catch {
                     if !Task.isCancelled {
-                        self.fail("连接断开：\(FriendlyError.text(error))")
+                        self.fail(Self.describe(error, prefix: "连接断开"))
                     }
                     break
                 }
