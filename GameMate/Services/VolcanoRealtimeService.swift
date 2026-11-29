@@ -560,7 +560,7 @@ private final class VolcanoAudioIO {
             // 用当前会话的采样率/声道数补一个标准 PCM 格式。
             let session = AVAudioSession.sharedInstance()
             let rate = session.sampleRate
-            let channels = max(AVAudioChannelCount(1), session.inputNumberOfChannels)
+            let channels = AVAudioChannelCount(max(1, session.inputNumberOfChannels))
             guard rate > 0,
                   let fallback = AVAudioFormat(
                     standardFormatWithSampleRate: rate,
