@@ -75,7 +75,6 @@ final class SettingsStore {
         static let steamRegion = "gm.steamRegion.v1"
         static let aiKeywords = "gm.aiKeywords.v1"
         static let githubSince = "gm.githubSince.v1"
-        static let speakReplies = "gm.speakReplies.v1"
         static let appearance = "gm.appearance.v1"
         static let morningBrief = "gm.morningBrief.v1"
         static let morningMinutes = "gm.morningMinutes.v1"
@@ -94,7 +93,6 @@ final class SettingsStore {
     var steamRegion: String
     var aiKeywords: String
     var githubSince: String
-    var speakReplies: Bool
     var appearance: AppearanceMode
     var morningBrief: Bool
     var morningMinutes: Int
@@ -126,7 +124,6 @@ final class SettingsStore {
         steamRegion = defaults.string(forKey: Keys.steamRegion) ?? "cn"
         aiKeywords = defaults.string(forKey: Keys.aiKeywords) ?? "LLM"
         githubSince = defaults.string(forKey: Keys.githubSince) ?? "daily"
-        speakReplies = defaults.object(forKey: Keys.speakReplies) as? Bool ?? true
         appearance = AppearanceMode(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
         morningBrief = defaults.object(forKey: Keys.morningBrief) as? Bool ?? true
         morningMinutes = defaults.object(forKey: Keys.morningMinutes) as? Int ?? 8 * 60
@@ -147,7 +144,6 @@ final class SettingsStore {
         defaults.set(steamRegion, forKey: Keys.steamRegion)
         defaults.set(aiKeywords, forKey: Keys.aiKeywords)
         defaults.set(githubSince, forKey: Keys.githubSince)
-        defaults.set(speakReplies, forKey: Keys.speakReplies)
         defaults.set(appearance.rawValue, forKey: Keys.appearance)
         defaults.set(morningBrief, forKey: Keys.morningBrief)
         defaults.set(morningMinutes, forKey: Keys.morningMinutes)

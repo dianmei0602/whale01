@@ -209,7 +209,11 @@ final class VolcanoRealtimeService {
             Task { @MainActor in self?.sendAudio(data) }
         }
         audio.onLevel = { [weak self] value in
-            Task { @MainActor in self?.level = value }
+            Task { @MainActor in
+                // 原始电平每 50ms 跳一次，直接喂给动画会一顿一顿；做个低通
+                guard let self else { return }
+                self.level += (value - self.level) * 0.28
+            }
         }
         audio.onPlaybackIdle = { [weak self] in
             self?.handlePlaybackIdle()

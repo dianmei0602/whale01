@@ -92,32 +92,24 @@ struct AssistantView: View {
         }
     }
 
+    /// 小屏也留出气泡与右侧空白，别让长消息顶出屏幕
+    private var bubbleMaxWidth: CGFloat {
+        min(320, UIScreen.main.bounds.width - 88)
+    }
+
     /// 顶部一行：名字和状态靠左，菜单靠右。比系统导航栏矮，也更像聊天工具
     private var chatHeader: some View {
-        PageHeader(title: "鲸鱼", subtitle: statusLine, compact: true) {
+        PageHeader(title: "鲸鱼", subtitle: statusLine) {
             HStack(spacing: Space.s) {
-            Button {
+            HeaderIconButton(systemName: "waveform", isEnabled: hasKey) {
                 speaker.stop()
                 showCall = true
-            } label: {
-                Image(systemName: "phone.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
-                    .frame(width: 32, height: 32)
             }
-            .buttonStyle(.plain)
-            .disabled(!hasKey)
-            .accessibilityLabel("语音通话")
+            .accessibilityLabel("语音聊天")
 
-            Button {
+            HeaderIconButton(systemName: "gearshape.fill") {
                 showSettings = true
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 32, height: 32)
             }
-            .buttonStyle(.plain)
             .accessibilityLabel("设置")
 
             Menu {
@@ -163,9 +155,13 @@ struct AssistantView: View {
                 }
                 .disabled(model.messages.isEmpty)
             } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 20))
-                    .foregroundStyle(Theme.accent)
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 20, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Theme.textPrimary)
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(Theme.cardHigh))
+                    .contentShape(Circle())
             }
             }
         }
@@ -521,9 +517,11 @@ struct AssistantView: View {
         return VStack(alignment: isUser ? .trailing : .leading, spacing: 4) {
             SelectableMessageText(
                 text: message.text,
-                textColor: isUser ? .white : UIColor(Theme.textPrimary)
+                textColor: isUser ? .white : UIColor(Theme.textPrimary),
+                maxWidth: bubbleMaxWidth
             )
-            .frame(maxWidth: 320, alignment: .leading)
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
             .padding(.horizontal, Space.s + 4)
                 .padding(.vertical, 7)
                 .background(
@@ -884,7 +882,7 @@ struct AssistantView: View {
                 settings: settings,
                 todos: todos,
                 diary: diary,
-                speakReply: settings.speakReplies,
+                speakReply: false,
                 speaker: speaker
             )
         }

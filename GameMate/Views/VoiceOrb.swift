@@ -6,7 +6,7 @@ struct VoiceOrb: View {
     let isActive: Bool
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isActive)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isActive)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
             let breathe = isActive ? (sin(time * 2.2) + 1) / 2 : 0
             let energy = isActive ? max(level, breathe * 0.22) : 0

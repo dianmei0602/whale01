@@ -93,7 +93,7 @@ struct VolcanoCallView: View {
                 Button {
                     hangUp()
                 } label: {
-                    Image(systemName: "phone.down.fill")
+                    Image(systemName: "waveform.slash")
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 64, height: 64)

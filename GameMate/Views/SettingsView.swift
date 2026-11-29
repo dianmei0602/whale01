@@ -224,8 +224,6 @@ struct SettingsView: View {
                     }
                 }
 
-                Toggle("朗读助手回复", isOn: settings.binding(\.speakReplies))
-
                 HStack {
                     Text("称呼")
                     Spacer()

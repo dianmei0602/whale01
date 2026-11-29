@@ -128,7 +128,7 @@ struct WhaleShortcuts: AppShortcutsProvider {
                 "用\(.applicationName)打个语音电话"
             ],
             shortTitle: "和鲸通话",
-            systemImageName: "phone.fill"
+            systemImageName: "waveform"
         )
 
         AppShortcut(

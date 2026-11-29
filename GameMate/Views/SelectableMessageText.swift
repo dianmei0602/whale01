@@ -6,6 +6,7 @@ import UIKit
 struct SelectableMessageText: UIViewRepresentable {
     let text: String
     let textColor: UIColor
+    var maxWidth: CGFloat = 320
 
     @Environment(\.openURL) private var openURL
 
@@ -39,7 +40,7 @@ struct SelectableMessageText: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
-        let available = min(proposal.width ?? 320, 320)
+        let available = min(proposal.width ?? maxWidth, maxWidth)
         guard available > 0 else { return nil }
 
         let bounds = attributed.boundingRect(
