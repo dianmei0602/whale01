@@ -512,6 +512,7 @@ final class VolcanoRealtimeService {
 
 // MARK: - 音频
 
+@MainActor
 private final class VolcanoAudioIO {
     private let engine = AVAudioEngine()
     private let pcmPlayer = VolcanoPCMPlayer()
@@ -565,8 +566,12 @@ private final class VolcanoAudioIO {
         let capture = VolcanoAudioCapture(
             converter: converter,
             outputFormat: outputFormat,
-            onChunk: { [weak self] data in self?.onChunk?(data) },
-            onLevel: { [weak self] value in self?.onLevel?(value) }
+            onChunk: { [weak self] data in
+                Task { @MainActor in self?.onChunk?(data) }
+            },
+            onLevel: { [weak self] value in
+                Task { @MainActor in self?.onLevel?(value) }
+            }
         )
         self.capture = capture
 
