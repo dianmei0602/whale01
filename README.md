@@ -1,4 +1,4 @@
-# 鲸（GameMate）
+# 鲸鱼（GameMate）
 
 一个用 SwiftUI 写的 iOS 单机 App：待办、天气、游戏新闻、大模型资讯、英伟达新闻、GitHub 热榜、手游免费/畅销榜、Steam 畅销榜、微博与知乎热搜、语音 AI 助手，以及播放手机里的音乐。除 AI 助手需要自备 DeepSeek Key 外，其余数据都来自公开免费接口，不需要注册任何东西。
 
@@ -6,10 +6,10 @@
 
 | 页签 | 内容 | 数据来源 |
 | --- | --- | --- |
-| 首页 | 今日天气、今日待办、新闻/游戏速览、迷你播放器（点开是完整播放页，含本地导入音频） | 汇总自下面各接口 + MediaPlayer / AVAudioPlayer |
-| 记事 | 待办（优先级、截止时间、完成、删除）与日记（按日期倒序），两者都支持语音输入 | 本地 JSON（Application Support）+ 系统 Speech 框架 |
+| 今天 | 今日天气、今日待办、新闻/游戏速览、迷你播放器（点开是完整播放页，含本地导入音频） | 汇总自下面各接口 + MediaPlayer / AVAudioPlayer |
+| 足迹 | 待办（优先级、截止时间、完成、删除）与日记（按日期倒序），两者都支持语音输入 | 本地 JSON（Application Support）+ 系统 Speech 框架 |
 | 发现 | 游戏资讯/畅销榜/Steam、AI 科技资讯、微博与知乎热搜、股市行情（大盘动向、快讯、个股资料；一条 chip 栏切换 5 个来源）；英文内容可一键翻译 | GameSpot / PC Gamer / RPS 的 RSS；量子位 RSS；iTunes RSS（genre 6014）；Steam `featuredcategories`；微博 `ajax/side/hotSearch`；知乎 `api.zhihu.com/topstory/hot-lists`；新浪财经滚动接口；东方财富 F10 个股资料；翻译走 DeepSeek |
-| 助手 | 仿微信的语音/文字对话，能查天气、定位、资讯、榜单，也能记待办 | DeepSeek `chat/completions` + 本地工具调用（function calling） |
+| 鲸鱼 | 仿微信的语音/文字对话，能查天气、定位、资讯、榜单，也能记待办 | DeepSeek `chat/completions` + 本地工具调用（function calling） |
 
 音乐没有单独页签：首页底部有迷你播放器，点一下打开完整播放页（资料库里已下载的歌曲，或从「文件」导入的 mp3/flac）。GitHub 也不在发现页单独列出——想看得问助手，它会调 `get_rankings`。
 
@@ -104,7 +104,7 @@ git push -u bitbucket main
 | 想改什么 | 改哪里 |
 | --- | --- |
 | App 显示名、Bundle ID | `GameMate.xcodeproj` 的 target 设置，或 `project.yml` |
-| 默认城市 | `GameMate/Services/SettingsStore.swift` 里的 `Place.shanghai` |
+| 默认城市 | 首次启动不设默认城市，用户在设置里搜索选择；逻辑在 `SettingsStore` |
 | 游戏新闻源的 RSS | `GameMate/Services/NewsService.swift` 的 `gameFeeds` |
 | 大模型资讯关键词 | App 内「设置 › 大模型资讯」，或 `SettingsStore` 默认值 |
 | App Store 榜单区域 | App 内「设置 › 榜单区域」 |
