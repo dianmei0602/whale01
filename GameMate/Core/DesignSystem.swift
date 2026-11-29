@@ -112,6 +112,22 @@ struct SectionBox<Content: View>: View {
     }
 }
 
+struct SegmentedBar<Item: Hashable>: View {
+    let items: [Item]
+    let title: (Item) -> String
+    @Binding var selection: Item
+
+    var body: some View {
+        Picker("", selection: $selection) {
+            ForEach(items, id: \.self) { item in
+                Text(title(item)).tag(item)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+}
+
 /// 中国市场习惯：红涨绿跌
 enum GainColor {
     static let up = Color(red: 0.85, green: 0.22, blue: 0.20)
