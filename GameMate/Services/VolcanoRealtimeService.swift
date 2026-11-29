@@ -66,6 +66,7 @@ final class VolcanoRealtimeService {
 
     private var sessionID = UUID().uuidString
     private var sessionStarted = false
+    private var suppressAudio = false
 
     var isSpeaking: Bool { phase == .speaking }
     var isActive: Bool {
@@ -300,6 +301,7 @@ final class VolcanoRealtimeService {
             }
 
         case 450: // 用户开口，先停掉本地播报
+            suppressAudio = true
             audio.stopPlayback()
             transcript = ""
             replyText = ""
@@ -326,20 +328,23 @@ final class VolcanoRealtimeService {
         case 550: // 回复文本
             if let object = VolcanoProtocol.json(frame.payload),
                let text = object["content"] as? String {
+                suppressAudio = false
                 replyText += text
                 phase = .speaking
             }
 
         case 350: // 一句 TTS 开始
+            suppressAudio = false
             phase = .speaking
 
         case 352: // TTS 音频
-            if !frame.payload.isEmpty {
+            if !suppressAudio, !frame.payload.isEmpty {
                 audio.enqueue(frame.payload)
                 phase = .speaking
             }
 
         case 359: // 这一轮结束
+            suppressAudio = false
             phase = .listening
 
         case 153, 599: // SessionFailed / DialogCommonError
@@ -409,6 +414,7 @@ final class VolcanoRealtimeService {
     private func reset() {
         sessionID = UUID().uuidString
         sessionStarted = false
+        suppressAudio = false
         transcript = ""
         replyText = ""
         errorMessage = nil
