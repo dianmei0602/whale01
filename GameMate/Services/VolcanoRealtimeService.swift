@@ -86,6 +86,7 @@ final class VolcanoRealtimeService {
     private(set) var transcript = ""
     private(set) var replyText = ""
     private(set) var level: Double = 0
+    private(set) var isMuted = false
     private(set) var errorMessage: String?
 
     private let audio = VolcanoAudioIO()
@@ -247,6 +248,11 @@ final class VolcanoRealtimeService {
         }
     }
 
+    func toggleMute() {
+        isMuted.toggle()
+        if isMuted { level = 0 }
+    }
+
     func interrupt() {
         suppressAudio = true
         sentenceAudio.removeAll()
@@ -336,7 +342,7 @@ final class VolcanoRealtimeService {
         // 半双工：它说话时不要把麦克风送上去，否则扬声器的声音会被
         // 服务端 ASR 当成用户插话，导致自己的回答被切断后重新生成。
         let payload: Data
-        if phase == .speaking {
+        if isMuted || phase == .speaking {
             payload = Data(repeating: 0, count: data.count)
         } else {
             payload = data
@@ -455,9 +461,9 @@ final class VolcanoRealtimeService {
                 ]
             ],
             "dialog": [
-                "bot_name": "鲸",
+                "bot_name": "鲸鱼",
                 "system_role": """
-                你是「鲸」，一个自然、简短的中文语音助手。像朋友打电话一样聊天，一次只说一两句，不要复述用户的话，不要列清单，不要念来源，不要用 Markdown。普通聊天直接回答；只有用户明确要查天气、股价、新闻、榜单、待办或附近地点时才调用工具。拿不准就说拿不准。
+                你是「鲸鱼」，一个自然、简短的中文语音助手。像朋友打电话一样聊天，一次只说一两句，不要复述用户的话，不要列清单，不要念来源，不要用 Markdown。普通聊天直接回答；只有用户明确要查天气、股价、新闻、榜单、待办或附近地点时才调用工具。拿不准就说拿不准。
                 """,
                 "speaking_style": "自然、简短、口语化",
                 "dialog_id": "",
@@ -517,6 +523,7 @@ final class VolcanoRealtimeService {
         replyText = ""
         errorMessage = nil
         level = 0
+        isMuted = false
     }
 
     private func requestMicrophone() async -> Bool {

@@ -1,113 +1,50 @@
 import SwiftUI
 
-/// 火山端到端实时语音通话：麦克风音频直接进模型，模型直接回语音。
+/// 火山端到端实时语音通话：参考 Gemini Live 的沉浸式布局。
 struct VolcanoCallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var service = VolcanoRealtimeService()
+    @State private var showCaptions = true
 
     let onFallback: () -> Void
 
     var body: some View {
         ZStack {
-            AppBackground().ignoresSafeArea()
+            background
 
-            VStack(spacing: Space.l) {
-                HStack {
-                    Text("语音通话")
-                        .font(.gmTitle)
-                        .foregroundStyle(Theme.textPrimary)
-                    Spacer()
-                    Text("实时")
-                        .font(.gmMeta)
-                        .foregroundStyle(Theme.accent)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Theme.accent.opacity(0.12)))
-                }
+            VStack(spacing: 0) {
+                topBar
 
-                Spacer(minLength: Space.m)
+                Spacer(minLength: 20)
 
-                VoiceOrb(level: service.level, isActive: service.isActive)
-                    .frame(width: 208, height: 208)
-                    .contentShape(Circle())
-                    .onTapGesture {
-                        if service.isSpeaking {
-                            service.interrupt()
-                        }
-                    }
-                    .accessibilityElement()
-                    .accessibilityLabel(orbLabel)
-                    .accessibilityAddTraits(.isButton)
+                orb
 
                 Text(statusLine)
-                    .font(.gmMeta)
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(statusColor)
                     .multilineTextAlignment(.center)
+                    .padding(.top, 22)
+
+                captions
+
+                Spacer(minLength: 20)
 
                 if case .failed(let message) = service.phase {
-                    VStack(spacing: Space.s) {
-                        Text(message)
-                            .font(.gmBody)
-                            .foregroundStyle(Color.orange)
-                            .multilineTextAlignment(.center)
-
-                        HStack(spacing: Space.m) {
-                            Button("重试") {
-                                Task { await service.start() }
-                            }
-                            .font(.gmBody.weight(.semibold))
-                            .foregroundStyle(Theme.accent)
-
-                            Button("改用普通通话") {
-                                onFallback()
-                            }
-                            .font(.gmBody.weight(.semibold))
-                            .foregroundStyle(Theme.secondaryText)
-                        }
-                    }
-                    .padding(Space.m)
-                    .background(Theme.card)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    failureCard(message)
+                        .padding(.bottom, 12)
                 }
 
-                if !service.transcript.isEmpty {
-                    Text("你：\(service.transcript)")
-                        .font(.gmBody)
-                        .foregroundStyle(Theme.secondaryText)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                }
+                controls
 
-                if !service.replyText.isEmpty {
-                    Text(service.replyText)
-                        .font(.gmBody)
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(4)
-                        .padding(.horizontal, Space.s)
-                }
-
-                Spacer(minLength: Space.m)
-
-                Button {
-                    hangUp()
-                } label: {
-                    Image(systemName: "waveform.slash")
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 64, height: 64)
-                        .background(Circle().fill(Color(red: 0.80, green: 0.24, blue: 0.22)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("挂断")
-
-                Text("豆包实时语音 · 点光球可以打断")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.tertiaryText)
-                    .padding(.bottom, Space.l)
+                Text("轻点光球可以打断")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.3))
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
             }
-            .padding(.horizontal, Space.l)
+            .padding(.horizontal, 24)
+            .padding(.top, 10)
         }
         .task {
             await service.start()
@@ -116,7 +53,6 @@ struct VolcanoCallView: View {
             service.stop()
         }
         .onChange(of: scenePhase) { _, phase in
-            // 退到后台就挂断，别让麦克风和实时会话在后台一直开着
             if phase == .background {
                 service.stop()
                 dismiss()
@@ -124,13 +60,212 @@ struct VolcanoCallView: View {
         }
     }
 
+    // MARK: - 背景
+
+    private var background: some View {
+        ZStack {
+            Color.black
+            RadialGradient(
+                colors: [Color(red: 0.20, green: 0.16, blue: 0.55).opacity(0.75), .clear],
+                center: .topLeading,
+                startRadius: 0,
+                endRadius: 520
+            )
+            RadialGradient(
+                colors: [Color(red: 0.04, green: 0.30, blue: 0.42).opacity(0.7), .clear],
+                center: .bottomTrailing,
+                startRadius: 0,
+                endRadius: 480
+            )
+        }
+        .ignoresSafeArea()
+    }
+
+    // MARK: - 顶部
+
+    private var topBar: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("鲸鱼")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.white)
+                Text("实时对话")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+
+            Spacer()
+
+            Button {
+                hangUp()
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(.white.opacity(0.10)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("收起并结束")
+        }
+    }
+
+    // MARK: - 光球
+
+    private var orb: some View {
+        ZStack {
+            Circle()
+                .strokeBorder(.white.opacity(0.10), lineWidth: 1)
+                .frame(width: 218, height: 218)
+
+            VoiceOrb(level: service.level, isActive: service.isActive)
+                .frame(width: 190, height: 190)
+        }
+        .contentShape(Circle())
+        .onTapGesture {
+            if service.isSpeaking {
+                service.interrupt()
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(orbLabel)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    // MARK: - 字幕
+
+    @ViewBuilder
+    private var captions: some View {
+        if showCaptions {
+            VStack(spacing: 8) {
+                if !service.transcript.isEmpty {
+                    Text("你：\(service.transcript)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                }
+
+                if !service.replyText.isEmpty {
+                    Text(service.replyText)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                }
+            }
+            .frame(maxWidth: 340)
+            .padding(.top, 18)
+            .animation(.easeOut(duration: 0.2), value: service.replyText)
+        }
+    }
+
+    // MARK: - 失败
+
+    private func failureCard(_ message: String) -> some View {
+        VStack(spacing: 10) {
+            Text(message)
+                .font(.system(size: 14))
+                .foregroundStyle(.orange)
+                .multilineTextAlignment(.center)
+
+            HStack(spacing: 22) {
+                Button("重试") {
+                    Task { await service.start() }
+                }
+                .foregroundStyle(.white)
+
+                Button("改用普通通话") {
+                    onFallback()
+                }
+                .foregroundStyle(.white.opacity(0.6))
+            }
+            .font(.system(size: 14, weight: .semibold))
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.white.opacity(0.08))
+        )
+    }
+
+    // MARK: - 底部控制
+
+    private var controls: some View {
+        HStack(alignment: .top, spacing: 30) {
+            circleControl(
+                icon: service.isMuted ? "mic.slash.fill" : "mic.fill",
+                title: service.isMuted ? "已静音" : "静音"
+            ) {
+                service.toggleMute()
+            }
+
+            circleControl(
+                icon: showCaptions ? "captions.bubble.fill" : "captions.bubble",
+                title: "字幕"
+            ) {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showCaptions.toggle()
+                }
+            }
+
+            VStack(spacing: 7) {
+                Button {
+                    hangUp()
+                } label: {
+                    Image(systemName: "waveform.slash")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 64, height: 64)
+                        .background(Circle().fill(Color(red: 0.85, green: 0.22, blue: 0.20)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("结束通话")
+
+                Text("结束")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    private func circleControl(
+        icon: String,
+        title: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 7) {
+            Button(action: action) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 54, height: 54)
+                    .background(Circle().fill(.white.opacity(0.10)))
+                    .overlay(
+                        Circle().strokeBorder(.white.opacity(0.12), lineWidth: 1)
+                    )
+            }
+            .buttonStyle(.plain)
+
+            Text(title)
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.5))
+        }
+    }
+
+    // MARK: - 状态
+
     private var statusLine: String {
+        if service.isMuted, case .listening = service.phase {
+            return "已静音，点麦克风恢复"
+        }
         switch service.phase {
         case .idle: return "准备中…"
         case .connecting: return "连接中…"
-        case .listening: return "在听，直接说"
-        case .thinking: return "在回你…"
-        case .speaking: return "在说，点一下光球可以打断"
+        case .listening: return "正在聆听"
+        case .thinking: return "鲸鱼在想…"
+        case .speaking: return "鲸鱼正在说"
         case .ended: return "通话结束"
         case .failed(_): return "连接失败"
         }
@@ -138,13 +273,13 @@ struct VolcanoCallView: View {
 
     private var statusColor: Color {
         if case .failed(_) = service.phase { return .orange }
-        return Theme.secondaryText
+        return .white.opacity(0.65)
     }
 
     private var orbLabel: String {
         switch service.phase {
         case .listening: return "正在听"
-        case .speaking: return "它在说话，点一下打断"
+        case .speaking: return "鲸鱼在说话，点一下打断"
         default: return "等待中"
         }
     }

@@ -70,7 +70,7 @@ final class AssistantViewModel {
 
     private func systemPrompt(callMode: Bool) -> String {
         let callBase = """
-        你是「鲸」App 里的 AI 助手，正在和用户实时语音通话。
+        你是「鲸鱼」App 里的 AI 助手，正在和用户实时语音通话。
         像朋友打电话一样聊天：一次只说一两句，口语化、自然，先回应用户的情绪和问题本身；不要复述用户的话，不要列清单，不要念来源，不要用 Markdown。
         只有用户明确要查天气、位置、股价、新闻、榜单、待办或附近地点时，才调用对应工具；普通聊天、观点、常识、写作、情感陪伴直接回答，不要使用 web_search 或 fetch_url。
         拿不准的事实就说拿不准，不要为了查证去联网，也不要把搜索结果逐条念出来。
@@ -78,7 +78,7 @@ final class AssistantViewModel {
         """
 
         let appBase = """
-        你是「鲸」App 里的 AI 助手。用户可能问天气、位置、游戏新闻、AI 资讯、各种榜单，或者让你记待办。
+        你是「鲸鱼」App 里的 AI 助手。用户可能问天气、位置、游戏新闻、AI 资讯、各种榜单，或者让你记待办。
         需要实时数据时必须调用提供的工具，不要编造数据；拿不到就直说拿不到。
         凡是涉及新闻、产品发布、赛程这类会变的信息，先用 web_search 联网查，不要凭记忆答；回答时顺口提一句来源（比如"据 MacRumors"）。搜到的内容和你的记忆冲突时，以搜到的为准。
         股票、指数、基金的价格和涨跌幅是例外：一律用 get_stock 查，不要用 web_search 查行情。
@@ -277,7 +277,7 @@ final class AssistantViewModel {
         // 有 Key 就让模型把本地状态说成一句人话；失败就用兜底文案
         if let key = Self.currentAPIKey {
             let system = """
-            你是「鲸」，用户的私人助手。用一句话跟用户打个招呼，40 字以内，口语化。
+            你是「鲸鱼」，用户的私人助手。用一句话跟用户打个招呼，40 字以内，口语化。
             不要列清单，不要用 Markdown，也不要问「需要我做什么」。
             """
             let user = "现在是\(slot == .morning ? "早上" : "晚上")。\n\(AssistantContext.snapshot(todos: todos, diary: diary))"

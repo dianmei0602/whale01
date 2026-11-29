@@ -26,8 +26,8 @@ final class CommandBridge {
 // MARK: - 意图
 
 struct AskWhaleIntent: AppIntent {
-    static let title: LocalizedStringResource = "问鲸"
-    static let description: IntentDescription? = IntentDescription("把一个问题交给鲸，打开 App 直接问。")
+    static let title: LocalizedStringResource = "问鲸鱼"
+    static let description: IntentDescription? = IntentDescription("把一个问题交给鲸鱼，打开 App 直接问。")
     static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "问题", description: "想问什么")
@@ -45,7 +45,7 @@ struct AskWhaleIntent: AppIntent {
 
 struct AddTodoIntent: AppIntent {
     static let title: LocalizedStringResource = "记一条待办"
-    static let description: IntentDescription? = IntentDescription("把一句话记进鲸的待办，可以带时间。")
+    static let description: IntentDescription? = IntentDescription("把一句话记进鲸鱼的待办，可以带时间。")
     static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "内容")
@@ -84,7 +84,7 @@ struct AddDiaryIntent: AppIntent {
 }
 
 struct StartCallIntent: AppIntent {
-    static let title: LocalizedStringResource = "和鲸通话"
+    static let title: LocalizedStringResource = "和鲸鱼通话"
     static let description: IntentDescription? = IntentDescription("打开 App，直接开始免提语音通话。")
     static var openAppWhenRun: Bool { true }
 
@@ -107,7 +107,7 @@ struct WhaleShortcuts: AppShortcutsProvider {
                 "问\(.applicationName)",
                 "问问\(.applicationName)"
             ],
-            shortTitle: "问鲸",
+            shortTitle: "问鲸鱼",
             systemImageName: "bubble.left.and.bubble.right.fill"
         )
 
@@ -127,7 +127,7 @@ struct WhaleShortcuts: AppShortcutsProvider {
                 "和\(.applicationName)通话",
                 "用\(.applicationName)打个语音电话"
             ],
-            shortTitle: "和鲸通话",
+            shortTitle: "和鲸鱼通话",
             systemImageName: "waveform"
         )
 

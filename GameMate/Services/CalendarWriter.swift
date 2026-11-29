@@ -10,7 +10,7 @@ enum CalendarWriteError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noDueDate: return "这条待办还没有截止时间"
-        case .denied: return "没有日历权限，请在系统设置里允许「鲸」写入日历"
+        case .denied: return "没有日历权限，请在系统设置里允许「鲸鱼」写入日历"
         case .noCalendar: return "没有找到可写入的日历"
         case .saveFailed(let detail): return "写入日历失败：\(detail)"
         }

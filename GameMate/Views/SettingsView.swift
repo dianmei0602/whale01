@@ -699,7 +699,7 @@ struct SettingsView: View {
         defer { syncingCalendar = false }
 
         guard await CalendarWriter.requestAccess() else {
-            calendarMessage = "没有日历权限，请在系统设置里允许「鲸」写入日历"
+            calendarMessage = "没有日历权限，请在系统设置里允许「鲸鱼」写入日历"
             return
         }
 

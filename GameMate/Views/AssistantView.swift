@@ -641,7 +641,7 @@ struct AssistantView: View {
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
         return model.messages.map { message in
-            let who = message.role == .user ? "我" : "鲸"
+            let who = message.role == .user ? "我" : "鲸鱼"
             return "[\(formatter.string(from: message.date))] \(who)：\(message.text)"
         }
         .joined(separator: "\n\n")
