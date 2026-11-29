@@ -20,6 +20,7 @@ struct VoiceCallView: View {
 /// 说完一句话自动提交；它说话时点一下光球可以打断。
 struct LegacyVoiceCallView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(AssistantViewModel.self) private var model
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
@@ -31,122 +32,48 @@ struct LegacyVoiceCallView: View {
     @State private var lastUser = ""
     @State private var lastReply = ""
     @State private var loop: Task<Void, Never>?
+    @State private var showCaptions = true
 
     private enum Phase: Equatable {
         case listening, thinking, speaking, ended
     }
 
+    private var palette: VoicePalette { VoicePalette(colorScheme) }
+
     var body: some View {
         ZStack {
-            AppBackground().ignoresSafeArea()
+            VoiceAuraBackground()
 
-            VStack(spacing: Space.l) {
-                HStack {
-                    Text("语音通话")
-                        .font(.gmTitle)
-                        .foregroundStyle(Theme.textPrimary)
-                    Spacer()
-                    Text("免提中")
-                        .font(.gmMeta)
-                        .foregroundStyle(Theme.tertiaryText)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Theme.cardHigh))
-                }
-
-                Spacer(minLength: Space.m)
-
-                VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
-                    .frame(width: 208, height: 208)
-                    .contentShape(Circle())
-                    .onTapGesture(perform: tapOrb)
-                    .accessibilityElement()
-                    .accessibilityLabel(orbLabel)
-                    .accessibilityAddTraits(.isButton)
-
-                Text(statusLine)
-                    .font(.gmMeta)
-                    .foregroundStyle(recognizer.errorMessage == nil ? Theme.secondaryText : Color.orange)
-                    .multilineTextAlignment(.center)
-
-                if recognizer.errorMessage != nil {
-                    Button("去设置开启麦克风") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
-                        }
-                    }
-                    .font(.gmBody.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-                }
-
-                // 写操作需要确认：通话页自己也给按钮，别让这一轮卡在看不见的聊天页
-                if let pending = model.pendingAction {
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        Text(pending.prompt)
-                            .font(.gmBody)
-                            .foregroundStyle(Theme.textPrimary)
-                            .multilineTextAlignment(.leading)
-
-                        HStack(spacing: Space.m) {
-                            Button("取消") {
-                                model.confirmPendingAction(false)
-                            }
-                            .font(.gmBody.weight(.semibold))
-                            .foregroundStyle(Theme.secondaryText)
-
-                            Button("允许") {
-                                model.confirmPendingAction(true)
-                            }
-                            .font(.gmBody.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, Space.l)
-                            .padding(.vertical, 8)
-                            .background(Capsule().fill(Theme.accent))
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(Space.m)
-                    .background(Theme.card)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-
-                if !lastUser.isEmpty {
-                    Text("你：\(lastUser)")
-                        .font(.gmBody)
-                        .foregroundStyle(Theme.secondaryText)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                }
-
-                if !displayedReply.isEmpty {
-                    Text(displayedReply)
-                        .font(.gmBody)
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(4)
-                        .padding(.horizontal, Space.s)
-                }
-
-                Spacer(minLength: Space.m)
-
-                Button {
+            VStack(spacing: 0) {
+                VoiceTopBar(title: "鲸鱼", subtitle: "语音通话") {
                     hangUp()
-                } label: {
-                    Image(systemName: "waveform.slash")
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 64, height: 64)
-                        .background(Circle().fill(Color(red: 0.80, green: 0.24, blue: 0.22)))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("挂断")
 
-                Text("点一下光球可以打断它、马上接着说")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.tertiaryText)
-                    .padding(.bottom, Space.l)
+                orb
+                    .padding(.top, 54)
+
+                statusView
+                    .padding(.top, 26)
+
+                captions
+
+                if let pending = model.pendingAction {
+                    pendingCard(pending)
+                        .padding(.top, 12)
+                }
+
+                Spacer(minLength: 16)
+
+                controls
+
+                Text("轻点光球可以打断")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.faint)
+                    .padding(.top, 18)
+                    .padding(.bottom, 4)
             }
-            .padding(.horizontal, Space.l)
+            .padding(.horizontal, 24)
+            .padding(.top, 3)
         }
         .task {
             // 通话里停顿 1.4 秒就收尾，比文字语音输入的 2.5 秒更跟手
@@ -180,14 +107,156 @@ struct LegacyVoiceCallView: View {
         }
     }
 
+    // MARK: - 光球
+
+    private var orb: some View {
+        ZStack {
+            Circle()
+                .strokeBorder(
+                    palette.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08),
+                    lineWidth: 1
+                )
+                .frame(width: 218, height: 218)
+
+            VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
+                .frame(width: 190, height: 190)
+        }
+        .contentShape(Circle())
+        .onTapGesture(perform: tapOrb)
+        .accessibilityElement()
+        .accessibilityLabel(orbLabel)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    // MARK: - 状态与字幕
+
+    private var statusView: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                if phase == .listening, recognizer.errorMessage == nil {
+                    Circle()
+                        .fill(Color(red: 0.37, green: 0.90, blue: 0.78))
+                        .frame(width: 6, height: 6)
+                        .shadow(color: Color(red: 0.37, green: 0.90, blue: 0.78).opacity(0.8), radius: 5)
+                }
+
+                Text(statusLine)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(recognizer.errorMessage == nil ? palette.secondary : .orange)
+                    .multilineTextAlignment(.center)
+            }
+
+            if recognizer.errorMessage != nil {
+                Button("去系统设置开启麦克风") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var captions: some View {
+        if showCaptions {
+            VStack(spacing: 9) {
+                if !lastUser.isEmpty {
+                    Text("你：\(lastUser)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.secondary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                }
+
+                if !displayedReply.isEmpty {
+                    Text(displayedReply)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(palette.primary.opacity(0.92))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                }
+            }
+            .frame(maxWidth: 340)
+            .padding(.top, 26)
+        }
+    }
+
+    private func pendingCard(_ pending: AssistantViewModel.PendingAction) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(pending.prompt)
+                .font(.system(size: 15))
+                .foregroundStyle(palette.primary)
+                .multilineTextAlignment(.leading)
+
+            HStack(spacing: 20) {
+                Button("取消") {
+                    model.confirmPendingAction(false)
+                }
+                .foregroundStyle(palette.secondary)
+
+                Button("允许") {
+                    model.confirmPendingAction(true)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(Theme.accent))
+            }
+            .font(.system(size: 14, weight: .semibold))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(palette.glass)
+        )
+    }
+
+    // MARK: - 控制
+
+    private var controls: some View {
+        HStack(alignment: .top, spacing: 30) {
+            VoiceCircleControl(
+                icon: phase == .listening ? "mic.fill" : "hand.raised.fill",
+                title: phase == .listening ? "说完了" : "打断"
+            ) {
+                tapOrb()
+            }
+
+            VoiceCircleControl(
+                icon: showCaptions ? "captions.bubble.fill" : "captions.bubble",
+                title: "字幕"
+            ) {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showCaptions.toggle()
+                }
+            }
+
+            VoiceCircleControl(
+                icon: "waveform.slash",
+                title: "结束",
+                size: 64,
+                fill: Color(red: 0.85, green: 0.22, blue: 0.20),
+                iconColor: .white
+            ) {
+                hangUp()
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    // MARK: - 文案
+
     private var statusLine: String {
         if let error = recognizer.errorMessage, phase == .listening {
             return error
         }
         switch phase {
-        case .listening: return "在听，直接说"
-        case .thinking: return "在回你…"
-        case .speaking: return "在说，点一下光球可以打断"
+        case .listening: return "正在聆听"
+        case .thinking: return "鲸鱼在想…"
+        case .speaking: return "鲸鱼正在说"
         case .ended: return "通话结束"
         }
     }
@@ -204,6 +273,8 @@ struct LegacyVoiceCallView: View {
         default: return "等待中"
         }
     }
+
+    // MARK: - 逻辑
 
     private func tapOrb() {
         switch phase {

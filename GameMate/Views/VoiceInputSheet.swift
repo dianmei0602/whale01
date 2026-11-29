@@ -1,15 +1,18 @@
 import SwiftUI
 import UIKit
 
-/// 全 App 统一的语音输入：打开就听，说完自动结束并交回文字
+/// 语音输入弹窗：和实时通话共用深色/浅色光晕样式。
 struct VoiceInputSheet: View {
     var hint: String = "说点什么"
     let onResult: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var recognizer = SpeechRecognizer()
     @State private var hasStarted = false
     @State private var delivered = false
+
+    private var palette: VoicePalette { VoicePalette(colorScheme) }
 
     private var transcript: String {
         recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -23,52 +26,73 @@ struct VoiceInputSheet: View {
     private var statusText: String {
         if let error = recognizer.errorMessage { return error }
         if recognizer.isRecording {
-            return transcript.isEmpty ? "在听…" : "说完会自动结束"
+            return transcript.isEmpty ? "正在聆听" : "说完会自动结束"
         }
         return transcript.isEmpty ? "没听到内容，再说一次" : "已停止"
     }
 
     var body: some View {
-        VStack(spacing: Space.l) {
-            Text(hint)
-                .font(.gmMeta)
-                .foregroundStyle(Theme.secondaryText)
-                .multilineTextAlignment(.center)
-                .padding(.top, Space.l)
+        ZStack {
+            VoiceAuraBackground()
 
-            VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
-                .frame(width: 216, height: 216)
+            VStack(spacing: 0) {
+                VoiceTopBar(title: "鲸鱼", subtitle: "语音输入") {
+                    recognizer.stop()
+                    dismiss()
+                }
+
+                Text(hint)
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 14)
+
+                ZStack {
+                    Circle()
+                        .strokeBorder(
+                            palette.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08),
+                            lineWidth: 1
+                        )
+                        .frame(width: 182, height: 182)
+
+                    VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
+                        .frame(width: 156, height: 156)
+                }
                 .contentShape(Circle())
                 .onTapGesture { finishNow() }
                 .accessibilityElement()
                 .accessibilityLabel(recognizer.isRecording ? "正在听，点一下结束" : "点一下开始说话")
                 .accessibilityAddTraits(.isButton)
+                .padding(.top, 22)
 
-            Text(statusText)
-                .font(.gmMeta)
-                .foregroundStyle(recognizer.errorMessage == nil ? Theme.secondaryText : Color.orange)
-                .multilineTextAlignment(.center)
-
-            ScrollView {
-                Text(transcript.isEmpty ? "试着说一句话" : transcript)
-                    .font(.gmTitle)
-                    .foregroundStyle(transcript.isEmpty ? Theme.tertiaryText : Theme.textPrimary)
+                Text(statusText)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(recognizer.errorMessage == nil ? palette.secondary : .orange)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, Space.s)
-                    .animation(.easeOut(duration: 0.15), value: transcript)
+                    .padding(.top, 20)
+
+                ScrollView {
+                    Text(transcript.isEmpty ? "试着说一句话" : transcript)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(transcript.isEmpty ? palette.faint : palette.primary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 8)
+                        .animation(.easeOut(duration: 0.15), value: transcript)
+                }
+                .frame(maxHeight: 92)
+                .scrollIndicators(.hidden)
+                .padding(.top, 16)
+
+                Spacer(minLength: 16)
+
+                bottomBar
+                    .padding(.bottom, 18)
             }
-            .frame(maxHeight: 96)
-            .scrollIndicators(.hidden)
-
-            Spacer(minLength: 0)
-
-            bottomBar
-                .padding(.bottom, Space.l)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
         }
-        .padding(.horizontal, Space.l)
-        .background(AppBackground())
-        .presentationDetents([.height(520)])
+        .presentationDetents([.height(540)])
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.success, trigger: delivered)
         .task {
@@ -87,16 +111,16 @@ struct VoiceInputSheet: View {
 
     @ViewBuilder
     private var bottomBar: some View {
-        HStack(spacing: Space.m) {
+        HStack(spacing: 12) {
             Button("取消") {
                 recognizer.stop()
                 dismiss()
             }
-            .font(.gmSection)
-            .foregroundStyle(Theme.secondaryText)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(palette.primary)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, Space.m)
-            .background(Capsule().fill(Theme.cardHigh))
+            .padding(.vertical, 14)
+            .background(Capsule().fill(palette.glass))
             .buttonStyle(.plain)
 
             if needsPermission {
@@ -105,30 +129,30 @@ struct VoiceInputSheet: View {
                         UIApplication.shared.open(url)
                     }
                 }
-                .font(.gmSection)
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, Space.m)
+                .padding(.vertical, 14)
                 .background(Capsule().fill(Theme.accent))
                 .buttonStyle(.plain)
             } else if !recognizer.isRecording && transcript.isEmpty {
                 Button("重说") {
                     Task { await recognizer.start() }
                 }
-                .font(.gmSection)
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, Space.m)
+                .padding(.vertical, 14)
                 .background(Capsule().fill(Theme.accent))
                 .buttonStyle(.plain)
             } else {
                 Button(recognizer.isRecording ? "说完了" : "用这段文字") {
                     finishNow()
                 }
-                .font(.gmSection)
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, Space.m)
+                .padding(.vertical, 14)
                 .background(Capsule().fill(Theme.accent))
                 .buttonStyle(.plain)
                 .disabled(transcript.isEmpty)
