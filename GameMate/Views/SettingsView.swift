@@ -21,6 +21,13 @@ struct SettingsView: View {
     @State private var showIFlytek = false
     @State private var showDiagnostics = false
 
+    @State private var showVolcano = false
+    @State private var volcanoAppID = ""
+    @State private var volcanoToken = ""
+    @State private var volcanoSaved = false
+    @State private var volcanoTesting = false
+    @State private var volcanoMessage: String?
+
     @State private var query = ""
     @State private var results: [GeocodeSuggestion] = []
     @State private var searching = false
@@ -316,8 +323,40 @@ struct SettingsView: View {
                     Text("配置讯飞语音")
                 }
                 .onAppear { loadIFlytek() }
+
+                DisclosureGroup(isExpanded: $showVolcano) {
+                    fieldRow("APP ID", text: $volcanoAppID, secure: false, placeholder: "控制台 APP ID")
+                    fieldRow("Access Token", text: $volcanoToken, secure: true, placeholder: volcanoSaved ? "已保存" : "控制台 Access Token")
+
+                    HStack(spacing: Space.m) {
+                        Button("保存") { saveVolcano() }
+                            .disabled(volcanoAppID.trimmingCharacters(in: .whitespaces).isEmpty
+                                || volcanoToken.trimmingCharacters(in: .whitespaces).isEmpty)
+                        if volcanoSaved {
+                            Button("清除", role: .destructive) { clearVolcano() }
+                        }
+                        Button(volcanoTesting ? "测试中…" : "测试连接") {
+                            Task { await testVolcano() }
+                        }
+                        .disabled(volcanoTesting)
+                        Spacer()
+                    }
+
+                    if let volcanoMessage {
+                        Text(volcanoMessage)
+                            .font(.caption)
+                            .foregroundStyle(Theme.accentAlt)
+                    }
+
+                    Text("填好后「语音通话」走火山端到端实时语音；没填时仍用讯飞识别和朗读。")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.tertiaryText)
+                } label: {
+                    Text("配置火山实时语音")
+                }
+                .onAppear { loadVolcano() }
             } label: {
-                sectionLabel("语音", icon: "waveform", summary: iflytekSaved ? iflytekVoice : "系统朗读")
+                sectionLabel("语音", icon: "waveform", summary: VolcanoConfig.isConfigured ? "火山实时" : (iflytekSaved ? iflytekVoice : "系统朗读"))
             }
         }
     }
@@ -548,6 +587,45 @@ struct SettingsView: View {
         iflytekVoice = "x4_yezi"
         loadIFlytek()
         iflytekMessage = iflytekSaved ? "本机覆盖已清除，仍在用构建配置" : "已清除"
+    }
+
+    private func loadVolcano() {
+        volcanoAppID = VolcanoConfig.appID ?? ""
+        volcanoToken = ""
+        volcanoSaved = VolcanoConfig.isConfigured
+    }
+
+    private func saveVolcano() {
+        let saved = VolcanoConfig.save(appID: volcanoAppID, accessToken: volcanoToken)
+        volcanoToken = ""
+        loadVolcano()
+        volcanoMessage = saved ? "已保存，语音通话会优先用火山实时语音" : "保存失败，检查 Keychain 权限"
+    }
+
+    private func clearVolcano() {
+        VolcanoConfig.clear()
+        volcanoAppID = ""
+        volcanoToken = ""
+        volcanoMessage = "已清除，语音通话回到原来的识别 + 朗读"
+        loadVolcano()
+    }
+
+    private func testVolcano() async {
+        let id = volcanoAppID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = volcanoToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        let appID = id.isEmpty ? (VolcanoConfig.appID ?? "") : id
+        let accessToken = token.isEmpty ? (VolcanoConfig.accessToken ?? "") : token
+        guard !appID.isEmpty, !accessToken.isEmpty else {
+            volcanoMessage = "请先填写 APP ID 和 Access Token"
+            return
+        }
+
+        volcanoTesting = true
+        defer { volcanoTesting = false }
+        volcanoMessage = await VolcanoRealtimeService.testConnection(
+            appID: appID,
+            accessToken: accessToken
+        )
     }
 
     private func saveTavilyKey() {

@@ -1,0 +1,674 @@
+import Foundation
+import AVFoundation
+import Observation
+
+// MARK: - 凭证
+
+enum VolcanoConfig {
+    static let appIDKey = "volc.appID"
+    static let accessTokenKey = "volc.accessToken"
+
+    static var appID: String? {
+        KeychainStore.read(appIDKey)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static var accessToken: String? {
+        KeychainStore.read(accessTokenKey)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static var isConfigured: Bool {
+        guard let appID, let token = accessToken else { return false }
+        return !appID.isEmpty && !token.isEmpty
+    }
+
+    static func save(appID: String, accessToken: String) -> Bool {
+        let id = appID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = accessToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, !token.isEmpty else { return false }
+        return KeychainStore.save(id, for: appIDKey)
+            && KeychainStore.save(token, for: accessTokenKey)
+    }
+
+    static func clear() {
+        KeychainStore.delete(appIDKey)
+        KeychainStore.delete(accessTokenKey)
+    }
+}
+
+// MARK: - 服务
+
+@MainActor
+@Observable
+final class VolcanoRealtimeService {
+    enum Phase: Equatable {
+        case idle
+        case connecting
+        case listening
+        case thinking
+        case speaking
+        case ended
+        case failed(String)
+    }
+
+    private(set) var phase: Phase = .idle
+    private(set) var transcript = ""
+    private(set) var replyText = ""
+    private(set) var level: Double = 0
+    private(set) var errorMessage: String?
+
+    private let audio = VolcanoAudioIO()
+    private var socket: URLSessionWebSocketTask?
+    private var urlSession: URLSession?
+    private var receiveTask: Task<Void, Never>?
+    private var sendTask: Task<Void, Never>?
+    private var sendContinuation: AsyncStream<Data>.Continuation?
+    private var connectTimeout: Task<Void, Never>?
+
+    private var sessionID = UUID().uuidString
+    private var sessionStarted = false
+
+    var isSpeaking: Bool { phase == .speaking }
+    var isActive: Bool {
+        switch phase {
+        case .connecting, .listening, .thinking, .speaking: return true
+        default: return false
+        }
+    }
+
+    /// 设置页用：只握手，不开会话，验证 APP ID / Access Token
+    static func testConnection(appID: String, accessToken: String) async -> String {
+        let appID = appID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = accessToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !appID.isEmpty, !token.isEmpty else { return "请先填写 APP ID 和 Access Token" }
+        guard let url = URL(string: "wss://openspeech.bytedance.com/api/v3/realtime/dialogue") else {
+            return "地址无效"
+        }
+
+        var request = URLRequest(url: url)
+        request.setValue(appID, forHTTPHeaderField: "X-Api-App-ID")
+        request.setValue(token, forHTTPHeaderField: "X-Api-Access-Key")
+        request.setValue("volc.speech.dialog", forHTTPHeaderField: "X-Api-Resource-Id")
+        request.setValue("PlgvMymc7f3tQnJ6", forHTTPHeaderField: "X-Api-App-Key")
+        request.setValue(UUID().uuidString, forHTTPHeaderField: "X-Api-Connect-Id")
+
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 15
+        let session = URLSession(configuration: configuration)
+        let socket = session.webSocketTask(with: request)
+        socket.resume()
+        defer {
+            socket.cancel(with: .normalClosure, reason: nil)
+            session.invalidateAndCancel()
+        }
+
+        do {
+            try await socket.send(.data(VolcanoProtocol.encode(event: 1)))
+            let message = try await withThrowingTaskGroup(of: URLSessionWebSocketTask.Message.self) { group in
+                group.addTask { try await socket.receive() }
+                group.addTask {
+                    try await Task.sleep(nanoseconds: 10_000_000_000)
+                    throw VolcanoTestError.timeout
+                }
+                guard let first = try await group.next() else {
+                    throw VolcanoTestError.timeout
+                }
+                group.cancelAll()
+                return first
+            }
+
+            let data: Data
+            switch message {
+            case .data(let value): data = value
+            case .string(let text): data = Data(text.utf8)
+            @unknown default: return "返回格式异常"
+            }
+            guard let frame = VolcanoProtocol.parse(data), frame.event == 50 else {
+                return "握手返回异常"
+            }
+            return "连接成功"
+        } catch {
+            return "连接失败：\(FriendlyError.text(error))"
+        }
+    }
+
+    func start() async {
+        guard VolcanoConfig.isConfigured,
+              let appID = VolcanoConfig.appID,
+              let token = VolcanoConfig.accessToken else {
+            fail("还没有配置火山实时语音的 APP ID 和 Access Token")
+            return
+        }
+        guard let url = URL(string: "wss://openspeech.bytedance.com/api/v3/realtime/dialogue") else {
+            fail("实时语音地址无效")
+            return
+        }
+
+        reset()
+        phase = .connecting
+
+        guard await requestMicrophone() else {
+            fail("没有麦克风权限，请到系统设置里开启")
+            return
+        }
+
+        do {
+            try audio.prepare()
+        } catch {
+            fail("音频初始化失败：\(FriendlyError.text(error))")
+            return
+        }
+
+        audio.onChunk = { [weak self] data in
+            Task { @MainActor in self?.sendAudio(data) }
+        }
+        audio.onLevel = { [weak self] value in
+            Task { @MainActor in self?.level = value }
+        }
+
+        var request = URLRequest(url: url)
+        request.setValue(appID, forHTTPHeaderField: "X-Api-App-ID")
+        request.setValue(token, forHTTPHeaderField: "X-Api-Access-Key")
+        request.setValue("volc.speech.dialog", forHTTPHeaderField: "X-Api-Resource-Id")
+        request.setValue("PlgvMymc7f3tQnJ6", forHTTPHeaderField: "X-Api-App-Key")
+        request.setValue(UUID().uuidString, forHTTPHeaderField: "X-Api-Connect-Id")
+
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 30
+        let session = URLSession(configuration: configuration)
+        let task = session.webSocketTask(with: request)
+        urlSession = session
+        socket = task
+        task.resume()
+
+        startSendLoop()
+        startReceiveLoop()
+        enqueue(VolcanoProtocol.encode(event: 1))
+
+        connectTimeout = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            guard let self, !Task.isCancelled else { return }
+            if case .connecting = self.phase {
+                self.fail("连接火山实时语音超时")
+            }
+        }
+    }
+
+    func interrupt() {
+        audio.stopPlayback()
+        if phase == .speaking {
+            phase = .listening
+        }
+    }
+
+    func stop() {
+        connectTimeout?.cancel()
+        connectTimeout = nil
+        receiveTask?.cancel()
+        receiveTask = nil
+        sendContinuation?.finish()
+        sendContinuation = nil
+        sendTask?.cancel()
+        sendTask = nil
+        socket?.cancel(with: .normalClosure, reason: nil)
+        socket = nil
+        urlSession?.invalidateAndCancel()
+        urlSession = nil
+        audio.stop()
+        phase = .ended
+    }
+
+    // MARK: - 收发
+
+    private func startSendLoop() {
+        let (stream, continuation) = AsyncStream<Data>.makeStream(bufferingPolicy: .unbounded)
+        sendContinuation = continuation
+        sendTask = Task { [weak self] in
+            for await data in stream {
+                guard let self, let socket = self.socket else { break }
+                do {
+                    try await socket.send(.data(data))
+                } catch {
+                    self.fail("发送失败：\(FriendlyError.text(error))")
+                    break
+                }
+            }
+        }
+    }
+
+    private func startReceiveLoop() {
+        receiveTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, let socket = self.socket else { break }
+                do {
+                    let message = try await socket.receive()
+                    switch message {
+                    case .data(let data):
+                        self.handle(data)
+                    case .string(let text):
+                        if let data = text.data(using: .utf8) {
+                            self.handle(data)
+                        }
+                    @unknown default:
+                        break
+                    }
+                } catch {
+                    if !Task.isCancelled {
+                        self.fail("连接断开：\(FriendlyError.text(error))")
+                    }
+                    break
+                }
+            }
+        }
+    }
+
+    private func enqueue(_ data: Data) {
+        sendContinuation?.yield(data)
+    }
+
+    private func sendAudio(_ data: Data) {
+        guard sessionStarted, !data.isEmpty else { return }
+        enqueue(VolcanoProtocol.audio(data, sessionID: sessionID))
+    }
+
+    private func handle(_ data: Data) {
+        guard let frame = VolcanoProtocol.parse(data) else { return }
+
+        if frame.messageType == 0b1111 {
+            let message = VolcanoProtocol.json(frame.payload)
+                .flatMap { $0["error"] as? String }
+                ?? String(data: frame.payload, encoding: .utf8)
+                ?? "实时语音返回错误"
+            fail(message)
+            return
+        }
+
+        guard let event = frame.event else { return }
+
+        switch event {
+        case 50: // ConnectionStarted
+            sendStartSession()
+
+        case 150: // SessionStarted
+            sessionStarted = true
+            connectTimeout?.cancel()
+            connectTimeout = nil
+            phase = .listening
+            do {
+                try audio.startCapture()
+            } catch {
+                fail("麦克风启动失败：\(FriendlyError.text(error))")
+            }
+
+        case 450: // 用户开口，先停掉本地播报
+            audio.stopPlayback()
+            transcript = ""
+            replyText = ""
+            phase = .listening
+
+        case 451: // ASRResponse
+            if let object = VolcanoProtocol.json(frame.payload),
+               let results = object["results"] as? [[String: Any]],
+               let text = results.first?["text"] as? String,
+               !text.isEmpty {
+                transcript = text
+                phase = .listening
+            }
+
+        case 459: // ASREnded
+            if replyText.isEmpty {
+                phase = .thinking
+            }
+
+        case 553: // 文本问题确认
+            replyText = ""
+            phase = .thinking
+
+        case 550: // 回复文本
+            if let object = VolcanoProtocol.json(frame.payload),
+               let text = object["content"] as? String {
+                replyText += text
+                phase = .speaking
+            }
+
+        case 350: // 一句 TTS 开始
+            phase = .speaking
+
+        case 352: // TTS 音频
+            if !frame.payload.isEmpty {
+                audio.enqueue(frame.payload)
+                phase = .speaking
+            }
+
+        case 359: // 这一轮结束
+            phase = .listening
+
+        case 153, 599: // SessionFailed / DialogCommonError
+            let message = VolcanoProtocol.json(frame.payload)
+                .flatMap { $0["message"] as? String }
+                ?? "实时语音会话失败"
+            fail(message)
+
+        case 51, 52:
+            fail("实时语音连接已断开")
+
+        default:
+            break
+        }
+    }
+
+    private func sendStartSession() {
+        let config: [String: Any] = [
+            "asr": [
+                "audio_info": [
+                    "format": "pcm",
+                    "sample_rate": 16000,
+                    "channel": 1
+                ],
+                "extra": [
+                    "end_smooth_window_ms": 800,
+                    "enable_custom_vad": false,
+                    "enable_asr_twopass": false
+                ]
+            ],
+            "dialog": [
+                "bot_name": "鲸",
+                "system_role": """
+                你是「鲸」，一个自然、简短的中文语音助手。像朋友打电话一样聊天，一次只说一两句，不要复述用户的话，不要列清单，不要念来源，不要用 Markdown。普通聊天直接回答；只有用户明确要查天气、股价、新闻、榜单、待办或附近地点时才调用工具。拿不准就说拿不准。
+                """,
+                "speaking_style": "自然、简短、口语化",
+                "dialog_id": "",
+                "extra": [
+                    "model": "1.2.1.1",
+                    "enable_volc_websearch": false,
+                    "enable_music": false,
+                    "enable_loudness_norm": false,
+                    "enable_conversation_truncate": false,
+                    "enable_user_query_exit": false
+                ]
+            ],
+            "tts": [
+                "speaker": "zh_female_vv_jupiter_bigtts",
+                "audio_config": [
+                    "channel": 1,
+                    "format": "pcm_s16le",
+                    "sample_rate": 24000
+                ],
+                "extra": [
+                    "tts_2.0_model": ""
+                ]
+            ]
+        ]
+
+        guard let payload = try? JSONSerialization.data(withJSONObject: config) else {
+            fail("实时语音配置生成失败")
+            return
+        }
+        enqueue(VolcanoProtocol.encode(event: 100, payload: payload, sessionID: sessionID))
+    }
+
+    private func reset() {
+        sessionID = UUID().uuidString
+        sessionStarted = false
+        transcript = ""
+        replyText = ""
+        errorMessage = nil
+        level = 0
+    }
+
+    private func requestMicrophone() async -> Bool {
+        switch AVAudioSession.sharedInstance().recordPermission {
+        case .granted:
+            return true
+        case .denied:
+            return false
+        default:
+            return await withCheckedContinuation { continuation in
+                AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                    continuation.resume(returning: granted)
+                }
+            }
+        }
+    }
+
+    private func fail(_ message: String) {
+        errorMessage = message
+        phase = .failed(message)
+        connectTimeout?.cancel()
+        connectTimeout = nil
+        receiveTask?.cancel()
+        receiveTask = nil
+        sendContinuation?.finish()
+        sendContinuation = nil
+        sendTask?.cancel()
+        sendTask = nil
+        socket?.cancel(with: .goingAway, reason: nil)
+        socket = nil
+        urlSession?.invalidateAndCancel()
+        urlSession = nil
+        audio.stop()
+    }
+}
+
+// MARK: - 音频
+
+private final class VolcanoAudioIO {
+    private let engine = AVAudioEngine()
+    private let player = AVAudioPlayerNode()
+    private let playbackFormat = AVAudioFormat(
+        commonFormat: .pcmFormatInt16,
+        sampleRate: 24000,
+        channels: 1,
+        interleaved: false
+    )!
+    private var capture: VolcanoAudioCapture?
+    private var prepared = false
+    private var connected = false
+    private var capturing = false
+
+    var onChunk: ((Data) -> Void)?
+    var onLevel: ((Double) -> Void)?
+
+    func prepare() throws {
+        guard !prepared else { return }
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(
+            .playAndRecord,
+            mode: .voiceChat,
+            options: [.defaultToSpeaker, .allowBluetooth]
+        )
+        try session.setActive(true)
+
+        if player.engine == nil {
+            engine.attach(player)
+        }
+        if !connected {
+            engine.connect(player, to: engine.mainMixerNode, format: playbackFormat)
+            connected = true
+        }
+        engine.prepare()
+        try? engine.inputNode.setVoiceProcessingEnabled(true)
+        prepared = true
+    }
+
+    func startCapture() throws {
+        guard prepared, !capturing else { return }
+        let input = engine.inputNode
+        let inputFormat = input.inputFormat(forBus: 0)
+        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
+            throw VolcanoAudioError.badInputFormat
+        }
+
+        let outputFormat = AVAudioFormat(
+            commonFormat: .pcmFormatInt16,
+            sampleRate: 16000,
+            channels: 1,
+            interleaved: false
+        )!
+        guard let converter = AVAudioConverter(from: inputFormat, to: outputFormat) else {
+            throw VolcanoAudioError.converterUnavailable
+        }
+
+        let capture = VolcanoAudioCapture(
+            converter: converter,
+            outputFormat: outputFormat,
+            onChunk: { [weak self] data in self?.onChunk?(data) },
+            onLevel: { [weak self] value in self?.onLevel?(value) }
+        )
+        self.capture = capture
+
+        if engine.isRunning {
+            engine.stop()
+        }
+        input.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { buffer, _ in
+            capture.process(buffer)
+        }
+        capturing = true
+
+        try engine.start()
+        player.play()
+    }
+
+    func enqueue(_ pcm: Data) {
+        guard pcm.count >= 2 else { return }
+        let frames = pcm.count / 2
+        guard let buffer = AVAudioPCMBuffer(
+            pcmFormat: playbackFormat,
+            frameCapacity: AVAudioFrameCount(frames)
+        ) else { return }
+
+        buffer.frameLength = AVAudioFrameCount(frames)
+        guard let channel = buffer.int16ChannelData?[0] else { return }
+        pcm.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            channel.update(from: base.assumingMemoryBound(to: Int16.self), count: frames)
+        }
+
+        if !engine.isRunning {
+            try? engine.start()
+        }
+        player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
+        if !player.isPlaying {
+            player.play()
+        }
+    }
+
+    func stopPlayback() {
+        player.stop()
+        player.play()
+    }
+
+    func stop() {
+        if capturing {
+            engine.inputNode.removeTap(onBus: 0)
+            capturing = false
+        }
+        capture = nil
+        player.stop()
+        if engine.isRunning {
+            engine.stop()
+        }
+        prepared = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
+private enum VolcanoAudioError: LocalizedError {
+    case badInputFormat
+    case converterUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .badInputFormat: return "麦克风输入格式不可用"
+        case .converterUnavailable: return "音频转换器初始化失败"
+        }
+    }
+}
+
+private enum VolcanoTestError: LocalizedError {
+    case timeout
+
+    var errorDescription: String? { "连接超时" }
+}
+
+/// 输入 tap 在音频线程回调，只做格式转换和切片；
+/// 切片通过闭包交给主线程发 WebSocket。
+private final class VolcanoAudioCapture: @unchecked Sendable {
+    private let converter: AVAudioConverter
+    private let outputFormat: AVAudioFormat
+    private let onChunk: (Data) -> Void
+    private let onLevel: (Double) -> Void
+
+    private var remainder = Data()
+    private var lastLevelAt = Date.distantPast
+
+    init(
+        converter: AVAudioConverter,
+        outputFormat: AVAudioFormat,
+        onChunk: @escaping (Data) -> Void,
+        onLevel: @escaping (Double) -> Void
+    ) {
+        self.converter = converter
+        self.outputFormat = outputFormat
+        self.onChunk = onChunk
+        self.onLevel = onLevel
+    }
+
+    func process(_ buffer: AVAudioPCMBuffer) {
+        let ratio = outputFormat.sampleRate / buffer.format.sampleRate
+        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 32
+        guard let output = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: capacity) else {
+            return
+        }
+
+        var error: NSError?
+        var supplied = false
+        let status = converter.convert(to: output, error: &error) { _, outStatus in
+            if supplied {
+                outStatus.pointee = .noDataNow
+                return nil
+            }
+            supplied = true
+            outStatus.pointee = .haveData
+            return buffer
+        }
+
+        let produced: Bool
+        switch status {
+        case .haveData, .inputRanDry:
+            produced = true
+        default:
+            produced = false
+        }
+
+        if produced,
+           output.frameLength > 0,
+           let channel = output.int16ChannelData?[0] {
+            remainder.append(
+                Data(
+                    bytes: channel,
+                    count: Int(output.frameLength) * MemoryLayout<Int16>.size
+                )
+            )
+            while remainder.count >= 640 {
+                onChunk(Data(remainder.prefix(640)))
+                remainder.removeFirst(640)
+            }
+        }
+
+        guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
+        let count = Int(buffer.frameLength)
+        var sum: Float = 0
+        for index in 0..<count {
+            let sample = channel[index]
+            sum += sample * sample
+        }
+        let rms = sqrt(sum / Float(count))
+        let normalized = min(1, Double(rms) * 9)
+
+        let now = Date()
+        if now.timeIntervalSince(lastLevelAt) >= 0.05 {
+            lastLevelAt = now
+            onLevel(normalized)
+        }
+    }
+}

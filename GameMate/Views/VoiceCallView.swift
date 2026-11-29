@@ -1,9 +1,24 @@
 import SwiftUI
 import UIKit
 
+/// 有火山实时语音凭证就走端到端实时通话，否则退回原来的识别 + DeepSeek + 朗读。
+struct VoiceCallView: View {
+    @State private var useLegacy = !VolcanoConfig.isConfigured
+
+    var body: some View {
+        if useLegacy {
+            LegacyVoiceCallView()
+        } else {
+            VolcanoCallView {
+                useLegacy = true
+            }
+        }
+    }
+}
+
 /// 免提通话：听 → 发送 → 等它说完 → 接着听，循环到你挂断。
 /// 说完一句话自动提交；它说话时点一下光球可以打断。
-struct VoiceCallView: View {
+struct LegacyVoiceCallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AssistantViewModel.self) private var model
     @Environment(SettingsStore.self) private var settings
