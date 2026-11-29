@@ -17,19 +17,15 @@ struct VolcanoCallView: View {
             VStack(spacing: 0) {
                 topBar
 
-                Spacer(minLength: 20)
-
                 orb
+                    .padding(.top, 54)
 
-                Text(statusLine)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(statusColor)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 22)
+                statusView
+                    .padding(.top, 26)
 
                 captions
 
-                Spacer(minLength: 20)
+                Spacer(minLength: 16)
 
                 if case .failed(let message) = service.phase {
                     failureCard(message)
@@ -41,11 +37,11 @@ struct VolcanoCallView: View {
                 Text("轻点光球可以打断")
                     .font(.system(size: 11))
                     .foregroundStyle(faintText)
-                    .padding(.top, 12)
+                    .padding(.top, 18)
                     .padding(.bottom, 4)
             }
             .padding(.horizontal, 24)
-            .padding(.top, 10)
+            .padding(.top, 3)
         }
         .task {
             await service.start()
@@ -65,17 +61,17 @@ struct VolcanoCallView: View {
 
     private var isDark: Bool { colorScheme == .dark }
     private var primaryText: Color { isDark ? .white : Color(red: 0.06, green: 0.09, blue: 0.16) }
-    private var secondaryText: Color { primaryText.opacity(0.62) }
+    private var secondaryText: Color { primaryText.opacity(0.55) }
     private var faintText: Color { primaryText.opacity(0.30) }
     private var glassFill: Color { isDark ? .white.opacity(0.10) : .black.opacity(0.055) }
     private var glassStroke: Color { isDark ? .white.opacity(0.14) : .black.opacity(0.08) }
 
     private var background: some View {
         ZStack {
-            (isDark ? Color.black : Color(red: 0.955, green: 0.960, blue: 0.980))
+            (isDark ? Color.black : Color(red: 0.969, green: 0.973, blue: 0.988))
             RadialGradient(
                 colors: [
-                    Color(red: 0.20, green: 0.16, blue: 0.55).opacity(isDark ? 0.75 : 0.22),
+                    Color(red: 0.282, green: 0.212, blue: 0.745).opacity(isDark ? 0.70 : 0.20),
                     .clear
                 ],
                 center: .topLeading,
@@ -84,7 +80,7 @@ struct VolcanoCallView: View {
             )
             RadialGradient(
                 colors: [
-                    Color(red: 0.04, green: 0.30, blue: 0.42).opacity(isDark ? 0.70 : 0.18),
+                    Color(red: 0.043, green: 0.424, blue: 0.580).opacity(isDark ? 0.65 : 0.18),
                     .clear
                 ],
                 center: .bottomTrailing,
@@ -151,7 +147,7 @@ struct VolcanoCallView: View {
     @ViewBuilder
     private var captions: some View {
         if showCaptions {
-            VStack(spacing: 8) {
+            VStack(spacing: 9) {
                 if !service.transcript.isEmpty {
                     Text("你：\(service.transcript)")
                         .font(.system(size: 13))
@@ -169,8 +165,24 @@ struct VolcanoCallView: View {
                 }
             }
             .frame(maxWidth: 340)
-            .padding(.top, 18)
+            .padding(.top, 26)
             .animation(.easeOut(duration: 0.2), value: service.replyText)
+        }
+    }
+
+    private var statusView: some View {
+        HStack(spacing: 8) {
+            if case .listening = service.phase, !service.isMuted {
+                Circle()
+                    .fill(Color(red: 0.37, green: 0.90, blue: 0.78))
+                    .frame(width: 6, height: 6)
+                    .shadow(color: Color(red: 0.37, green: 0.90, blue: 0.78).opacity(0.8), radius: 5)
+            }
+
+            Text(statusLine)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(statusColor)
+                .multilineTextAlignment(.center)
         }
     }
 
