@@ -424,8 +424,10 @@ struct AssistantView: View {
     }
 
     private var hints: [String] {
-        [
-            "今天上海天气怎么样？",
+        let city = settings.place.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let weather = city.isEmpty ? "今天天气怎么样？" : "今天\(city)天气怎么样？"
+        return [
+            weather,
             "我还有什么没做完的？",
             "回顾一下我这周写的日记",
             "帮我记一条待办：晚上八点打副本"
