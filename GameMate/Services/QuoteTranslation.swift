@@ -21,7 +21,7 @@ enum QuoteTranslation {
         let messages: [[String: Any]] = [
             [
                 "role": "system",
-                "content": "你是古文讲解助手。把用户给的文言文翻译成简洁通顺的现代汉语。只输出译文，不要解释，不要加引号，80 字以内。"
+                "content": "你是古文讲解助手。把用户给的文言文翻译成通顺的现代汉语，保持段落顺序；译文长度约为原文的一半到一倍。只输出译文，不要解释，不要加引号。"
             ],
             ["role": "user", "content": text]
         ]
