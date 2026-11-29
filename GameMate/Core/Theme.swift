@@ -133,10 +133,19 @@ enum Theme {
         LinearGradient(colors: [accent, accentAlt], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
-    /// 天气卡这类「彩色大卡」在浅色下也保持深底白字
+    /// 天气大卡：浅色走海蓝到青绿，深色才用深海蓝，跟着系统外观变
+    private static let weatherTop = dynamic(
+        UIColor(red: 0.118, green: 0.435, blue: 0.588, alpha: 1),
+        UIColor(red: 0.043, green: 0.173, blue: 0.243, alpha: 1)
+    )
+    private static let weatherBottom = dynamic(
+        UIColor(red: 0.122, green: 0.541, blue: 0.439, alpha: 1),
+        UIColor(red: 0.078, green: 0.345, blue: 0.420, alpha: 1)
+    )
+
     static var cardGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(red: 0.043, green: 0.173, blue: 0.243), Color(red: 0.078, green: 0.345, blue: 0.420)],
+            colors: [weatherTop, weatherBottom],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
