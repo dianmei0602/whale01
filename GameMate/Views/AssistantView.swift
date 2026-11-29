@@ -451,6 +451,19 @@ struct AssistantView: View {
             }
 
             bubble(message)
+                .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
+
+            if !isUser, !message.text.isEmpty {
+                Button {
+                    speaker.speak(message.text)
+                } label: {
+                    Label("朗读", systemImage: "speaker.wave.2")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 12)
+            }
 
             if !message.cards.isEmpty {
                 VStack(spacing: Space.s) {

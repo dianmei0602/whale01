@@ -14,6 +14,7 @@ struct SelectableMessageText: UIViewRepresentable {
         let view = UITextView()
         view.isEditable = false
         view.isSelectable = true
+        view.textAlignment = .left
         view.isScrollEnabled = false
         view.backgroundColor = .clear
         view.textContainerInset = .zero
@@ -43,18 +44,18 @@ struct SelectableMessageText: UIViewRepresentable {
         let available = min(proposal.width ?? maxWidth, maxWidth)
         guard available > 0 else { return nil }
 
+        // 单行能放下就用文字的自然宽度，别把短消息撑成整行
+        let singleLine = attributed.size()
+        if ceil(singleLine.width) <= available {
+            return CGSize(width: ceil(singleLine.width) + 1, height: ceil(singleLine.height) + 1)
+        }
+
         let bounds = attributed.boundingRect(
             with: CGSize(width: available, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
             context: nil
         )
-        let width = min(available, ceil(bounds.width) + 1)
-        let height = attributed.boundingRect(
-            with: CGSize(width: width, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            context: nil
-        ).height
-        return CGSize(width: width, height: ceil(height) + 1)
+        return CGSize(width: available, height: ceil(bounds.height) + 1)
     }
 
     func makeCoordinator() -> Coordinator {
