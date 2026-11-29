@@ -521,7 +521,6 @@ struct AssistantView: View {
                 maxWidth: bubbleMaxWidth
             )
             .fixedSize(horizontal: true, vertical: false)
-            .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
             .padding(.horizontal, Space.s + 4)
                 .padding(.vertical, 7)
                 .background(

@@ -1,46 +1,84 @@
 import SwiftUI
 
-/// Siri 风格的光球：音量越大越亮、光晕越开，没声音时轻轻呼吸
+/// 实时语音的 Siri 式流体光球：底层旋转渐变 + 多个加色混合的模糊光斑。
 struct VoiceOrb: View {
     let level: Double
     let isActive: Bool
 
+    private let palette: [Color] = [
+        Color(red: 0.38, green: 0.36, blue: 0.98),
+        Color(red: 0.22, green: 0.62, blue: 0.99),
+        Color(red: 0.30, green: 0.88, blue: 0.86),
+        Color(red: 0.96, green: 0.43, blue: 0.76),
+        Color(red: 0.62, green: 0.45, blue: 1.0)
+    ]
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isActive)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
-            let breathe = isActive ? (sin(time * 2.2) + 1) / 2 : 0
-            let energy = isActive ? max(level, breathe * 0.22) : 0
+            let boost = CGFloat(isActive ? min(1, max(level, 0.06)) : 0)
 
             ZStack {
-                ForEach(0..<3, id: \.self) { ring in
-                    Circle()
-                        .fill(Theme.gradient)
-                        .opacity(0.22 - Double(ring) * 0.06)
-                        .scaleEffect(0.66 + energy * 0.42 + Double(ring) * 0.14)
-                        .blur(radius: 8)
+                Circle()
+                    .fill(AngularGradient(colors: palette + [palette[0]], center: .center))
+                    .rotationEffect(.degrees(time * 16))
+                    .blur(radius: 12)
+                    .scaleEffect(0.84 + boost * 0.10)
+
+                Canvas { gc, size in
+                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                    let radius = min(size.width, size.height) / 2
+
+                    for index in 0..<5 {
+                        let angle = time * (0.32 + Double(index) * 0.06) + Double(index) * 1.9
+                        let orbit = radius * CGFloat(0.12 + 0.07 * sin(time * 0.8 + Double(index)))
+                        let x = center.x + CGFloat(cos(angle)) * orbit
+                        let y = center.y + CGFloat(sin(angle * 1.27)) * orbit
+                        let blob = radius * CGFloat(
+                            0.38
+                                + 0.10 * sin(time * 1.1 + Double(index))
+                                + Double(boost) * 0.20
+                        )
+                        let color = palette[index % palette.count]
+                        let rect = CGRect(x: x - blob, y: y - blob, width: blob * 2, height: blob * 2)
+
+                        gc.drawLayer { layer in
+                            layer.addFilter(.blur(radius: radius * 0.09))
+                            layer.blendMode = .plusLighter
+                            layer.fill(
+                                Path(ellipseIn: rect),
+                                with: .radialGradient(
+                                    Gradient(colors: [color.opacity(0.9), color.opacity(0)]),
+                                    center: CGPoint(x: x, y: y),
+                                    startRadius: 0,
+                                    endRadius: blob
+                                )
+                            )
+                        }
+                    }
                 }
+                .blendMode(.plusLighter)
+                .opacity(isActive ? 1 : 0.5)
 
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [
-                                Color.white.opacity(0.92),
-                                Theme.accent,
-                                Theme.accentAlt.opacity(0.92)
-                            ],
-                            center: .topLeading,
-                            startRadius: 2,
-                            endRadius: 130
+                            colors: [Color.white.opacity(isActive ? 0.55 : 0.25), .clear],
+                            center: UnitPoint(x: 0.34, y: 0.28),
+                            startRadius: 0,
+                            endRadius: 90
                         )
                     )
-                    .scaleEffect(0.52 + energy * 0.26)
-                    .shadow(color: Theme.accent.opacity(0.45), radius: 26)
-
-                Image(systemName: isActive ? "waveform" : "mic.slash")
-                    .font(.system(size: 46, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .symbolEffect(.variableColor.iterative, isActive: isActive)
+                    .blendMode(.softLight)
+                    .scaleEffect(0.9)
             }
+            .clipShape(Circle())
+            .overlay(
+                Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+            )
+            .shadow(color: palette[1].opacity(isActive ? 0.5 : 0.18), radius: 30)
+            .scaleEffect(isActive ? 1 + boost * 0.05 : 0.95)
+            .animation(.easeOut(duration: 0.35), value: isActive)
         }
     }
 }
