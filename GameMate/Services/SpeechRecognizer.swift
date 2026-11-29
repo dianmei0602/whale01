@@ -51,6 +51,9 @@ final class SpeechRecognizer {
     private var silenceTask: Task<Void, Never>?
     /// 已经说完、被 Apple 判为 final 的部分，后面再说的接在它后面
     private var committed = ""
+    /// 当前这一段识别任务的最后一条 partial，用来判断 Apple 是否偷偷开了新一段
+    private var lastPartial = ""
+    private var lastPartialAt = Date.distantPast
 
     /// 说完这么久没人说话才收尾。太短会出现「话还没说完就发出去了」
     var silenceInterval: TimeInterval = 2.5
@@ -73,6 +76,8 @@ final class SpeechRecognizer {
         stop()
         transcript = ""
         committed = ""
+        lastPartial = ""
+        lastPartialAt = Date.distantPast
         errorMessage = nil
 
         do {
@@ -140,7 +145,23 @@ final class SpeechRecognizer {
 
                 if let result {
                     let partial = result.bestTranscription.formattedString
+                    let now = Date()
+                    let gap = now.timeIntervalSince(self.lastPartialAt)
+
+                    // 有时 Apple 停顿后不返回 final，而是直接从新一段开始给 partial。
+                    // 这时如果不把上一段并进 committed，之前说的话就会被新 partial 整段替换。
+                    let extendsPrevious = self.isSameSegment(self.lastPartial, partial)
+                    if !self.lastPartial.isEmpty, !extendsPrevious, gap > 0.6 {
+                        if !self.committed.hasSuffix(self.lastPartial) {
+                            self.committed += self.lastPartial
+                        }
+                        self.lastPartial = ""
+                    }
+
                     let full = self.committed + partial
+                    self.lastPartial = partial
+                    self.lastPartialAt = now
+
                     if full != self.transcript {
                         self.transcript = full
                         self.lastVoiceAt = Date()
@@ -149,6 +170,8 @@ final class SpeechRecognizer {
                     if result.isFinal {
                         // Apple 以为说完了：把这段存下来，接着听下一段
                         self.committed = full
+                        self.lastPartial = ""
+                        self.lastPartialAt = now
                         self.transcript = full
                         self.lastVoiceAt = Date()
                         self.beginTask()
@@ -197,6 +220,30 @@ final class SpeechRecognizer {
             sessionActive = false
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
+    }
+
+    /// 判断两条 partial 是否还是同一段话：忽略标点和空白后，看是否有足够长的公共前缀。
+    /// 用前缀判断是为了避免 Apple 在句子里补标点时，被误判成新的一段而重复拼接。
+    private func isSameSegment(_ old: String, _ new: String) -> Bool {
+        func normalized(_ text: String) -> [Unicode.Scalar] {
+            text.unicodeScalars.filter { scalar in
+                !CharacterSet.whitespacesAndNewlines.contains(scalar)
+                    && !CharacterSet.punctuationCharacters.contains(scalar)
+            }
+        }
+
+        let lhs = normalized(old)
+        let rhs = normalized(new)
+        guard !lhs.isEmpty, !rhs.isEmpty else { return true }
+
+        let shared = min(lhs.count, rhs.count)
+        if lhs.prefix(shared).elementsEqual(rhs.prefix(shared)) { return true }
+
+        var common = 0
+        while common < shared, lhs[common] == rhs[common] {
+            common += 1
+        }
+        return common >= max(2, shared / 2)
     }
 
     private func applyLevel(_ value: Double) {
