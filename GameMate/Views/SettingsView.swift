@@ -51,6 +51,7 @@ struct SettingsView: View {
     @State private var iflytekSaved = false
     @State private var iflytekMessage: String?
     @State private var speech = SpeechSpeaker()
+    @StateObject private var location = LocationProvider()
     @State private var backupURL: URL?
     @State private var importingBackup = false
     @State private var backupMessage: String?
@@ -452,10 +453,43 @@ struct SettingsView: View {
                     }
                 }
 
-                Toggle("启动时尝试获取定位", isOn: settings.binding(\.useCurrentLocation))
+                HStack {
+                    Text("定位权限")
+                    Spacer()
+                    Text(locationStatusText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                if location.authorizationStatus == .denied || location.authorizationStatus == .restricted {
+                    Button("去系统设置开启定位") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                }
+
+                Toggle("使用当前位置", isOn: settings.binding(\.useCurrentLocation))
+                    .onChange(of: settings.useCurrentLocation) { _, enabled in
+                        if enabled { location.request() }
+                    }
+                Text("开启后由系统弹出定位授权；关掉则使用手动选择的城市。")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.tertiaryText)
             } label: {
                 sectionLabel("位置", icon: "location", summary: settings.place.isSet ? settings.place.name : "未选择")
             }
+        }
+    }
+
+    private var locationStatusText: String {
+        switch location.authorizationStatus {
+        case .notDetermined: return "未请求"
+        case .authorizedWhenInUse: return "使用 App 期间"
+        case .authorizedAlways: return "始终"
+        case .denied: return "已拒绝"
+        case .restricted: return "受限制"
+        @unknown default: return "未知"
         }
     }
 

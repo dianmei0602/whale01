@@ -11,9 +11,6 @@ struct RootView: View {
     @Environment(DiaryStore.self) private var diary
     @Environment(AssistantViewModel.self) private var assistant
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("gm.permissionIntro.v1") private var permissionIntroDone = false
-    @AppStorage("gm.permissionIntroAllowed.v1") private var permissionIntroAllowed = false
-    @State private var showPermissionIntro = false
 
     var body: some View {
         TabView(selection: $router.tab) {
@@ -40,31 +37,13 @@ struct RootView: View {
         .toolbarBackground(Theme.card, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .tint(Theme.accent)
-        .onAppear {
-            applyWindowAppearance()
-            showPermissionIntroIfNeeded()
-        }
+        .onAppear { applyWindowAppearance() }
         .onChange(of: settings.appearance) { _, _ in applyWindowAppearance() }
-        .fullScreenCover(isPresented: $showPermissionIntro) {
-            PermissionOnboardingView { allowed in
-                permissionIntroDone = true
-                permissionIntroAllowed = allowed
-                showPermissionIntro = false
-                if allowed {
-                    Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
-                }
-            }
-        }
         .sensoryFeedback(.selection, trigger: router.tab)
         .task {
             routePendingCommand()
             // 先排通知：简报要等模型，不能让它拖住通知
-            await DailyBriefs.sync(
-                todos: todos,
-                diary: diary,
-                settings: settings,
-                requestAuthorization: permissionIntroAllowed
-            )
+            await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
             // 主动消息跟着 App 走，不再依赖用户点开对话页
             await assistant.deliverBriefIfDue(todos: todos, diary: diary, settings: settings)
         }
@@ -74,21 +53,9 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: false) { _, phase in
             guard phase == .active else { return }
             Task {
-                await DailyBriefs.sync(
-                    todos: todos,
-                    diary: diary,
-                    settings: settings,
-                    requestAuthorization: permissionIntroAllowed
-                )
+                await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
                 await assistant.deliverBriefIfDue(todos: todos, diary: diary, settings: settings)
             }
-        }
-    }
-
-    private func showPermissionIntroIfNeeded() {
-        guard !permissionIntroDone else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-            showPermissionIntro = true
         }
     }
 

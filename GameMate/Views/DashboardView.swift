@@ -67,6 +67,13 @@ struct DashboardView: View {
         .onChange(of: settings.place) { _, newPlace in
             Task { await weather.load(place: newPlace) }
         }
+        .onChange(of: settings.useCurrentLocation) { _, enabled in
+            if enabled {
+                location.request()
+            } else {
+                Task { await weather.load(place: settings.place) }
+            }
+        }
         .onChange(of: location.location) { _, newLocation in
             guard let newLocation else { return }
             Task {
@@ -162,7 +169,8 @@ struct DashboardView: View {
             if weather.snapshot != nil {
                 sheet = .weather
             } else if !settings.place.isSet {
-                sheet = .settings
+                settings.useCurrentLocation = true
+                location.request()
             }
         } label: {
             HStack(alignment: .center, spacing: Space.m) {
@@ -204,7 +212,7 @@ struct DashboardView: View {
                     } else {
                         Text(settings.place.isSet
                              ? (weather.errorMessage ?? "天气加载失败")
-                             : "还没设置城市，点这里去设置")
+                             : "还没设置城市，点这里使用当前位置")
                             .font(.gmMeta)
                             .foregroundStyle(.white.opacity(0.9))
                     }

@@ -8,12 +8,7 @@ enum DailyBriefs {
     private static let morningID = "brief-morning"
     private static let eveningID = "brief-evening"
 
-    static func sync(
-        todos: TodoStore,
-        diary: DiaryStore,
-        settings: SettingsStore,
-        requestAuthorization: Bool = true
-    ) async {
+    static func sync(todos: TodoStore, diary: DiaryStore, settings: SettingsStore) async {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [morningID, eveningID])
 
@@ -23,7 +18,7 @@ enum DailyBriefs {
 
         let status = await authorizationStatus(center)
         var allowed = status == .authorized || status == .provisional
-        if status == .notDetermined, requestAuthorization {
+        if status == .notDetermined {
             allowed = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         }
         guard allowed else { return }
