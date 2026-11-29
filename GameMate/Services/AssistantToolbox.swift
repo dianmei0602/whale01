@@ -246,7 +246,12 @@ enum AssistantToolbox {
             if let direction = snapshot.current.windDirection {
                 payload["wind"] = "\(WindScale.direction(direction)) \(WindScale.force(snapshot.current.wind))级"
             }
-            if let air = await WeatherService.fetchAirQuality(latitude: place.latitude, longitude: place.longitude) {
+
+            let air = await WeatherService.fetchAirQuality(
+                latitude: place.latitude,
+                longitude: place.longitude
+            )
+            if let air {
                 payload["aqi"] = air.aqi
                 payload["aqi_level"] = air.level
             }
@@ -256,7 +261,11 @@ enum AssistantToolbox {
                 temperature: Int(snapshot.current.temperature.rounded()),
                 condition: WeatherCode.describe(snapshot.current.code),
                 high: Int((snapshot.daily.first?.high ?? snapshot.current.temperature).rounded()),
-                low: Int((snapshot.daily.first?.low ?? snapshot.current.temperature).rounded())
+                low: Int((snapshot.daily.first?.low ?? snapshot.current.temperature).rounded()),
+                aqi: air?.aqi,
+                aqiLevel: air?.level,
+                windDirection: snapshot.current.windDirection.map(WindScale.direction),
+                windForce: WindScale.force(snapshot.current.wind)
             )))
 
             return json(payload)

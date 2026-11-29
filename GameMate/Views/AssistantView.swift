@@ -28,8 +28,14 @@ struct AssistantView: View {
     @State private var showSettings = false
     @State private var hasKey = false
     @State private var showCall = false
+    @State private var selectedText: SelectedText?
     /// 删除后给四秒撤销机会，比二次确认轻
     @State private var undoItem: UndoItem?
+
+    private struct SelectedText: Identifiable {
+        let id = UUID()
+        let text: String
+    }
 
     private struct UndoItem: Identifiable {
         let id = UUID()
@@ -262,6 +268,9 @@ struct AssistantView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) {
                 SettingsView()
+            }
+            .sheet(item: $selectedText) { selection in
+                TextSelectionSheet(text: selection.text)
             }
             .sheet(isPresented: $showVoice) {
                 VoiceInputSheet(hint: "说出你的问题，说完自动发送") { text in
@@ -533,9 +542,14 @@ struct AssistantView: View {
                 Label("分享", systemImage: "square.and.arrow.up")
             }
             Button {
+                selectedText = SelectedText(text: message.text)
+            } label: {
+                Label("选择文本", systemImage: "text.cursor")
+            }
+            Button {
                 UIPasteboard.general.string = message.text
             } label: {
-                Label("复制", systemImage: "doc.on.doc")
+                Label("复制全文", systemImage: "doc.on.doc")
             }
             Button {
                 speaker.speak(message.text)

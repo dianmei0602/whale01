@@ -40,6 +40,10 @@ struct WeatherCard: Codable, Hashable {
     let condition: String
     let high: Int
     let low: Int
+    var aqi: Int? = nil
+    var aqiLevel: String? = nil
+    var windDirection: String? = nil
+    var windForce: Int? = nil
 }
 
 enum ChatCard: Hashable {

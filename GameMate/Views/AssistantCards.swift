@@ -166,38 +166,63 @@ struct WeatherCardView: View {
     let card: WeatherCard
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            Image(systemName: icon)
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 34)
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.m) {
+                Image(systemName: icon)
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 34)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(card.city)
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.secondaryText)
-
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(card.temperature)°")
-                        .font(.system(.title2, design: .rounded).weight(.bold))
-                        .foregroundStyle(Theme.textPrimary)
-                        .monospacedDigit()
-                    Text(card.condition)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(card.city)
                         .font(.gmMeta)
                         .foregroundStyle(Theme.secondaryText)
-                        .lineLimit(1)
+
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(card.temperature)°")
+                            .font(.system(.title2, design: .rounded).weight(.bold))
+                            .foregroundStyle(Theme.textPrimary)
+                            .monospacedDigit()
+                        Text(card.condition)
+                            .font(.gmMeta)
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                    }
                 }
+
+                Spacer(minLength: Space.s)
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("最高 \(card.high)°")
+                    Text("最低 \(card.low)°")
+                }
+                .font(.gmMeta)
+                .foregroundStyle(Theme.secondaryText)
+                .monospacedDigit()
             }
 
-            Spacer(minLength: Space.s)
+            if hasDetails {
+                Rectangle()
+                    .fill(Theme.stroke.opacity(0.4))
+                    .frame(height: 1)
 
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("最高 \(card.high)°")
-                Text("最低 \(card.low)°")
+                HStack(spacing: Space.s) {
+                    if let aqi = card.aqi {
+                        Label("AQI \(aqi) \(card.aqiLevel ?? "")", systemImage: "leaf.fill")
+                            .foregroundStyle(aqiColor(aqi))
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: Space.s)
+
+                    if let force = card.windForce {
+                        Label(windText(force), systemImage: "wind")
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
+                .font(.caption2)
             }
-            .font(.gmMeta)
-            .foregroundStyle(Theme.secondaryText)
-            .monospacedDigit()
         }
         .padding(Space.m)
         .frame(maxWidth: 300, alignment: .leading)
@@ -209,6 +234,27 @@ struct WeatherCardView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(Theme.stroke.opacity(0.5), lineWidth: 1)
         )
+    }
+
+    private var hasDetails: Bool {
+        card.aqi != nil || card.windForce != nil
+    }
+
+    private func windText(_ force: Int) -> String {
+        [card.windDirection, "\(force)级"]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
+    private func aqiColor(_ aqi: Int) -> Color {
+        switch aqi {
+        case ..<51: return Theme.accentAlt
+        case 51...100: return Color(red: 0.72, green: 0.62, blue: 0.16)
+        case 101...150: return .orange
+        case 151...200: return Color(red: 0.85, green: 0.35, blue: 0.20)
+        default: return .red
+        }
     }
 
     private var icon: String {
