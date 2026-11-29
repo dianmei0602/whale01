@@ -83,7 +83,6 @@ struct StockView: View {
     private var marketContent: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             marketSection
-            trendSection
             flashSection
             sectorSection
             watchSection
@@ -102,26 +101,6 @@ struct StockView: View {
                     LoadingView().card()
                 }
             } else {
-                HStack(spacing: Space.s) {
-                    ForEach(indices) { quote in
-                        StatTile(
-                            label: quote.name,
-                            value: quote.priceText,
-                            detail: quote.percentText,
-                            tint: GainColor.of(quote.change)
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - 大盘动向
-
-    @ViewBuilder
-    private var trendSection: some View {
-        if !indices.isEmpty {
-            SectionBox("大盘动向") {
                 GroupCard {
                     ForEach(Array(indices.enumerated()), id: \.element.id) { index, quote in
                         GroupRow(showDivider: index < indices.count - 1) {
@@ -137,7 +116,7 @@ struct StockView: View {
                                 }
                                 Spacer(minLength: Space.s)
                                 Sparkline(points: indexTrends[quote.code] ?? [], color: GainColor.of(quote.change))
-                                    .frame(width: 88, height: 30)
+                                    .frame(width: 84, height: 28)
                                 Text(quote.percentText)
                                     .font(.gmMeta.weight(.semibold))
                                     .foregroundStyle(GainColor.of(quote.change))
@@ -166,7 +145,7 @@ struct StockView: View {
                     .card()
             } else {
                 GroupCard {
-                    let items = Array(news.items.prefix(4))
+                    let items = Array(news.items.prefix(3))
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         GroupRow(showDivider: index < items.count - 1) {
                             Button {
@@ -206,7 +185,7 @@ struct StockView: View {
         if !sectors.isEmpty {
             SectionBox("板块") {
                 GroupCard {
-                    let top = Array(sectors.prefix(5))
+                    let top = Array(sectors.prefix(4))
                     ForEach(Array(top.enumerated()), id: \.element.id) { index, sector in
                         GroupRow(showDivider: index < top.count - 1) {
                             HStack(spacing: Space.m) {
@@ -592,19 +571,28 @@ private struct Sparkline: View {
 // MARK: - 个股详情
 
 struct StockDetailView: View {
+    private enum DetailTab: String, CaseIterable, Identifiable, Hashable {
+        case overview = "概况"
+        case operation = "经营"
+        case holders = "股东"
+        case industry = "行业"
+
+        var id: String { rawValue }
+    }
+
     let quote: StockQuote
 
     @Environment(\.dismiss) private var dismiss
     @State private var flow: StockService.MoneyFlow?
     @State private var details: StockDetailData?
     @State private var loadingDetails = true
+    @State private var tab: DetailTab = .overview
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.m) {
                     header
-                    grid
                     if let flow {
                         flowCard(flow)
                     }
@@ -613,7 +601,12 @@ struct StockDetailView: View {
                         LoadingView().card()
                     } else if let details {
                         if hasDetailContent(details) {
-                            detailSections(details)
+                            SegmentedBar(
+                                items: DetailTab.allCases,
+                                title: { $0.rawValue },
+                                selection: $tab
+                            )
+                            detailTabContent(details)
                         } else {
                             Text("公司资料暂时没有拿到，稍后再试")
                                 .font(.gmBody)
@@ -648,84 +641,122 @@ struct StockDetailView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text(quote.code.uppercased())
-                .font(.gmMeta)
-                .foregroundStyle(Theme.tertiaryText)
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(quote.code.uppercased())
+                    .font(.gmMeta)
+                    .foregroundStyle(Theme.tertiaryText)
                 Text(quote.priceText)
                     .scaledHeroText()
                     .foregroundStyle(color)
-                Text("\(quote.changeText)  \(quote.percentText)")
-                    .font(.gmSection)
-                    .foregroundStyle(color)
+                HStack(spacing: Space.s) {
+                    Text(quote.changeText)
+                    Text(quote.percentText)
+                }
+                .font(.gmSection)
+                .foregroundStyle(color)
+                .monospacedDigit()
+
+                if !quote.time.isEmpty {
+                    Text("更新于 \(quote.time)")
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.tertiaryText)
+                }
             }
-            if !quote.time.isEmpty {
-                Text("更新于 \(quote.time)")
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.tertiaryText)
+
+            divider
+
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: Space.m),
+                    GridItem(.flexible(), spacing: Space.m),
+                    GridItem(.flexible(), spacing: Space.m)
+                ],
+                spacing: Space.m
+            ) {
+                statCell("今开", String(format: "%.2f", quote.open))
+                statCell("昨收", String(format: "%.2f", quote.previousClose))
+                statCell("最高", String(format: "%.2f", quote.high))
+                statCell("最低", String(format: "%.2f", quote.low))
+                statCell("成交量", volumeText(quote.volume))
+                statCell("成交额", turnoverText(quote.turnover))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
 
-    private var grid: some View {
-        VStack(spacing: 0) {
-            row("今开", String(format: "%.2f", quote.open))
-            divider
-            row("昨收", String(format: "%.2f", quote.previousClose))
-            divider
-            row("最高", String(format: "%.2f", quote.high))
-            divider
-            row("最低", String(format: "%.2f", quote.low))
-            divider
-            row("成交量", String(format: "%.0f 手", quote.volume))
-            divider
-            row("成交额", String(format: "%.0f 万元", quote.turnover))
+    private func statCell(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.gmMeta)
+                .foregroundStyle(Theme.tertiaryText)
+            Text(value)
+                .font(.gmBody.weight(.medium))
+                .foregroundStyle(Theme.textPrimary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
-        .card(padding: 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func volumeText(_ value: Double) -> String {
+        if value >= 10_000 {
+            return String(format: "%.1f万手", value / 10_000)
+        }
+        return String(format: "%.0f手", value)
+    }
+
+    private func turnoverText(_ value: Double) -> String {
+        // quote.turnover 单位是万元
+        if value >= 10_000 {
+            return String(format: "%.2f亿", value / 10_000)
+        }
+        return String(format: "%.0f万", value)
     }
 
     private func flowCard(_ flow: StockService.MoneyFlow) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 Text("资金动向")
                     .font(.gmSection)
                     .foregroundStyle(Theme.textPrimary)
                 Spacer()
                 Text(moneyText(flow.mainNet))
-                    .font(.gmBody.weight(.semibold))
+                    .font(.gmBody.weight(.bold))
                     .foregroundStyle(moneyColor(flow.mainNet))
+                    .monospacedDigit()
             }
-            Text("主力净流入")
-                .font(.gmMeta)
-                .foregroundStyle(Theme.tertiaryText)
 
-            divider
-
-            flowRow("超大单", flow.superNet)
-            divider
-            flowRow("大单", flow.bigNet)
-            divider
-            flowRow("中单", flow.mediumNet)
-            divider
-            flowRow("小单", flow.smallNet)
+            HStack(spacing: Space.s) {
+                flowChip("超大单", flow.superNet)
+                flowChip("大单", flow.bigNet)
+                flowChip("中单", flow.mediumNet)
+                flowChip("小单", flow.smallNet)
+            }
         }
         .card()
     }
 
-    private func flowRow(_ title: String, _ value: Double) -> some View {
-        HStack {
+    private func flowChip(_ title: String, _ value: Double) -> some View {
+        VStack(spacing: 2) {
             Text(title)
-                .font(.gmBody)
-                .foregroundStyle(Theme.secondaryText)
-            Spacer()
+                .font(.gmMeta)
+                .foregroundStyle(Theme.tertiaryText)
             Text(moneyText(value))
-                .font(.gmBody.weight(.medium))
+                .font(.gmMeta.weight(.semibold))
                 .foregroundStyle(moneyColor(value))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
-        .padding(.vertical, Space.xs)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Theme.cardHigh)
+        )
     }
 
     private func hasDetailContent(_ data: StockDetailData) -> Bool {
@@ -739,28 +770,55 @@ struct StockDetailView: View {
     }
 
     @ViewBuilder
-    private func detailSections(_ data: StockDetailData) -> some View {
-        if !data.events.isEmpty {
-            eventsCard(data.events)
+    private func detailTabContent(_ data: StockDetailData) -> some View {
+        switch tab {
+        case .overview:
+            if !data.events.isEmpty {
+                eventsCard(data.events)
+            }
+            if !data.metrics.isEmpty {
+                metricsCard(data.metrics, report: data.metricReport)
+            }
+            if let company = data.company {
+                companyCard(company)
+            }
+            if data.events.isEmpty && data.metrics.isEmpty && data.company == nil {
+                emptyTabCard("概况")
+            }
+
+        case .operation:
+            if let business = data.business {
+                businessCard(business)
+            }
+            if !data.performance.isEmpty {
+                performanceCard(data.performance)
+            }
+            if data.business == nil && data.performance.isEmpty {
+                emptyTabCard("经营")
+            }
+
+        case .holders:
+            if let holders = data.shareholders {
+                shareholdersCard(holders)
+            } else {
+                emptyTabCard("股东")
+            }
+
+        case .industry:
+            if let industry = data.industry {
+                industryCard(industry)
+            } else {
+                emptyTabCard("行业")
+            }
         }
-        if !data.metrics.isEmpty {
-            metricsCard(data.metrics, report: data.metricReport)
-        }
-        if let company = data.company {
-            companyCard(company)
-        }
-        if let business = data.business {
-            businessCard(business)
-        }
-        if !data.performance.isEmpty {
-            performanceCard(data.performance)
-        }
-        if let holders = data.shareholders {
-            shareholdersCard(holders)
-        }
-        if let industry = data.industry {
-            industryCard(industry)
-        }
+    }
+
+    private func emptyTabCard(_ title: String) -> some View {
+        Text("\(title)资料暂时没有")
+            .font(.gmBody)
+            .foregroundStyle(Theme.tertiaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
     }
 
     private func detailCard<Content: View>(
@@ -1154,20 +1212,6 @@ struct StockDetailView: View {
             .fill(Theme.stroke.opacity(0.5))
             .frame(height: 1)
             .padding(.leading, Space.l)
-    }
-
-    private func row(_ title: String, _ value: String) -> some View {
-        HStack {
-            Text(title)
-                .font(.gmBody)
-                .foregroundStyle(Theme.secondaryText)
-            Spacer()
-            Text(value)
-                .font(.gmBody.weight(.medium))
-                .foregroundStyle(Theme.textPrimary)
-        }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.m)
     }
 
     private func moneyText(_ value: Double) -> String {

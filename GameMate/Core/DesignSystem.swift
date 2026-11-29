@@ -112,56 +112,6 @@ struct SectionBox<Content: View>: View {
     }
 }
 
-/// 三等分瓦片：大盘这种「小、多、并排」的数字
-struct StatTile: View {
-    let label: String
-    let value: String
-    let detail: String
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label)
-                .font(.gmMeta)
-                .foregroundStyle(Theme.secondaryText)
-                .lineLimit(1)
-            Text(value)
-                .font(.system(.title3, design: .rounded).weight(.semibold))
-                .foregroundStyle(tint)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(detail)
-                .font(.gmMeta.weight(.medium))
-                .foregroundStyle(tint)
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Space.m)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Theme.card)
-        )
-    }
-}
-
-/// 二级分段：页内分支用系统分段控件，和一级胶囊区分开
-struct SegmentedBar<Item: Hashable>: View {
-    let items: [Item]
-    let title: (Item) -> String
-    @Binding var selection: Item
-
-    var body: some View {
-        Picker("", selection: $selection) {
-            ForEach(items, id: \.self) { item in
-                Text(title(item)).tag(item)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-    }
-}
-
 /// 中国市场习惯：红涨绿跌
 enum GainColor {
     static let up = Color(red: 0.85, green: 0.22, blue: 0.20)
