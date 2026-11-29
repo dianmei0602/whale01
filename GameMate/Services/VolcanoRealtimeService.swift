@@ -516,10 +516,8 @@ private final class VolcanoAudioIO {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private let playbackFormat = AVAudioFormat(
-        commonFormat: .pcmFormatInt16,
-        sampleRate: 24000,
-        channels: 1,
-        interleaved: false
+        standardFormatWithSampleRate: 24000,
+        channels: 1
     )!
     private var capture: VolcanoAudioCapture?
     private var prepared = false
@@ -572,10 +570,8 @@ private final class VolcanoAudioIO {
         }
 
         let outputFormat = AVAudioFormat(
-            commonFormat: .pcmFormatInt16,
-            sampleRate: 16000,
-            channels: 1,
-            interleaved: false
+            standardFormatWithSampleRate: 16000,
+            channels: 1
         )!
         guard let converter = AVAudioConverter(from: inputFormat, to: outputFormat) else {
             throw VolcanoAudioError.converterUnavailable
@@ -616,10 +612,12 @@ private final class VolcanoAudioIO {
         ) else { return }
 
         buffer.frameLength = AVAudioFrameCount(frames)
-        guard let channel = buffer.int16ChannelData?[0] else { return }
+        guard let channel = buffer.floatChannelData?[0] else { return }
         pcm.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return }
-            channel.update(from: base.assumingMemoryBound(to: Int16.self), count: frames)
+            guard let base = raw.baseAddress?.assumingMemoryBound(to: Int16.self) else { return }
+            for index in 0..<frames {
+                channel[index] = Float(base[index]) / 32_768.0
+            }
         }
 
         if !engine.isRunning {
@@ -721,13 +719,16 @@ private final class VolcanoAudioCapture: @unchecked Sendable {
 
         if produced,
            output.frameLength > 0,
-           let channel = output.int16ChannelData?[0] {
-            remainder.append(
-                Data(
-                    bytes: channel,
-                    count: Int(output.frameLength) * MemoryLayout<Int16>.size
-                )
-            )
+           let channel = output.floatChannelData?[0] {
+            let frames = Int(output.frameLength)
+            var samples = [Int16](repeating: 0, count: frames)
+            for index in 0..<frames {
+                let value = max(-1, min(1, channel[index]))
+                samples[index] = Int16(value * 32_767)
+            }
+            samples.withUnsafeBufferPointer { buffer in
+                remainder.append(Data(buffer: buffer))
+            }
             while remainder.count >= 640 {
                 onChunk(Data(remainder.prefix(640)))
                 remainder.removeFirst(640)
