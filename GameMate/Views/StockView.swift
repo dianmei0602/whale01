@@ -19,6 +19,7 @@ struct StockView: View {
 
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var watchError: String?
     @State private var lastUpdated: Date?
 
     @State private var draft = ""
@@ -55,6 +56,9 @@ struct StockView: View {
             }
         }
         .task { await reload() }
+        .onReceive(NotificationCenter.default.publisher(for: .stockRefreshRequested)) { _ in
+            Task { await reload() }
+        }
         .task(id: segment) {
             if segment == .news { await news.load() }
         }
@@ -137,6 +141,10 @@ struct StockView: View {
         SectionBox("快讯", note: news.lastUpdated.map { Format.relative($0) }) {
             if news.isLoading && news.items.isEmpty {
                 LoadingView().card()
+            } else if let error = news.errorMessage, news.items.isEmpty {
+                ErrorCard(message: error) {
+                    Task { await news.load(force: true) }
+                }
             } else if news.items.isEmpty {
                 Text("暂无快讯")
                     .font(.gmBody)
@@ -228,22 +236,34 @@ struct StockView: View {
                 .card()
             } else if watchQuotes.isEmpty && isLoading {
                 LoadingView().card()
+            } else if watchQuotes.isEmpty, let watchError {
+                ErrorCard(message: watchError) {
+                    Task { await loadWatchQuotes() }
+                }
             } else {
-                GroupCard {
-                    ForEach(Array(watchQuotes.enumerated()), id: \.element.id) { index, quote in
-                        GroupRow(showDivider: index < watchQuotes.count - 1) {
-                            Button {
-                                sheet = .detail(quote)
-                            } label: {
-                                watchRow(quote)
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button("移出自选", role: .destructive) {
-                                    store.remove(quote.code)
+                VStack(alignment: .leading, spacing: Space.s) {
+                    GroupCard {
+                        ForEach(Array(watchQuotes.enumerated()), id: \.element.id) { index, quote in
+                            GroupRow(showDivider: index < watchQuotes.count - 1) {
+                                Button {
+                                    sheet = .detail(quote)
+                                } label: {
+                                    watchRow(quote)
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button("移出自选", role: .destructive) {
+                                        store.remove(quote.code)
+                                    }
                                 }
                             }
                         }
+                    }
+
+                    if let watchError {
+                        Text(watchError)
+                            .font(.caption)
+                            .foregroundStyle(Color.orange)
                     }
                 }
             }
@@ -531,7 +551,12 @@ struct StockView: View {
             watchQuotes = []
             return
         }
-        watchQuotes = (try? await StockService.quotes(for: store.codes)) ?? []
+        do {
+            watchQuotes = try await StockService.quotes(for: store.codes)
+            watchError = nil
+        } catch {
+            watchError = FriendlyError.text(error)
+        }
     }
 
     private func percentText(_ value: Double) -> String {
@@ -1262,4 +1287,8 @@ private struct ExpandableText: View {
             .foregroundStyle(Theme.accent)
         }
     }
+}
+
+extension Notification.Name {
+    static let stockRefreshRequested = Notification.Name("gm.stock.refresh")
 }

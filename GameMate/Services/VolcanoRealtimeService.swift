@@ -8,14 +8,26 @@ enum VolcanoConfig {
     static let appIDKey = "volc.appID"
     static let accessTokenKey = "volc.accessToken"
 
+    /// 用户自己填的优先；没填过才用包里预置的。
     static var appID: String? {
-        (bundled?["appid"] ?? KeychainStore.read(appIDKey))?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        normalized(KeychainStore.read(appIDKey)) ?? normalized(bundled?["appid"])
     }
 
     static var accessToken: String? {
-        (bundled?["accessToken"] ?? KeychainStore.read(accessTokenKey))?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        normalized(KeychainStore.read(accessTokenKey)) ?? normalized(bundled?["accessToken"])
+    }
+
+    /// 当前凭证来自哪里，设置页用来提示。
+    static var sourceDescription: String {
+        if normalized(KeychainStore.read(appIDKey)) != nil { return "手动填写" }
+        if normalized(bundled?["appid"]) != nil { return "App 内置" }
+        return "未配置"
+    }
+
+    private static func normalized(_ value: String?) -> String? {
+        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else { return nil }
+        return trimmed
     }
 
     private static var bundled: [String: String]? {
@@ -227,6 +239,8 @@ final class VolcanoRealtimeService {
     }
 
     func interrupt() {
+        suppressAudio = true
+        sentenceAudio.removeAll()
         audio.stopPlayback()
         if phase == .speaking {
             phase = .listening
@@ -263,6 +277,7 @@ final class VolcanoRealtimeService {
                 do {
                     try await socket.send(.data(data))
                 } catch {
+                    if Task.isCancelled { break }
                     self.fail(Self.describe(error, prefix: "发送失败"))
                     break
                 }
@@ -596,18 +611,16 @@ private final class VolcanoAudioIO {
         var inputFormat = input.inputFormat(forBus: 0)
 
         if inputFormat.sampleRate <= 0 || inputFormat.channelCount == 0 {
-            // 蓝牙切换或音频路由刚建立时，输入格式偶尔会是 0
+            // 不要用猜的格式去 installTap：格式和硬件不一致会抛 ObjC 异常。
+            // 先重新激活一次会话再查，仍无效就交给上层延迟重试/报错。
             let session = AVAudioSession.sharedInstance()
-            let rate = session.sampleRate
-            let channels = AVAudioChannelCount(max(1, session.inputNumberOfChannels))
-            guard rate > 0,
-                  let fallback = AVAudioFormat(
-                    standardFormatWithSampleRate: rate,
-                    channels: channels
-                  ) else {
-                throw VolcanoAudioError.badInputFormat
-            }
-            inputFormat = fallback
+            try? session.setActive(false)
+            try? session.setActive(true)
+            inputFormat = input.inputFormat(forBus: 0)
+        }
+
+        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
+            throw VolcanoAudioError.badInputFormat
         }
 
         let outputFormat = AVAudioFormat(

@@ -32,6 +32,7 @@ private struct SelectableTextView: UIViewRepresentable {
         view.isEditable = false
         view.isSelectable = true
         view.backgroundColor = .clear
+        view.textColor = .label
         view.textContainerInset = UIEdgeInsets(top: 12, left: 8, bottom: 24, right: 8)
         view.font = UIFont.preferredFont(forTextStyle: .body)
         view.adjustsFontForContentSizeCategory = true

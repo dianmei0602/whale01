@@ -24,7 +24,6 @@ struct GameMateApp: App {
                 .environment(player)
                 .environment(stock)
                 .environment(assistant)
-                .preferredColorScheme(AppearanceOverride.forced ?? settings.appearance.colorScheme)
                 .tint(Theme.accent)
         }
     }

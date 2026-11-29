@@ -3,6 +3,7 @@ import SwiftUI
 /// 火山端到端实时语音通话：麦克风音频直接进模型，模型直接回语音。
 struct VolcanoCallView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var service = VolcanoRealtimeService()
 
     let onFallback: () -> Void
@@ -113,6 +114,13 @@ struct VolcanoCallView: View {
         }
         .onDisappear {
             service.stop()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // 退到后台就挂断，别让麦克风和实时会话在后台一直开着
+            if phase == .background {
+                service.stop()
+                dismiss()
+            }
         }
     }
 

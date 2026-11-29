@@ -12,11 +12,18 @@ enum KeychainStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: key
         ]
-        SecItemDelete(query as CFDictionary)
+        let updates: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+
+        // 先尝试原地更新；失败再新增。不要先删旧值——新增失败会把用户已有配置丢掉。
+        let updated = SecItemUpdate(query as CFDictionary, updates as CFDictionary)
+        if updated == errSecSuccess { return true }
+        if updated != errSecItemNotFound { return false }
 
         var attributes = query
-        attributes[kSecValueData as String] = data
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        attributes.merge(updates) { _, new in new }
         return SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess
     }
 

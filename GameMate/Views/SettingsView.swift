@@ -102,25 +102,6 @@ struct SettingsView: View {
             }
         }
         .presentationDetents([.large])
-        .onAppear { applyWindowAppearance() }
-        .onChange(of: settings.appearance) { _, _ in applyWindowAppearance() }
-    }
-
-    /// 外观改动直接落到窗口上，设置弹窗和主界面一起变，不依赖 sheet 的 preferredColorScheme
-    private func applyWindowAppearance() {
-        guard AppearanceOverride.forced == nil else { return }
-        let style: UIUserInterfaceStyle
-        switch settings.appearance {
-        case .system: style = .unspecified
-        case .light: style = .light
-        case .dark: style = .dark
-        }
-        for scene in UIApplication.shared.connectedScenes {
-            guard let windowScene = scene as? UIWindowScene else { continue }
-            for window in windowScene.windows {
-                window.overrideUserInterfaceStyle = style
-            }
-        }
     }
 
     // MARK: - 外观
@@ -380,7 +361,7 @@ struct SettingsView: View {
                 sectionLabel(
                     "火山实时语音",
                     icon: "bolt.horizontal.circle",
-                    summary: volcanoSaved ? "已配置" : "未配置"
+                    summary: VolcanoConfig.isConfigured ? VolcanoConfig.sourceDescription : "未配置"
                 )
             }
             .onAppear { loadVolcano() }
@@ -639,9 +620,10 @@ struct SettingsView: View {
 
     private func clearVolcano() {
         VolcanoConfig.clear()
-        volcanoAppID = ""
         volcanoToken = ""
-        volcanoMessage = "已清除，语音通话回到原来的识别 + 朗读"
+        volcanoMessage = VolcanoConfig.isConfigured
+            ? "已清除手动填写，当前改用 App 内置凭证"
+            : "已清除，语音通话回到原来的识别 + 朗读"
         loadVolcano()
     }
 

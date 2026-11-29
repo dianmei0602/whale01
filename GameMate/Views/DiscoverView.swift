@@ -94,6 +94,10 @@ struct DiscoverView: View {
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {
+                if source == .stock {
+                    NotificationCenter.default.post(name: .stockRefreshRequested, object: nil)
+                    return
+                }
                 await loadCurrent(force: true)
             }
             .task {

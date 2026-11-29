@@ -1,5 +1,6 @@
 import SwiftUI
 import Foundation
+import UIKit
 
 struct RootView: View {
     @State private var router = AppRouter.shared
@@ -36,6 +37,8 @@ struct RootView: View {
         .toolbarBackground(Theme.card, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .tint(Theme.accent)
+        .onAppear { applyWindowAppearance() }
+        .onChange(of: settings.appearance) { _, _ in applyWindowAppearance() }
         .sensoryFeedback(.selection, trigger: router.tab)
         .task {
             routePendingCommand()
@@ -52,6 +55,23 @@ struct RootView: View {
             Task {
                 await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
                 await assistant.deliverBriefIfDue(todos: todos, diary: diary, settings: settings)
+            }
+        }
+    }
+
+    /// 外观只在一个地方落到窗口上，避免 root 的 preferredColorScheme 和 sheet 各自重建
+    private func applyWindowAppearance() {
+        let mode = AppearanceOverride.forced ?? settings.appearance.colorScheme
+        let style: UIUserInterfaceStyle
+        switch mode {
+        case .light?: style = .light
+        case .dark?: style = .dark
+        default: style = .unspecified
+        }
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                window.overrideUserInterfaceStyle = style
             }
         }
     }
