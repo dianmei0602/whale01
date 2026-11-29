@@ -514,14 +514,9 @@ final class VolcanoRealtimeService {
 
 private final class VolcanoAudioIO {
     private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
-    private let playbackFormat = AVAudioFormat(
-        standardFormatWithSampleRate: 24000,
-        channels: 1
-    )!
+    private let pcmPlayer = VolcanoPCMPlayer()
     private var capture: VolcanoAudioCapture?
     private var prepared = false
-    private var connected = false
     private var capturing = false
 
     var onChunk: ((Data) -> Void)?
@@ -536,15 +531,6 @@ private final class VolcanoAudioIO {
             options: [.defaultToSpeaker, .allowBluetooth]
         )
         try session.setActive(true)
-
-        if player.engine == nil {
-            engine.attach(player)
-        }
-        if !connected {
-            engine.connect(player, to: engine.mainMixerNode, format: playbackFormat)
-            connected = true
-        }
-        engine.prepare()
         prepared = true
     }
 
@@ -554,8 +540,7 @@ private final class VolcanoAudioIO {
         var inputFormat = input.inputFormat(forBus: 0)
 
         if inputFormat.sampleRate <= 0 || inputFormat.channelCount == 0 {
-            // 蓝牙切换或音频路由刚建立时，输入格式偶尔会是 0；
-            // 用当前会话的采样率/声道数补一个标准 PCM 格式。
+            // 蓝牙切换或音频路由刚建立时，输入格式偶尔会是 0
             let session = AVAudioSession.sharedInstance()
             let rate = session.sampleRate
             let channels = AVAudioChannelCount(max(1, session.inputNumberOfChannels))
@@ -600,38 +585,14 @@ private final class VolcanoAudioIO {
             throw error
         }
         capturing = true
-        player.play()
     }
 
     func enqueue(_ pcm: Data) {
-        guard pcm.count >= 2 else { return }
-        let frames = pcm.count / 2
-        guard let buffer = AVAudioPCMBuffer(
-            pcmFormat: playbackFormat,
-            frameCapacity: AVAudioFrameCount(frames)
-        ) else { return }
-
-        buffer.frameLength = AVAudioFrameCount(frames)
-        guard let channel = buffer.floatChannelData?[0] else { return }
-        pcm.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress?.assumingMemoryBound(to: Int16.self) else { return }
-            for index in 0..<frames {
-                channel[index] = Float(base[index]) / 32_768.0
-            }
-        }
-
-        if !engine.isRunning {
-            try? engine.start()
-        }
-        player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
-        if !player.isPlaying {
-            player.play()
-        }
+        pcmPlayer.enqueue(pcm)
     }
 
     func stopPlayback() {
-        player.stop()
-        player.play()
+        pcmPlayer.stop()
     }
 
     func stop() {
@@ -640,12 +601,83 @@ private final class VolcanoAudioIO {
             capturing = false
         }
         capture = nil
-        player.stop()
+        pcmPlayer.stop()
         if engine.isRunning {
             engine.stop()
         }
         prepared = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
+/// 把服务端 24k s16le PCM 加上 WAV 头，用 AVAudioPlayer 顺序播放。
+@MainActor
+private final class VolcanoPCMPlayer: NSObject, AVAudioPlayerDelegate {
+    private var player: AVAudioPlayer?
+    private var queue: [Data] = []
+
+    func enqueue(_ pcm: Data) {
+        guard !pcm.isEmpty else { return }
+        queue.append(pcm)
+        playNextIfIdle()
+    }
+
+    func stop() {
+        queue.removeAll()
+        player?.stop()
+        player = nil
+    }
+
+    private func playNextIfIdle() {
+        guard player == nil, !queue.isEmpty else { return }
+        let pcm = queue.removeFirst()
+        guard let wav = Self.wavData(pcm),
+              let player = try? AVAudioPlayer(data: wav) else {
+            playNextIfIdle()
+            return
+        }
+        player.delegate = self
+        self.player = player
+        player.play()
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in
+            self.player = nil
+            self.playNextIfIdle()
+        }
+    }
+
+    private static func wavData(_ pcm: Data) -> Data? {
+        guard pcm.count >= 2 else { return nil }
+        let sampleRate: UInt32 = 24000
+        let channels: UInt16 = 1
+        let bits: UInt16 = 16
+        let dataSize = UInt32(pcm.count)
+        let byteRate = sampleRate * UInt32(channels) * UInt32(bits / 8)
+        let blockAlign = channels * (bits / 8)
+
+        var data = Data()
+        data.append(contentsOf: Array("RIFF".utf8))
+        appendLE(36 + dataSize, to: &data)
+        data.append(contentsOf: Array("WAVE".utf8))
+        data.append(contentsOf: Array("fmt ".utf8))
+        appendLE(UInt32(16), to: &data)
+        appendLE(UInt16(1), to: &data)
+        appendLE(channels, to: &data)
+        appendLE(sampleRate, to: &data)
+        appendLE(byteRate, to: &data)
+        appendLE(blockAlign, to: &data)
+        appendLE(bits, to: &data)
+        data.append(contentsOf: Array("data".utf8))
+        appendLE(dataSize, to: &data)
+        data.append(pcm)
+        return data
+    }
+
+    private static func appendLE<T: FixedWidthInteger>(_ value: T, to data: inout Data) {
+        var little = value.littleEndian
+        withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
     }
 }
 
