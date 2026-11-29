@@ -12,7 +12,7 @@ enum Space {
 
 extension Font {
     /// 全部走系统文本样式，跟随 iOS 设置里的「文字大小」
-    static let gmDisplay = Font.system(.largeTitle).weight(.bold)
+    static let gmDisplay = Font.system(size: 36, weight: .bold)
     static let gmTitle = Font.system(.title2).weight(.semibold)
     static let gmSection = Font.system(.headline)
     static let gmBody = Font.system(.body)
