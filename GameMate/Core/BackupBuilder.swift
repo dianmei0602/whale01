@@ -1,17 +1,40 @@
 import Foundation
 import SwiftUI
 
-/// 把本机数据打成一份 JSON，方便换机或留底
+/// 把本机数据打成一份 JSON，方便换机或留底；也负责从备份恢复。
 enum BackupBuilder {
+    struct ImportResult {
+        let todos: Int
+        let diaries: Int
+        let images: Int
+    }
+
+    enum ImportError: LocalizedError {
+        case unreadable
+        case tooLarge
+        case invalid(String)
+        case unsupportedVersion(Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .unreadable: return "备份文件打不开"
+            case .tooLarge: return "备份文件太大，超过 300 MB"
+            case .invalid(let detail): return "备份内容不完整：\(detail)"
+            case .unsupportedVersion(let version): return "备份版本 \(version) 太新，当前 App 读不了"
+            }
+        }
+    }
+
     @MainActor
     static func makeFile(todos: [TodoItem], diary: [DiaryEntry]) -> URL? {
         var root: [String: Any] = [:]
-        root["version"] = 1
+        root["version"] = 2
         root["exportedAt"] = ISO8601DateFormatter().string(from: Date())
         root["todos"] = jsonObject(todos)
         root["diary"] = jsonObject(diary)
         root["memory"] = jsonObject(AssistantMemory.load())
         root["conversations"] = conversations()
+        root["images"] = diaryImages(diary)
 
         guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys]) else {
             return nil
@@ -29,6 +52,74 @@ enum BackupBuilder {
         } catch {
             return nil
         }
+    }
+
+    /// 合并恢复：只追加本地没有的 id，不覆盖现有数据。
+    @MainActor
+    static func restore(from url: URL, todos store: TodoStore, diary diaryStore: DiaryStore) throws -> ImportResult {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+           size > 300 * 1024 * 1024 {
+            throw ImportError.tooLarge
+        }
+
+        guard let data = try? Data(contentsOf: url) else {
+            throw ImportError.unreadable
+        }
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw ImportError.invalid("不是 GameMate 备份文件")
+        }
+
+        let version = root["version"] as? Int ?? 1
+        guard version <= 2 else {
+            throw ImportError.unsupportedVersion(version)
+        }
+
+        let todoItems: [TodoItem]
+        do {
+            todoItems = try decode([TodoItem].self, from: root["todos"]) ?? []
+        } catch {
+            throw ImportError.invalid("待办数据格式不对")
+        }
+
+        let diaryEntries: [DiaryEntry]
+        do {
+            diaryEntries = try decode([DiaryEntry].self, from: root["diary"]) ?? []
+        } catch {
+            throw ImportError.invalid("日记数据格式不对")
+        }
+
+        let restoredImages = restoreImages(root["images"] as? [String: String] ?? [:])
+        let addedTodos = store.restore(todoItems)
+        let addedDiaries = diaryStore.restore(diaryEntries)
+        return ImportResult(todos: addedTodos, diaries: addedDiaries, images: restoredImages)
+    }
+
+    private static func decode<T: Decodable>(_ type: T.Type, from object: Any?) throws -> T? {
+        guard let object else { return nil }
+        let data = try JSONSerialization.data(withJSONObject: object)
+        return try JSONDecoder().decode(type, from: data)
+    }
+
+    private static func diaryImages(_ entries: [DiaryEntry]) -> [String: String] {
+        var output: [String: String] = [:]
+        for name in Set(entries.flatMap(\.images)) {
+            guard let data = try? Data(contentsOf: DiaryImageStore.url(for: name)) else { continue }
+            output[name] = data.base64EncodedString()
+        }
+        return output
+    }
+
+    private static func restoreImages(_ images: [String: String]) -> Int {
+        var count = 0
+        for (name, base64) in images {
+            guard let data = Data(base64Encoded: base64),
+                  DiaryImageStore.restore(data, name: name) else { continue }
+            count += 1
+        }
+        return count
     }
 
     private static func jsonObject<T: Encodable>(_ value: T) -> Any {

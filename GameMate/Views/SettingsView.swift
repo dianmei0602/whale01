@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// 设置：系统 insetGrouped 卡片，默认全部收起，只露一行摘要
 struct SettingsView: View {
@@ -51,6 +52,8 @@ struct SettingsView: View {
     @State private var iflytekMessage: String?
     @State private var speech = SpeechSpeaker()
     @State private var backupURL: URL?
+    @State private var importingBackup = false
+    @State private var backupMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -102,6 +105,19 @@ struct SettingsView: View {
             }
         }
         .presentationDetents([.large])
+        .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url):
+                do {
+                    let restored = try BackupBuilder.restore(from: url, todos: todos, diary: diary)
+                    backupMessage = "已恢复 \(restored.diaries) 篇日记、\(restored.todos) 条待办、\(restored.images) 张图片"
+                } catch {
+                    backupMessage = FriendlyError.text(error)
+                }
+            case .failure(let error):
+                backupMessage = FriendlyError.text(error)
+            }
+        }
     }
 
     // MARK: - 外观
@@ -416,6 +432,7 @@ struct SettingsView: View {
                         settings.save()
                         results = []
                         query = ""
+                        hideKeyboard()
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 1) {
@@ -437,7 +454,7 @@ struct SettingsView: View {
 
                 Toggle("启动时尝试获取定位", isOn: settings.binding(\.useCurrentLocation))
             } label: {
-                sectionLabel("位置", icon: "location", summary: settings.place.name)
+                sectionLabel("位置", icon: "location", summary: settings.place.isSet ? settings.place.name : "未选择")
             }
         }
     }
@@ -449,6 +466,7 @@ struct SettingsView: View {
             DisclosureGroup(isExpanded: $showData) {
                 Button {
                     backupURL = BackupBuilder.makeFile(todos: todos.items, diary: diary.entries)
+                    backupMessage = backupURL == nil ? "备份生成失败，稍后再试" : nil
                 } label: {
                     Label("生成备份文件", systemImage: "externaldrive")
                 }
@@ -457,6 +475,19 @@ struct SettingsView: View {
                     ShareLink(item: backupURL) {
                         Label("分享备份文件", systemImage: "square.and.arrow.up")
                     }
+                }
+
+                Button {
+                    backupMessage = nil
+                    importingBackup = true
+                } label: {
+                    Label("从备份恢复", systemImage: "arrow.down.doc")
+                }
+
+                if let backupMessage {
+                    Text(backupMessage)
+                        .font(.caption)
+                        .foregroundStyle(Theme.secondaryText)
                 }
 
                 Text("对话会发给 DeepSeek，联网搜索会发给 Tavily，朗读文字会发给讯飞。其余数据只留在本机。")
@@ -683,10 +714,15 @@ struct SettingsView: View {
     private func searchCity() async {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        hideKeyboard()
         searching = true
         searchError = nil
         do {
-            results = try await WeatherService.geocode(query: text)
+            let hits = try await WeatherService.geocode(query: text)
+            results = hits
+            if hits.isEmpty {
+                searchError = "没有找到「\(text)」，换个写法再试"
+            }
         } catch {
             results = []
             searchError = FriendlyError.text(error)

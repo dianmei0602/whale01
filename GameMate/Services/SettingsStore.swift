@@ -10,6 +10,12 @@ struct Place: Codable, Hashable, Identifiable {
     var id: String { "\(name)|\(latitude)|\(longitude)" }
 
     static let shanghai = Place(name: "上海", latitude: 31.2304, longitude: 121.4737)
+    static let empty = Place(name: "", latitude: 0, longitude: 0)
+
+    var isSet: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !(latitude == 0 && longitude == 0)
+    }
 }
 
 struct RegionOption: Identifiable, Hashable {
@@ -104,9 +110,16 @@ final class SettingsStore {
         let defaults = UserDefaults.standard
         if let data = defaults.data(forKey: Keys.place),
            let decoded = try? JSONDecoder().decode(Place.self, from: data) {
-            place = decoded
+            // 老版本默认给的是上海；坐标完全一致说明用户没选过，按未设置处理
+            if decoded.latitude == Place.shanghai.latitude,
+               decoded.longitude == Place.shanghai.longitude,
+               decoded.name == Place.shanghai.name {
+                place = .empty
+            } else {
+                place = decoded
+            }
         } else {
-            place = .shanghai
+            place = .empty
         }
         useCurrentLocation = defaults.bool(forKey: Keys.useLocation)
         appStoreRegion = defaults.string(forKey: Keys.appStoreRegion) ?? "cn"

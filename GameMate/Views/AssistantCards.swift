@@ -206,19 +206,16 @@ struct WeatherCardView: View {
                     .fill(Theme.stroke.opacity(0.4))
                     .frame(height: 1)
 
-                HStack(spacing: Space.s) {
-                    if let aqi = card.aqi {
-                        Label("AQI \(aqi) \(card.aqiLevel ?? "")", systemImage: "leaf.fill")
-                            .foregroundStyle(aqiColor(aqi))
-                            .lineLimit(1)
+                // 窄屏用竖排，避免 AQI 和风力挤在一起
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.s) {
+                        airLabel
+                        Spacer(minLength: Space.s)
+                        windLabel
                     }
-
-                    Spacer(minLength: Space.s)
-
-                    if let force = card.windForce {
-                        Label(windText(force), systemImage: "wind")
-                            .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 4) {
+                        airLabel
+                        windLabel
                     }
                 }
                 .font(.caption2)
@@ -238,6 +235,25 @@ struct WeatherCardView: View {
 
     private var hasDetails: Bool {
         card.aqi != nil || card.windForce != nil
+    }
+
+    @ViewBuilder
+    private var airLabel: some View {
+        if let aqi = card.aqi {
+            let level = card.aqiLevel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            Label(level.isEmpty ? "AQI \(aqi)" : "AQI \(aqi) \(level)", systemImage: "leaf.fill")
+                .foregroundStyle(aqiColor(aqi))
+                .lineLimit(1)
+        }
+    }
+
+    @ViewBuilder
+    private var windLabel: some View {
+        if let force = card.windForce {
+            Label(windText(force), systemImage: "wind")
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+        }
     }
 
     private func windText(_ force: Int) -> String {

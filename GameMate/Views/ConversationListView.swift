@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 对话记录：大标题、搜索、按天分组，和演示的第三屏一致
+/// 对话历史：大标题、搜索、按天分组，和演示的第三屏一致
 struct ConversationListView: View {
     @Environment(\.dismiss) private var dismiss
 

@@ -5,6 +5,8 @@ import Observation
 @Observable
 final class DiaryStore {
     private(set) var entries: [DiaryEntry] = []
+    /// 本地文件解析失败时给界面看
+    private(set) var loadError: String?
 
     private let fileURL: URL
 
@@ -62,7 +64,32 @@ final class DiaryStore {
             entries = try JSONDecoder().decode([DiaryEntry].self, from: data)
         } catch {
             AppLog.error("日记读取失败：\(error.localizedDescription)")
+            loadError = "日记数据读取失败，原文件已另存备份；继续写会写入新文件。"
+            preserveCorruptFile()
         }
+    }
+
+    private func preserveCorruptFile() {
+        let stamp = Int(Date().timeIntervalSince1970)
+        let copy = fileURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("diary.corrupt-\(stamp).json")
+        try? FileManager.default.copyItem(at: fileURL, to: copy)
+    }
+
+    func dismissLoadError() {
+        loadError = nil
+    }
+
+    /// 从备份恢复；按 id 去重，返回新增条数
+    @discardableResult
+    func restore(_ incoming: [DiaryEntry]) -> Int {
+        let existing = Set(entries.map(\.id))
+        let newEntries = incoming.filter { !existing.contains($0.id) }
+        guard !newEntries.isEmpty else { return 0 }
+        entries.append(contentsOf: newEntries)
+        save()
+        return newEntries.count
     }
 
     private func save() {

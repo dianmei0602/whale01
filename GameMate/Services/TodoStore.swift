@@ -5,6 +5,8 @@ import Observation
 @Observable
 final class TodoStore {
     private(set) var items: [TodoItem] = []
+    /// 本地文件解析失败时给界面看；只写日志会让用户以为数据凭空没了
+    private(set) var loadError: String?
 
     private let fileURL: URL
 
@@ -115,7 +117,32 @@ final class TodoStore {
             items = try JSONDecoder().decode([TodoItem].self, from: data)
         } catch {
             AppLog.error("待办读取失败：\(error.localizedDescription)")
+            loadError = "待办数据读取失败，原文件已另存备份；继续添加会写入新文件。"
+            preserveCorruptFile()
         }
+    }
+
+    private func preserveCorruptFile() {
+        let stamp = Int(Date().timeIntervalSince1970)
+        let copy = fileURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("todos.corrupt-\(stamp).json")
+        try? FileManager.default.copyItem(at: fileURL, to: copy)
+    }
+
+    func dismissLoadError() {
+        loadError = nil
+    }
+
+    /// 从备份恢复；按 id 去重，返回新增条数
+    @discardableResult
+    func restore(_ incoming: [TodoItem]) -> Int {
+        let existing = Set(items.map(\.id))
+        let newItems = incoming.filter { !existing.contains($0.id) }
+        guard !newItems.isEmpty else { return 0 }
+        items.append(contentsOf: newItems)
+        save()
+        return newItems.count
     }
 
     private func save() {

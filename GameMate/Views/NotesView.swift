@@ -72,6 +72,13 @@ struct NotesView: View {
                 LazyVStack(alignment: .leading, spacing: Space.m) {
                     header
 
+                    if let error = todos.loadError {
+                        loadErrorBanner(error) { todos.dismissLoadError() }
+                    }
+                    if let error = diary.loadError {
+                        loadErrorBanner(error) { diary.dismissLoadError() }
+                    }
+
                     if !todos.items.isEmpty {
                         summaryCard
                     }
@@ -576,4 +583,23 @@ struct NotesView: View {
         draft = ""
         inputFocused = false
     }
+
+    private func loadErrorBanner(_ message: String, dismiss: @escaping () -> Void) -> some View {
+        HStack(alignment: .top, spacing: Space.s) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.gmMeta)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button("知道了", action: dismiss)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+        }
+        .padding(Space.m)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
 }

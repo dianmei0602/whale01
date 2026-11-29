@@ -291,29 +291,35 @@ final class VolcanoRealtimeService {
     }
 
     private func startReceiveLoop() {
-        receiveTask = Task { [weak self] in
+        guard let socket = socket else { return }
+        // 收包和拆帧放到后台，避免实时语音的二进制帧在主线程排队卡界面
+        receiveTask = Task.detached(priority: .userInitiated) { [weak self, socket] in
             while !Task.isCancelled {
-                guard let self, let socket = self.socket else { break }
                 do {
                     let message = try await socket.receive()
+                    let data: Data?
                     switch message {
-                    case .data(let data):
-                        self.handle(data)
+                    case .data(let value):
+                        data = value
                     case .string(let text):
-                        if let data = text.data(using: .utf8) {
-                            self.handle(data)
-                        }
+                        data = text.data(using: .utf8)
                     @unknown default:
-                        break
+                        data = nil
                     }
+                    guard let data, let frame = VolcanoProtocol.parse(data) else { continue }
+                    await self?.handle(frame)
                 } catch {
                     if !Task.isCancelled {
-                        self.fail(Self.describe(error, prefix: "连接断开"))
+                        await self?.handleReceiveFailure(error)
                     }
                     break
                 }
             }
         }
+    }
+
+    private func handleReceiveFailure(_ error: Error) {
+        fail(Self.describe(error, prefix: "连接断开"))
     }
 
     private func enqueue(_ data: Data) {
@@ -334,9 +340,7 @@ final class VolcanoRealtimeService {
         enqueue(VolcanoProtocol.audio(payload, sessionID: sessionID))
     }
 
-    private func handle(_ data: Data) {
-        guard let frame = VolcanoProtocol.parse(data) else { return }
-
+    private func handle(_ frame: VolcanoFrame) {
         if frame.messageType == 0b1111 {
             let message = VolcanoProtocol.json(frame.payload)
                 .flatMap { $0["error"] as? String }

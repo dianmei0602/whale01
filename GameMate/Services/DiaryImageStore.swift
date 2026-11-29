@@ -28,6 +28,18 @@ enum DiaryImageStore {
         }
     }
 
+    /// 从备份恢复；只接受纯文件名，挡住路径穿越
+    static func restore(_ data: Data, name: String) -> Bool {
+        let safe = (name as NSString).lastPathComponent
+        guard !safe.isEmpty, safe == name, !safe.hasPrefix(".") else { return false }
+        do {
+            try data.write(to: url(for: safe), options: .atomic)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     static func delete(_ name: String) {
         try? FileManager.default.removeItem(at: url(for: name))
     }

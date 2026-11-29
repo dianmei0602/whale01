@@ -1,6 +1,6 @@
 import Foundation
 
-struct VolcanoFrame {
+struct VolcanoFrame: Sendable {
     let messageType: UInt8
     let event: Int?
     let sessionID: String?

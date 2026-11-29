@@ -159,14 +159,20 @@ struct DashboardView: View {
 
     private var weatherCard: some View {
         Button {
-            if weather.snapshot != nil { sheet = .weather }
+            if weather.snapshot != nil {
+                sheet = .weather
+            } else if !settings.place.isSet {
+                sheet = .settings
+            }
         } label: {
             HStack(alignment: .center, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 5) {
                         Image(systemName: "location.fill")
                             .font(.system(size: 10))
-                        Text(weather.placeName.isEmpty ? settings.place.name : weather.placeName)
+                        Text(weather.placeName.isEmpty
+                             ? (settings.place.isSet ? settings.place.name : "未设置城市")
+                             : weather.placeName)
                             .font(.gmMeta.weight(.semibold))
                     }
                     .foregroundStyle(.white.opacity(0.85))
@@ -196,7 +202,9 @@ struct DashboardView: View {
                             .tint(.white)
                             .padding(.vertical, Space.s)
                     } else {
-                        Text(weather.errorMessage ?? "天气加载失败")
+                        Text(settings.place.isSet
+                             ? (weather.errorMessage ?? "天气加载失败")
+                             : "还没设置城市，点这里去设置")
                             .font(.gmMeta)
                             .foregroundStyle(.white.opacity(0.9))
                     }

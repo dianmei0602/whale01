@@ -112,8 +112,8 @@ struct DiaryPreviewView: View {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
-                        .frame(minHeight: 140)
                         .frame(maxWidth: .infinity)
+                        .frame(height: 140)
                         .clipped()
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }

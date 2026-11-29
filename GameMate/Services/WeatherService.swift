@@ -222,6 +222,13 @@ final class WeatherViewModel {
     private var lastPlace: Place?
 
     func load(place: Place) async {
+        guard place.isSet else {
+            lastPlace = place
+            snapshot = nil
+            isLoading = false
+            errorMessage = "还没设置城市，去设置里选一个常驻城市"
+            return
+        }
         lastPlace = place
         await load(latitude: place.latitude, longitude: place.longitude, placeName: place.name)
     }

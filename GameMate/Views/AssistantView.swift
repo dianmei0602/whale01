@@ -124,7 +124,7 @@ struct AssistantView: View {
                 Button {
                     showHistory = true
                 } label: {
-                    Label("对话记录", systemImage: "clock.arrow.circlepath")
+                    Label("对话历史", systemImage: "clock.arrow.circlepath")
                 }
                 Button {
                     model.startNewConversation()

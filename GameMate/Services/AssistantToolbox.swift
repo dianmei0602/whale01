@@ -221,6 +221,10 @@ enum AssistantToolbox {
             }
         }
 
+        guard place.isSet else {
+            return json(["error": "还没有设置城市，请先让用户在设置里选择常驻城市"])
+        }
+
         do {
             let snapshot = try await WeatherService.fetchMain(latitude: place.latitude, longitude: place.longitude)
 
