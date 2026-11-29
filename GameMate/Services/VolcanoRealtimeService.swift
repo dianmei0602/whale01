@@ -302,7 +302,16 @@ final class VolcanoRealtimeService {
 
     private func sendAudio(_ data: Data) {
         guard sessionStarted, !data.isEmpty else { return }
-        enqueue(VolcanoProtocol.audio(data, sessionID: sessionID))
+
+        // 半双工：它说话时不要把麦克风送上去，否则扬声器的声音会被
+        // 服务端 ASR 当成用户插话，导致自己的回答被切断后重新生成。
+        let payload: Data
+        if phase == .speaking {
+            payload = Data(repeating: 0, count: data.count)
+        } else {
+            payload = data
+        }
+        enqueue(VolcanoProtocol.audio(payload, sessionID: sessionID))
     }
 
     private func handle(_ data: Data) {
@@ -426,6 +435,7 @@ final class VolcanoRealtimeService {
                 "dialog_id": "",
                 "extra": [
                     "model": "1.2.1.1",
+                    "input_mod": "keep_alive",
                     "enable_volc_websearch": false,
                     "enable_music": false,
                     "enable_loudness_norm": false,
@@ -570,10 +580,13 @@ private final class VolcanoAudioIO {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(
             .playAndRecord,
-            mode: .voiceChat,
+            mode: .default,
             options: [.defaultToSpeaker, .allowBluetooth]
         )
         try session.setActive(true)
+        if session.currentRoute.outputs.contains(where: { $0.portType == .builtInReceiver }) {
+            try? session.overrideOutputAudioPort(.speaker)
+        }
         prepared = true
     }
 
@@ -687,6 +700,7 @@ private final class VolcanoPCMPlayer: NSObject, AVAudioPlayerDelegate {
             return
         }
         player.delegate = self
+        player.volume = 1.0
         self.player = player
         player.play()
     }
