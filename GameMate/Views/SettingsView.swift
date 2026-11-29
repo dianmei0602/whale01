@@ -59,6 +59,7 @@ struct SettingsView: View {
                 reminderSection
                 assistantSection
                 voiceSection
+                volcanoSection
                 placeSection
                 dataSection
             }
@@ -323,41 +324,49 @@ struct SettingsView: View {
                     Text("配置讯飞语音")
                 }
                 .onAppear { loadIFlytek() }
-
-                DisclosureGroup(isExpanded: $showVolcano) {
-                    fieldRow("APP ID", text: $volcanoAppID, secure: false, placeholder: "控制台 APP ID")
-                    fieldRow("Access Token", text: $volcanoToken, secure: true, placeholder: volcanoSaved ? "已保存" : "控制台 Access Token")
-
-                    HStack(spacing: Space.m) {
-                        Button("保存") { saveVolcano() }
-                            .disabled(volcanoAppID.trimmingCharacters(in: .whitespaces).isEmpty
-                                || volcanoToken.trimmingCharacters(in: .whitespaces).isEmpty)
-                        if volcanoSaved {
-                            Button("清除", role: .destructive) { clearVolcano() }
-                        }
-                        Button(volcanoTesting ? "测试中…" : "测试连接") {
-                            Task { await testVolcano() }
-                        }
-                        .disabled(volcanoTesting)
-                        Spacer()
-                    }
-
-                    if let volcanoMessage {
-                        Text(volcanoMessage)
-                            .font(.caption)
-                            .foregroundStyle(Theme.accentAlt)
-                    }
-
-                    Text("填好后「语音通话」走火山端到端实时语音；没填时仍用讯飞识别和朗读。")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.tertiaryText)
-                } label: {
-                    Text("配置火山实时语音")
-                }
-                .onAppear { loadVolcano() }
             } label: {
-                sectionLabel("语音", icon: "waveform", summary: VolcanoConfig.isConfigured ? "火山实时" : (iflytekSaved ? iflytekVoice : "系统朗读"))
+                sectionLabel("语音", icon: "waveform", summary: iflytekSaved ? iflytekVoice : "系统朗读")
             }
+        }
+    }
+
+    // MARK: - 火山实时语音
+
+    private var volcanoSection: some View {
+        Section {
+            DisclosureGroup(isExpanded: $showVolcano) {
+                fieldRow("APP ID", text: $volcanoAppID, secure: false, placeholder: "控制台 APP ID")
+                fieldRow("Access Token", text: $volcanoToken, secure: true, placeholder: volcanoSaved ? "已保存" : "控制台 Access Token")
+
+                HStack(spacing: Space.m) {
+                    Button("保存") { saveVolcano() }
+                    if volcanoSaved {
+                        Button("清除", role: .destructive) { clearVolcano() }
+                    }
+                    Button(volcanoTesting ? "测试中…" : "测试连接") {
+                        Task { await testVolcano() }
+                    }
+                    .disabled(volcanoTesting)
+                    Spacer()
+                }
+
+                if let volcanoMessage {
+                    Text(volcanoMessage)
+                        .font(.caption)
+                        .foregroundStyle(Theme.accentAlt)
+                }
+
+                Text("填好后「语音通话」走火山端到端实时语音；也可以由 Codemagic 在构建时注入。")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.tertiaryText)
+            } label: {
+                sectionLabel(
+                    "火山实时语音",
+                    icon: "bolt.horizontal.circle",
+                    summary: volcanoSaved ? "已配置" : "未配置"
+                )
+            }
+            .onAppear { loadVolcano() }
         }
     }
 
@@ -596,10 +605,19 @@ struct SettingsView: View {
     }
 
     private func saveVolcano() {
-        let saved = VolcanoConfig.save(appID: volcanoAppID, accessToken: volcanoToken)
+        let id = volcanoAppID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = volcanoToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, !token.isEmpty else {
+            volcanoMessage = "APP ID 和 Access Token 都要填"
+            return
+        }
+
+        let saved = VolcanoConfig.save(appID: id, accessToken: token)
         volcanoToken = ""
         loadVolcano()
-        volcanoMessage = saved ? "已保存，语音通话会优先用火山实时语音" : "保存失败，检查 Keychain 权限"
+        volcanoMessage = saved
+            ? "已保存，语音通话会优先用火山实时语音"
+            : "保存失败，可能是 Keychain 不可用；可以用构建注入"
     }
 
     private func clearVolcano() {

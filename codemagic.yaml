@@ -52,6 +52,28 @@ workflows:
           PLIST
           echo "讯飞配置已写入"
 
+      # 火山实时语音也由 CI 注入；变量不落到仓库
+      - name: 注入火山实时语音配置
+        script: |
+          set -e
+          if [ -z "$VOLC_APP_ID" ] || [ -z "$VOLC_ACCESS_TOKEN" ]; then
+            echo "缺少火山变量，通话页会退回原来的识别 + 朗读"
+            rm -f GameMate/Resources/VolcanoConfig.plist
+            exit 0
+          fi
+          cat > GameMate/Resources/VolcanoConfig.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>appid</key>
+            <string>${VOLC_APP_ID}</string>
+            <key>accessToken</key>
+            <string>${VOLC_ACCESS_TOKEN}</string>
+          </dict>
+          </plist>
+          PLIST
+          echo "火山实时语音配置已写入"
 
       - name: 构建真机 Release 包（不签名）
         script: |

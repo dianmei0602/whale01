@@ -9,11 +9,26 @@ enum VolcanoConfig {
     static let accessTokenKey = "volc.accessToken"
 
     static var appID: String? {
-        KeychainStore.read(appIDKey)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        (KeychainStore.read(appIDKey) ?? bundled?["appid"])?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static var accessToken: String? {
-        KeychainStore.read(accessTokenKey)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        (KeychainStore.read(accessTokenKey) ?? bundled?["accessToken"])?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static var bundled: [String: String]? {
+        guard let url = Bundle.main.url(forResource: "VolcanoConfig", withExtension: "plist"),
+              let data = try? Data(contentsOf: url),
+              let plist = try? PropertyListSerialization.propertyList(
+                from: data,
+                options: [],
+                format: nil
+              ) as? [String: String] else {
+            return nil
+        }
+        return plist
     }
 
     static var isConfigured: Bool {

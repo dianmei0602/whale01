@@ -17,3 +17,4 @@ xcuserdata/
 
 # 讯飞密钥由 CI 注入，不进仓库
 GameMate/Resources/IFlytekConfig.plist
+GameMate/Resources/VolcanoConfig.plist
