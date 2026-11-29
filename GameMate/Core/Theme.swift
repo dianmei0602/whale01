@@ -82,44 +82,41 @@ enum Theme {
         UIColor(red: 0.859, green: 0.639, blue: 0.318, alpha: 1)
     )
 
-    /// #EDF2F6 / #08131C
+    /// #EDF2F6 / #000000：深色走 iOS 经典黑
     static let bg = dynamic(
         UIColor(red: 0.929, green: 0.949, blue: 0.965, alpha: 1),
-        UIColor(red: 0.031, green: 0.075, blue: 0.110, alpha: 1)
+        UIColor(red: 0, green: 0, blue: 0, alpha: 1)
     )
-    /// #FFFFFF / #10222F
+    /// #FFFFFF / #1C1C1E
     static let card = dynamic(
         .white,
-        UIColor(red: 0.063, green: 0.133, blue: 0.184, alpha: 1)
+        UIColor(red: 0.110, green: 0.110, blue: 0.118, alpha: 1)
     )
-    /// #E7EDF2 / #162C3B
+    /// #E7EDF2 / #2C2C2E
     static let cardHigh = dynamic(
         UIColor(red: 0.906, green: 0.929, blue: 0.949, alpha: 1),
-        UIColor(red: 0.086, green: 0.173, blue: 0.231, alpha: 1)
+        UIColor(red: 0.173, green: 0.173, blue: 0.180, alpha: 1)
     )
     static let stroke = dynamic(
         UIColor(red: 0.090, green: 0.176, blue: 0.235, alpha: 0.18),
-        UIColor(red: 0.470, green: 0.630, blue: 0.730, alpha: 0.24)
+        UIColor(red: 1, green: 1, blue: 1, alpha: 0.14)
     )
 
-    /// 卡片正文 #0B1A24 / #E8F1F6
+    /// 卡片正文 #0B1A24 / #FFFFFF
     static let textPrimary = dynamic(
         UIColor(red: 0.043, green: 0.102, blue: 0.141, alpha: 1),
-        UIColor(red: 0.910, green: 0.945, blue: 0.965, alpha: 1)
+        UIColor(red: 1, green: 1, blue: 1, alpha: 1)
     )
     /// 次要说明
     static let secondaryText = dynamic(
         UIColor(red: 0.090, green: 0.176, blue: 0.235, alpha: 0.60),
-        UIColor(red: 0.808, green: 0.886, blue: 0.933, alpha: 0.58)
+        UIColor(red: 0.922, green: 0.922, blue: 0.961, alpha: 0.60)
     )
     /// 时间戳之类的弱信息
     static let tertiaryText = dynamic(
         UIColor(red: 0.090, green: 0.176, blue: 0.235, alpha: 0.32),
-        UIColor(red: 0.808, green: 0.886, blue: 0.933, alpha: 0.32)
+        UIColor(red: 0.922, green: 0.922, blue: 0.961, alpha: 0.30)
     )
-
-    /// 深色下屏幕顶部的一层微光，模拟海面反光
-    static let glow = Color(red: 0.071, green: 0.196, blue: 0.275)
 
     /// 固定深色的彩色底上用白字，别再叠 opacity 到看不清
     static let onColorCard = Color.white
@@ -147,21 +144,9 @@ enum Theme {
 }
 
 struct AppBackground: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        ZStack {
-            Theme.bg
-            if scheme == .dark {
-                RadialGradient(
-                    colors: [Theme.glow, Theme.glow.opacity(0)],
-                    center: UnitPoint(x: 0.5, y: 0.0),
-                    startRadius: 0,
-                    endRadius: 520
-                )
-            }
-        }
-        .ignoresSafeArea()
+        Theme.bg
+            .ignoresSafeArea()
     }
 }
 

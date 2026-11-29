@@ -38,21 +38,17 @@ struct NotesView: View {
     @State private var draft = ""
     @State private var inputFocused = false
     @State private var inputHeight: CGFloat = 40
-    @State private var query = ""
     @State private var undoItem: UndoItem?
     @State private var showSettings = false
-    @State private var expandedTodoDays: Set<String> = []
+    @State private var todosExpanded = false
 
-    private static let collapsedTodoLimit = 4
+    private static let collapsedTodoLimit = 5
 
     private struct UndoItem: Identifiable {
         let id = UUID()
         let text: String
         let restore: () -> Void
     }
-
-    @ScaledMetric(relativeTo: .title2) private var ringSize: CGFloat = 56
-    @ScaledMetric(relativeTo: .title2) private var ringLine: CGFloat = 6
 
     /// CI 截图仍可以用 `-startSegment diary` 直接落在日记模式
     private static var initialMode: Mode {
@@ -70,24 +66,24 @@ struct NotesView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Space.m) {
                     header
-                    searchField
 
                     if !todos.items.isEmpty {
                         summaryCard
                     }
 
-                    if filteredGroups.isEmpty {
+                    if todos.items.isEmpty && diary.entries.isEmpty {
                         EmptyStateView(
-                            icon: trimmedQuery.isEmpty ? "text.book.closed" : "magnifyingglass",
-                            title: trimmedQuery.isEmpty ? "还没有记事" : "没有找到",
-                            message: trimmedQuery.isEmpty
-                                ? "在下面记一件待办，或者写一段今天"
-                                : "换个关键词试试"
+                            icon: "text.book.closed",
+                            title: "还没有记事",
+                            message: "在下面记一件待办，或者写一段今天"
                         )
                         .card()
                     } else {
-                        ForEach(filteredGroups) { group in
-                            daySection(group)
+                        if !todos.items.isEmpty {
+                            todoSection
+                        }
+                        if !diary.entries.isEmpty {
+                            diarySection
                         }
                     }
                 }
@@ -167,165 +163,102 @@ struct NotesView: View {
         let remaining = todos.active.count
         let progress = total == 0 ? 0 : Double(done) / Double(total)
 
-        return HStack(spacing: Space.m) {
-            ZStack {
-                Circle()
-                    .stroke(Theme.stroke.opacity(0.5), lineWidth: ringLine)
-                Circle()
-                    .trim(from: 0, to: progress)
-                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: ringLine, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.snappy, value: progress)
-
-                Text("\(Int((progress * 100).rounded()))%")
-                    .font(.system(.subheadline, design: .rounded).weight(.bold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(ringLine)
-            }
-            .frame(width: ringSize, height: ringSize)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(remaining == 0 ? "待办都完成了" : "还剩 \(remaining) 项待办")
-                    .font(.gmSection)
-                    .foregroundStyle(Theme.textPrimary)
-                Text("已完成 \(done) 项 · 今天 \(todos.todayItems.count) 项到期")
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.secondaryText)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(Space.m)
-        .background(Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    // MARK: - 搜索
-
-    private var trimmedQuery: String {
-        query.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var searchField: some View {
-        HStack(spacing: Space.s) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Theme.tertiaryText)
-            TextField("搜索待办和日记", text: $query)
-                .font(.gmBody)
-                .autocorrectionDisabled()
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Theme.tertiaryText)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: Space.m) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(Int((progress * 100).rounded()))%")
+                        .font(.system(size: 46, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text(remaining == 0 ? "待办都完成了" : "还剩 \(remaining) 项待办")
+                        .font(.gmMeta.weight(.medium))
+                        .opacity(0.9)
                 }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.s)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Theme.cardHigh)
-        )
-    }
 
-    // MARK: - 时间线
-
-    private var filteredGroups: [TimelineDay] {
-        guard !trimmedQuery.isEmpty else { return groups }
-        return groups.compactMap { group in
-            let items = group.items.filter(matches)
-            guard !items.isEmpty else { return nil }
-            return TimelineDay(id: group.id, day: group.day, items: items)
-        }
-    }
-
-    private func matches(_ item: TimelineItem) -> Bool {
-        let q = trimmedQuery
-        guard !q.isEmpty else { return true }
-        switch item {
-        case .todo(let todo):
-            return todo.title.localizedCaseInsensitiveContains(q)
-                || todo.notes.localizedCaseInsensitiveContains(q)
-        case .diary(let entry):
-            return entry.text.localizedCaseInsensitiveContains(q)
-        }
-    }
-
-    private var groups: [TimelineDay] {
-        TimelineBuilder.days(todos: todos.items, diary: diary.entries)
-    }
-
-    private func daySection(_ group: TimelineDay) -> some View {
-        let todos = group.items.compactMap { item -> TodoItem? in
-            if case .todo(let todo) = item { return todo }
-            return nil
-        }
-        let entries = group.items.compactMap { item -> DiaryEntry? in
-            if case .diary(let entry) = item { return entry }
-            return nil
-        }
-
-        let canCollapse = trimmedQuery.isEmpty && todos.count > Self.collapsedTodoLimit
-        let isCollapsed = canCollapse && !expandedTodoDays.contains(group.id)
-        let visibleTodos = isCollapsed ? Array(todos.prefix(Self.collapsedTodoLimit)) : todos
-        let hiddenCount = todos.count - visibleTodos.count
-
-        return VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.s) {
-                Text(dayTitle(group.day))
-                    .font(.gmMeta.weight(.semibold))
-                    .foregroundStyle(Theme.secondaryText)
                 Spacer(minLength: 0)
-                Text("\(group.items.count) 条")
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.tertiaryText)
-            }
-            .padding(.horizontal, Space.xs)
 
-            if !todos.isEmpty {
-                labeledArea("待办", icon: "checklist", count: todos.count, color: Theme.accent) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(visibleTodos.enumerated()), id: \.element.id) { index, todo in
-                            todoRow(todo)
-                            if index < visibleTodos.count - 1 { divider }
-                        }
-
-                        if canCollapse {
-                            if !visibleTodos.isEmpty { divider }
-                            collapseButton(groupID: group.id, hidden: hiddenCount, expanded: !isCollapsed)
-                        }
-                    }
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text("已完成 \(done)/\(total)")
+                        .font(.gmMeta.weight(.semibold))
+                    Text("今天 \(todos.todayItems.count) 项到期")
+                        .font(.gmMeta)
+                        .opacity(0.75)
                 }
             }
 
-            if !entries.isEmpty {
-                labeledArea("日记", icon: "book.closed.fill", count: entries.count, color: Theme.journal) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                            diaryRow(entry)
-                            if index < entries.count - 1 { divider }
-                        }
-                    }
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(.white.opacity(0.18))
+                    Capsule()
+                        .fill(.white)
+                        .frame(width: proxy.size.width * CGFloat(progress))
+                }
+            }
+            .frame(height: 8)
+            .animation(.snappy, value: progress)
+        }
+        .foregroundStyle(.white)
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Theme.cardGradient)
+        )
+        .shadow(color: Color.black.opacity(0.14), radius: 14, y: 6)
+    }
+
+    // MARK: - 卡片
+
+    private var sortedTodos: [TodoItem] {
+        todos.items.sorted { lhs, rhs in
+            if lhs.isDone != rhs.isDone { return !lhs.isDone }
+            let left = lhs.dueDate ?? lhs.createdAt
+            let right = rhs.dueDate ?? rhs.createdAt
+            return lhs.isDone ? left > right : left < right
+        }
+    }
+
+    private var sortedDiary: [DiaryEntry] {
+        diary.entries.sorted { $0.date > $1.date }
+    }
+
+    private var todoSection: some View {
+        let all = sortedTodos
+        let canCollapse = all.count > Self.collapsedTodoLimit
+        let visible = todosExpanded ? all : Array(all.prefix(Self.collapsedTodoLimit))
+        let hidden = all.count - visible.count
+
+        return labeledArea("待办", icon: "checklist", count: all.count, color: Theme.accent) {
+            VStack(spacing: 0) {
+                ForEach(Array(visible.enumerated()), id: \.element.id) { index, todo in
+                    todoRow(todo)
+                    if index < visible.count - 1 { divider }
+                }
+
+                if canCollapse {
+                    if !visible.isEmpty { divider }
+                    collapseButton(hidden: hidden, expanded: todosExpanded)
                 }
             }
         }
     }
 
-    private func collapseButton(groupID: String, hidden: Int, expanded: Bool) -> some View {
+    private var diarySection: some View {
+        let all = sortedDiary
+        return labeledArea("日记", icon: "book.closed.fill", count: all.count, color: Theme.journal) {
+            VStack(spacing: 0) {
+                ForEach(Array(all.enumerated()), id: \.element.id) { index, entry in
+                    diaryRow(entry)
+                    if index < all.count - 1 { divider }
+                }
+            }
+        }
+    }
+
+    private func collapseButton(hidden: Int, expanded: Bool) -> some View {
         Button {
             withAnimation(.snappy) {
-                if expanded {
-                    expandedTodoDays.remove(groupID)
-                } else {
-                    expandedTodoDays.insert(groupID)
-                }
+                todosExpanded.toggle()
             }
         } label: {
             HStack(spacing: 6) {
@@ -462,7 +395,7 @@ struct NotesView: View {
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
-                    Text(timeText(entry.date))
+                    Text(dateTimeText(entry.date, allDay: false))
                         .font(.gmMeta)
                         .foregroundStyle(Theme.secondaryText)
                         .monospacedDigit()
@@ -488,31 +421,24 @@ struct NotesView: View {
         }
     }
 
-    private func dayTitle(_ day: Date) -> String {
-        let calendar = Calendar.current
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月d日 EEE"
-        let text = formatter.string(from: day)
-
-        if calendar.isDateInToday(day) { return "今天 · \(text)" }
-        if calendar.isDateInYesterday(day) { return "昨天 · \(text)" }
-        return text
-    }
-
     private func timeText(_ item: TodoItem) -> String {
         guard let due = item.dueDate else { return "没排期" }
         let components = Calendar.current.dateComponents([.hour, .minute], from: due)
-        if (components.hour ?? 0) == 0 && (components.minute ?? 0) == 0 {
-            return "全天"
-        }
-        return timeText(due)
+        let allDay = (components.hour ?? 0) == 0 && (components.minute ?? 0) == 0
+        return dateTimeText(due, allDay: allDay)
     }
 
-    private func timeText(_ date: Date) -> String {
+    private func dateTimeText(_ date: Date, allDay: Bool) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "HH:mm"
+        let sameYear = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
+
+        if allDay {
+            formatter.dateFormat = sameYear ? "M月d日" : "yyyy年M月d日"
+            return formatter.string(from: date) + " 全天"
+        }
+
+        formatter.dateFormat = sameYear ? "M月d日 HH:mm" : "yyyy年M月d日 HH:mm"
         return formatter.string(from: date)
     }
 

@@ -95,6 +95,7 @@ struct SettingsView: View {
             }
         }
         .presentationDetents([.large])
+        .preferredColorScheme(AppearanceOverride.forced ?? settings.appearance.colorScheme)
     }
 
     // MARK: - 外观
