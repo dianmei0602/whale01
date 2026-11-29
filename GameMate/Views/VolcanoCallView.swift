@@ -4,6 +4,7 @@ import SwiftUI
 struct VolcanoCallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @State private var service = VolcanoRealtimeService()
     @State private var showCaptions = true
 
@@ -39,7 +40,7 @@ struct VolcanoCallView: View {
 
                 Text("轻点光球可以打断")
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.3))
+                    .foregroundStyle(faintText)
                     .padding(.top, 12)
                     .padding(.bottom, 4)
             }
@@ -62,17 +63,30 @@ struct VolcanoCallView: View {
 
     // MARK: - 背景
 
+    private var isDark: Bool { colorScheme == .dark }
+    private var primaryText: Color { isDark ? .white : Color(red: 0.06, green: 0.09, blue: 0.16) }
+    private var secondaryText: Color { primaryText.opacity(0.62) }
+    private var faintText: Color { primaryText.opacity(0.30) }
+    private var glassFill: Color { isDark ? .white.opacity(0.10) : .black.opacity(0.055) }
+    private var glassStroke: Color { isDark ? .white.opacity(0.14) : .black.opacity(0.08) }
+
     private var background: some View {
         ZStack {
-            Color.black
+            (isDark ? Color.black : Color(red: 0.955, green: 0.960, blue: 0.980))
             RadialGradient(
-                colors: [Color(red: 0.20, green: 0.16, blue: 0.55).opacity(0.75), .clear],
+                colors: [
+                    Color(red: 0.20, green: 0.16, blue: 0.55).opacity(isDark ? 0.75 : 0.22),
+                    .clear
+                ],
                 center: .topLeading,
                 startRadius: 0,
                 endRadius: 520
             )
             RadialGradient(
-                colors: [Color(red: 0.04, green: 0.30, blue: 0.42).opacity(0.7), .clear],
+                colors: [
+                    Color(red: 0.04, green: 0.30, blue: 0.42).opacity(isDark ? 0.70 : 0.18),
+                    .clear
+                ],
                 center: .bottomTrailing,
                 startRadius: 0,
                 endRadius: 480
@@ -88,10 +102,10 @@ struct VolcanoCallView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("鲸鱼")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(primaryText)
                 Text("实时对话")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(secondaryText)
             }
 
             Spacer()
@@ -101,9 +115,9 @@ struct VolcanoCallView: View {
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(primaryText.opacity(0.8))
                     .frame(width: 38, height: 38)
-                    .background(Circle().fill(.white.opacity(0.10)))
+                    .background(Circle().fill(glassFill))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("收起并结束")
@@ -115,7 +129,7 @@ struct VolcanoCallView: View {
     private var orb: some View {
         ZStack {
             Circle()
-                .strokeBorder(.white.opacity(0.10), lineWidth: 1)
+                .strokeBorder(isDark ? .white.opacity(0.10) : .black.opacity(0.08), lineWidth: 1)
                 .frame(width: 218, height: 218)
 
             VoiceOrb(level: service.level, isActive: service.isActive)
@@ -141,7 +155,7 @@ struct VolcanoCallView: View {
                 if !service.transcript.isEmpty {
                     Text("你：\(service.transcript)")
                         .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(secondaryText)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                 }
@@ -149,7 +163,7 @@ struct VolcanoCallView: View {
                 if !service.replyText.isEmpty {
                     Text(service.replyText)
                         .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.92))
+                        .foregroundStyle(primaryText.opacity(0.92))
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
                 }
@@ -173,19 +187,19 @@ struct VolcanoCallView: View {
                 Button("重试") {
                     Task { await service.start() }
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(primaryText)
 
                 Button("改用普通通话") {
                     onFallback()
                 }
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(secondaryText)
             }
             .font(.system(size: 14, weight: .semibold))
         }
         .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.white.opacity(0.08))
+                .fill(glassFill)
         )
     }
 
@@ -239,11 +253,11 @@ struct VolcanoCallView: View {
             Button(action: action) {
                 Image(systemName: icon)
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(primaryText)
                     .frame(width: 54, height: 54)
-                    .background(Circle().fill(.white.opacity(0.10)))
+                    .background(Circle().fill(glassFill))
                     .overlay(
-                        Circle().strokeBorder(.white.opacity(0.12), lineWidth: 1)
+                        Circle().strokeBorder(glassStroke, lineWidth: 1)
                     )
             }
             .buttonStyle(.plain)
@@ -273,7 +287,7 @@ struct VolcanoCallView: View {
 
     private var statusColor: Color {
         if case .failed(_) = service.phase { return .orange }
-        return .white.opacity(0.65)
+        return primaryText.opacity(0.65)
     }
 
     private var orbLabel: String {

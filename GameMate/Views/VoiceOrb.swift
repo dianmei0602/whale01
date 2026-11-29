@@ -5,6 +5,8 @@ struct VoiceOrb: View {
     let level: Double
     let isActive: Bool
 
+    @Environment(\.colorScheme) private var colorScheme
+
     private let palette: [Color] = [
         Color(red: 0.38, green: 0.36, blue: 0.98),
         Color(red: 0.22, green: 0.62, blue: 0.99),
@@ -74,9 +76,15 @@ struct VoiceOrb: View {
             }
             .clipShape(Circle())
             .overlay(
-                Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                Circle().strokeBorder(
+                    colorScheme == .dark ? Color.white.opacity(0.22) : Color.black.opacity(0.08),
+                    lineWidth: 1
+                )
             )
-            .shadow(color: palette[1].opacity(isActive ? 0.5 : 0.18), radius: 30)
+            .shadow(
+                color: palette[1].opacity(isActive ? (colorScheme == .dark ? 0.5 : 0.35) : 0.18),
+                radius: 30
+            )
             .scaleEffect(isActive ? 1 + boost * 0.05 : 0.95)
             .animation(.easeOut(duration: 0.35), value: isActive)
         }
