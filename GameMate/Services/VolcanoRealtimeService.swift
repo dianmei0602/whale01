@@ -321,10 +321,8 @@ final class VolcanoRealtimeService {
             connectTimeout?.cancel()
             connectTimeout = nil
             phase = .listening
-            do {
-                try audio.startCapture()
-            } catch {
-                fail("麦克风启动失败：\(FriendlyError.text(error))")
+            Task { [weak self] in
+                await self?.startCaptureWithRetry()
             }
 
         case 450: // 用户开口，先停掉本地播报
@@ -463,6 +461,36 @@ final class VolcanoRealtimeService {
         }
     }
 
+    private func startCaptureWithRetry() async {
+        switch phase {
+        case .ended, .failed:
+            return
+        default:
+            break
+        }
+
+        do {
+            try audio.startCapture()
+            return
+        } catch {
+            // 路由/蓝牙刚切换时输入格式可能还没稳定，250ms 后再试一次
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+
+        switch phase {
+        case .ended, .failed:
+            return
+        default:
+            break
+        }
+
+        do {
+            try audio.startCapture()
+        } catch {
+            fail("麦克风启动失败：\(FriendlyError.text(error))")
+        }
+    }
+
     private func fail(_ message: String) {
         errorMessage = message
         phase = .failed(message)
@@ -519,16 +547,28 @@ private final class VolcanoAudioIO {
             connected = true
         }
         engine.prepare()
-        try? engine.inputNode.setVoiceProcessingEnabled(true)
         prepared = true
     }
 
     func startCapture() throws {
         guard prepared, !capturing else { return }
         let input = engine.inputNode
-        let inputFormat = input.inputFormat(forBus: 0)
-        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
-            throw VolcanoAudioError.badInputFormat
+        var inputFormat = input.inputFormat(forBus: 0)
+
+        if inputFormat.sampleRate <= 0 || inputFormat.channelCount == 0 {
+            // 蓝牙切换或音频路由刚建立时，输入格式偶尔会是 0；
+            // 用当前会话的采样率/声道数补一个标准 PCM 格式。
+            let session = AVAudioSession.sharedInstance()
+            let rate = session.sampleRate
+            let channels = max(AVAudioChannelCount(1), session.inputNumberOfChannels)
+            guard rate > 0,
+                  let fallback = AVAudioFormat(
+                    standardFormatWithSampleRate: rate,
+                    channels: channels
+                  ) else {
+                throw VolcanoAudioError.badInputFormat
+            }
+            inputFormat = fallback
         }
 
         let outputFormat = AVAudioFormat(
@@ -555,9 +595,15 @@ private final class VolcanoAudioIO {
         input.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { buffer, _ in
             capture.process(buffer)
         }
-        capturing = true
 
-        try engine.start()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            self.capture = nil
+            throw error
+        }
+        capturing = true
         player.play()
     }
 
