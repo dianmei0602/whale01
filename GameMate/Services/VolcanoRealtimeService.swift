@@ -17,6 +17,11 @@ enum VolcanoConfig {
         normalized(KeychainStore.read(accessTokenKey)) ?? normalized(bundled?["accessToken"])
     }
 
+    /// 是否在设置里手动填过（区别于内置兜底）。
+    static var hasManualCredentials: Bool {
+        normalized(KeychainStore.read(appIDKey)) != nil
+    }
+
     /// 当前凭证来自哪里，设置页用来提示。
     static var sourceDescription: String {
         if normalized(KeychainStore.read(appIDKey)) != nil { return "手动填写" }

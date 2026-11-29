@@ -599,7 +599,7 @@ struct SettingsView: View {
     private func loadVolcano() {
         volcanoAppID = VolcanoConfig.appID ?? ""
         volcanoToken = ""
-        volcanoSaved = VolcanoConfig.isConfigured
+        volcanoSaved = VolcanoConfig.hasManualCredentials
     }
 
     private func saveVolcano() {
