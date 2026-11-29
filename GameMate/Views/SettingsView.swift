@@ -67,7 +67,6 @@ struct SettingsView: View {
             .listSectionSpacing(8)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .dismissKeyboardOnTap()
             .background(AppBackground())
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
@@ -103,7 +102,25 @@ struct SettingsView: View {
             }
         }
         .presentationDetents([.large])
-        .preferredColorScheme(AppearanceOverride.forced ?? settings.appearance.colorScheme)
+        .onAppear { applyWindowAppearance() }
+        .onChange(of: settings.appearance) { _, _ in applyWindowAppearance() }
+    }
+
+    /// 外观改动直接落到窗口上，设置弹窗和主界面一起变，不依赖 sheet 的 preferredColorScheme
+    private func applyWindowAppearance() {
+        guard AppearanceOverride.forced == nil else { return }
+        let style: UIUserInterfaceStyle
+        switch settings.appearance {
+        case .system: style = .unspecified
+        case .light: style = .light
+        case .dark: style = .dark
+        }
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                window.overrideUserInterfaceStyle = style
+            }
+        }
     }
 
     // MARK: - 外观
