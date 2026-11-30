@@ -227,8 +227,9 @@ struct NotesView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Theme.accent.opacity(0.12), lineWidth: 1)
+                .strokeBorder(Theme.stroke, lineWidth: 1)
         )
+        .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
     }
 
     // MARK: - 卡片
@@ -344,9 +345,10 @@ struct NotesView: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(color.opacity(0.22), lineWidth: 1)
+                        .strokeBorder(Theme.stroke, lineWidth: 1)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .shadow(color: Theme.cardShadow, radius: 8, x: 0, y: 3)
         }
     }
 
@@ -550,7 +552,7 @@ struct NotesView: View {
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.s)
-        .background(Theme.card)
+        .background(.ultraThinMaterial)
     }
 
     private var voiceHint: String {
@@ -643,6 +645,11 @@ struct NotesView: View {
         .padding(Space.m)
         .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.stroke, lineWidth: 1)
+        )
+        .shadow(color: Theme.cardShadow, radius: 6, x: 0, y: 2)
     }
 
 }

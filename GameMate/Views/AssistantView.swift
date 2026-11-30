@@ -161,7 +161,7 @@ struct AssistantView: View {
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, 6)
-        .background(Theme.card.ignoresSafeArea(edges: .top))
+        .background(.ultraThinMaterial, ignoresSafeAreaEdges: .top)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(Theme.stroke.opacity(0.5))
@@ -531,6 +531,14 @@ struct AssistantView: View {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(isUser ? AnyShapeStyle(Theme.bubbleOutgoing) : AnyShapeStyle(Theme.bubbleIncoming))
                 )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(isUser ? Color.clear : Theme.stroke, lineWidth: 1)
+                )
+                .shadow(
+                    color: isUser ? Theme.cardShadow : Theme.cardShadow,
+                    radius: 6, x: 0, y: 2
+                )
         }
     }
 
@@ -853,7 +861,7 @@ struct AssistantView: View {
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.s)
         }
-        .background(Theme.card)
+        .background(.ultraThinMaterial)
     }
 
     private var lastAssistantText: String {

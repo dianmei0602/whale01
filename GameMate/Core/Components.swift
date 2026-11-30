@@ -193,8 +193,16 @@ struct ChipBar<Item: Hashable>: View {
                             .padding(.horizontal, Space.m)
                             .padding(.vertical, Space.s)
                             .background(
-                                Capsule().fill(selection == item ? Theme.accent : Theme.cardHigh)
+                                Capsule()
+                                    .fill(selection == item ? Theme.accent : Theme.card)
                             )
+                            .overlay(
+                                Capsule().strokeBorder(
+                                    selection == item ? Color.clear : Theme.stroke,
+                                    lineWidth: 1
+                                )
+                            )
+                            .shadow(color: Theme.cardShadow, radius: 4, x: 0, y: 2)
                             .foregroundStyle(selection == item ? Color.white : Theme.secondaryText)
                     }
                     .buttonStyle(.plain)
@@ -217,9 +225,14 @@ struct GroupCard<Content: View>: View {
             content
         }
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(Theme.card)
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Theme.stroke, lineWidth: 1)
+        )
+        .shadow(color: Theme.cardShadow, radius: 8, x: 0, y: 3)
     }
 }
 

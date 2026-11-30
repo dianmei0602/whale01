@@ -59,10 +59,10 @@ struct VoiceTopBar: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(palette.primary)
                 Text(subtitle)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(palette.secondary)
             }
 
@@ -72,8 +72,9 @@ struct VoiceTopBar: View {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(palette.primary.opacity(0.8))
-                    .frame(width: 38, height: 38)
+                    .frame(width: 46, height: 46)
                     .background(Circle().fill(palette.glass))
+                    .overlay(Circle().strokeBorder(palette.stroke, lineWidth: 1))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("收起并结束")

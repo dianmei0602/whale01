@@ -97,10 +97,10 @@ struct RealtimeCallScreen: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("鲸鱼")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(primaryText)
                 Text("实时对话")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(secondaryText)
             }
 
@@ -110,8 +110,9 @@ struct RealtimeCallScreen: View {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(primaryText.opacity(0.8))
-                    .frame(width: 38, height: 38)
+                    .frame(width: 46, height: 46)
                     .background(Circle().fill(glassFill))
+                    .overlay(Circle().strokeBorder(glassStroke, lineWidth: 1))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("结束通话")

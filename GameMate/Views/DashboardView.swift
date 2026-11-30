@@ -105,17 +105,51 @@ struct DashboardView: View {
 
     // MARK: - 天气
 
-    /// 瓷白卡片：浅色是暖白釉面，深色是炭黑釉面，不用翠绿渐变
-    private var porcelain: LinearGradient {
+    /// 三块主卡按含义分色：天气冷蓝、自选股钢蓝、音乐天青
+    private var weatherSurface: LinearGradient {
         LinearGradient(
             colors: [
                 porcelainColor(
-                    light: UIColor(red: 1.0, green: 0.996, blue: 0.988, alpha: 1),
-                    dark: UIColor(red: 0.118, green: 0.114, blue: 0.108, alpha: 1)
+                    light: UIColor(red: 0.933, green: 0.957, blue: 1.0, alpha: 1),
+                    dark: UIColor(red: 0.094, green: 0.125, blue: 0.200, alpha: 1)
                 ),
                 porcelainColor(
-                    light: UIColor(red: 0.953, green: 0.941, blue: 0.918, alpha: 1),
-                    dark: UIColor(red: 0.086, green: 0.084, blue: 0.080, alpha: 1)
+                    light: UIColor(red: 0.863, green: 0.910, blue: 1.0, alpha: 1),
+                    dark: UIColor(red: 0.071, green: 0.094, blue: 0.153, alpha: 1)
+                )
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    private var stockSurface: LinearGradient {
+        LinearGradient(
+            colors: [
+                porcelainColor(
+                    light: UIColor(red: 0.914, green: 0.933, blue: 0.980, alpha: 1),
+                    dark: UIColor(red: 0.102, green: 0.125, blue: 0.188, alpha: 1)
+                ),
+                porcelainColor(
+                    light: UIColor(red: 0.847, green: 0.886, blue: 0.949, alpha: 1),
+                    dark: UIColor(red: 0.075, green: 0.098, blue: 0.149, alpha: 1)
+                )
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    private var musicSurface: LinearGradient {
+        LinearGradient(
+            colors: [
+                porcelainColor(
+                    light: UIColor(red: 0.910, green: 0.957, blue: 0.984, alpha: 1),
+                    dark: UIColor(red: 0.078, green: 0.133, blue: 0.161, alpha: 1)
+                ),
+                porcelainColor(
+                    light: UIColor(red: 0.831, green: 0.925, blue: 0.969, alpha: 1),
+                    dark: UIColor(red: 0.059, green: 0.102, blue: 0.125, alpha: 1)
                 )
             ],
             startPoint: .topLeading,
@@ -201,13 +235,13 @@ struct DashboardView: View {
             .padding(Space.l)
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(porcelain)
+                    .fill(weatherSurface)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Theme.stroke.opacity(0.35), lineWidth: 1)
+                    .strokeBorder(Theme.stroke, lineWidth: 1)
             )
-            .shadow(color: Color.black.opacity(0.06), radius: 14, y: 6)
+            .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
         }
         .buttonStyle(.plain)
     }
@@ -290,11 +324,11 @@ struct DashboardView: View {
             .padding(Space.m)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(porcelain)
+                    .fill(stockSurface)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Theme.stroke.opacity(0.35), lineWidth: 1)
+                    .strokeBorder(Theme.stroke, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -414,7 +448,7 @@ struct DashboardView: View {
         .padding(Space.m)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(porcelain)
+                .fill(musicSurface)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)

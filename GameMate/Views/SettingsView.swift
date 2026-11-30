@@ -70,6 +70,8 @@ struct SettingsView: View {
                 dataSection
             }
             .listStyle(.insetGrouped)
+            .listRowBackground(Theme.card)
+            .listRowSeparatorTint(Theme.stroke)
             .listSectionSpacing(8)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)

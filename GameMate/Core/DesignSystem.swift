@@ -118,13 +118,37 @@ struct SegmentedBar<Item: Hashable>: View {
     @Binding var selection: Item
 
     var body: some View {
-        Picker("", selection: $selection) {
+        HStack(spacing: 4) {
             ForEach(items, id: \.self) { item in
-                Text(title(item)).tag(item)
+                Button {
+                    withAnimation(.snappy) { selection = item }
+                } label: {
+                    Text(title(item))
+                        .font(.gmSection)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(selection == item ? Theme.card : Color.clear)
+                        )
+                        .shadow(
+                            color: selection == item ? Theme.cardShadow : Color.clear,
+                            radius: 3, x: 0, y: 1
+                        )
+                        .foregroundStyle(selection == item ? Theme.textPrimary : Theme.secondaryText)
+                }
+                .buttonStyle(.plain)
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        .padding(4)
+        .background(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(Theme.cardHigh)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .strokeBorder(Theme.stroke.opacity(0.8), lineWidth: 1)
+        )
     }
 }
 

@@ -561,6 +561,11 @@ struct StockView: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Theme.card)
             )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Theme.stroke, lineWidth: 1)
+            )
+            .shadow(color: Theme.cardShadow, radius: 6, x: 0, y: 2)
         }
         .buttonStyle(.plain)
     }

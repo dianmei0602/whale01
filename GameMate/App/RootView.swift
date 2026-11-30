@@ -38,7 +38,7 @@ struct RootView: View {
             router.rememberTab()
             hideKeyboard()
         }
-        .toolbarBackground(Theme.card, for: .tabBar)
+        .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .tint(Theme.accent)
         .onAppear { applyWindowAppearance() }

@@ -12,7 +12,7 @@ enum Space {
 
 extension Font {
     /// 全部走系统文本样式，跟随 iOS 设置里的「文字大小」
-    static let gmDisplay = Font.system(size: 32, weight: .bold)
+    static let gmDisplay = Font.system(size: 28, weight: .bold)
     static let gmTitle = Font.system(.title2).weight(.semibold)
     static let gmSection = Font.system(.headline)
     static let gmBody = Font.system(.body)
@@ -68,63 +68,69 @@ enum Theme {
 
     /// #2E7EA8 / #4FA3D1
     static let accent = dynamic(
-        UIColor(red: 0.180, green: 0.494, blue: 0.659, alpha: 1),
-        UIColor(red: 0.310, green: 0.639, blue: 0.820, alpha: 1)
+        UIColor(red: 0.247, green: 0.478, blue: 0.878, alpha: 1),
+        UIColor(red: 0.416, green: 0.651, blue: 0.961, alpha: 1)
     )
     /// #2E9E7E / #3DBE9C
     static let accentAlt = dynamic(
-        UIColor(red: 0.180, green: 0.620, blue: 0.494, alpha: 1),
-        UIColor(red: 0.239, green: 0.745, blue: 0.612, alpha: 1)
+        UIColor(red: 0.247, green: 0.576, blue: 0.831, alpha: 1),
+        UIColor(red: 0.435, green: 0.714, blue: 0.918, alpha: 1)
     )
     /// 记事页的日记色：暖金，和待办的鲸蓝拉开距离
     static let journal = dynamic(
-        UIColor(red: 0.722, green: 0.478, blue: 0.161, alpha: 1),
-        UIColor(red: 0.859, green: 0.639, blue: 0.318, alpha: 1)
+        UIColor(red: 0.247, green: 0.435, blue: 0.690, alpha: 1),
+        UIColor(red: 0.561, green: 0.706, blue: 0.871, alpha: 1)
     )
 
     /// #EDF2F6 / #000000：深色走 iOS 经典黑
     static let bg = dynamic(
-        UIColor(red: 0.929, green: 0.949, blue: 0.965, alpha: 1),
-        UIColor(red: 0, green: 0, blue: 0, alpha: 1)
+        UIColor(red: 0.902, green: 0.922, blue: 0.953, alpha: 1),
+        UIColor(red: 0.043, green: 0.051, blue: 0.063, alpha: 1)
     )
     /// #FFFFFF / #1C1C1E
     static let card = dynamic(
-        .white,
-        UIColor(red: 0.110, green: 0.110, blue: 0.118, alpha: 1)
+        UIColor(red: 0.965, green: 0.976, blue: 0.996, alpha: 1),
+        UIColor(red: 0.090, green: 0.102, blue: 0.125, alpha: 1)
     )
     /// #E7EDF2 / #2C2C2E
     static let cardHigh = dynamic(
-        UIColor(red: 0.906, green: 0.929, blue: 0.949, alpha: 1),
-        UIColor(red: 0.173, green: 0.173, blue: 0.180, alpha: 1)
+        UIColor(red: 0.918, green: 0.941, blue: 0.973, alpha: 1),
+        UIColor(red: 0.122, green: 0.137, blue: 0.165, alpha: 1)
     )
     static let stroke = dynamic(
-        UIColor(red: 0.090, green: 0.176, blue: 0.235, alpha: 0.18),
-        UIColor(red: 1, green: 1, blue: 1, alpha: 0.14)
+        UIColor(red: 0.275, green: 0.361, blue: 0.486, alpha: 0.16),
+        UIColor(red: 1, green: 1, blue: 1, alpha: 0.10)
     )
 
     /// 卡片正文 #0B1A24 / #FFFFFF
     static let textPrimary = dynamic(
-        UIColor(red: 0.043, green: 0.102, blue: 0.141, alpha: 1),
-        UIColor(red: 1, green: 1, blue: 1, alpha: 1)
+        UIColor(red: 0.137, green: 0.192, blue: 0.275, alpha: 1),
+        UIColor(red: 0.933, green: 0.945, blue: 0.969, alpha: 1)
     )
     /// 次要说明
     static let secondaryText = dynamic(
-        UIColor(red: 0.090, green: 0.176, blue: 0.235, alpha: 0.60),
-        UIColor(red: 0.922, green: 0.922, blue: 0.961, alpha: 0.60)
+        UIColor(red: 0.137, green: 0.192, blue: 0.275, alpha: 0.58),
+        UIColor(red: 0.933, green: 0.945, blue: 0.969, alpha: 0.60)
     )
     /// 时间戳之类的弱信息
     static let tertiaryText = dynamic(
-        UIColor(red: 0.090, green: 0.176, blue: 0.235, alpha: 0.32),
-        UIColor(red: 0.922, green: 0.922, blue: 0.961, alpha: 0.30)
+        UIColor(red: 0.137, green: 0.192, blue: 0.275, alpha: 0.34),
+        UIColor(red: 0.933, green: 0.945, blue: 0.969, alpha: 0.32)
     )
 
     /// 固定深色的彩色底上用白字，别再叠 opacity 到看不清
     static let onColorCard = Color.white
 
+    /// 卡片用的极轻投影
+    static let cardShadow = dynamic(
+        UIColor(white: 0, alpha: 0.06),
+        UIColor(white: 0, alpha: 0.34)
+    )
+
     /// 聊天气泡：iOS 短信那种纯色底，不用渐变
     static let bubbleOutgoing = dynamic(
-        UIColor(red: 0.180, green: 0.494, blue: 0.659, alpha: 1),
-        UIColor(red: 0.129, green: 0.435, blue: 0.627, alpha: 1)
+        UIColor(red: 0.247, green: 0.478, blue: 0.878, alpha: 1),
+        UIColor(red: 0.247, green: 0.435, blue: 0.749, alpha: 1)
     )
     /// 和输入框同一个底色
     static let bubbleIncoming = cardHigh
@@ -153,9 +159,25 @@ enum Theme {
 }
 
 struct AppBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        Theme.bg
-            .ignoresSafeArea()
+        ZStack {
+            Theme.bg
+            RadialGradient(
+                colors: [Theme.accent.opacity(scheme == .dark ? 0.16 : 0.12), .clear],
+                center: .topLeading,
+                startRadius: 0,
+                endRadius: 460
+            )
+            RadialGradient(
+                colors: [Theme.accentAlt.opacity(scheme == .dark ? 0.12 : 0.10), .clear],
+                center: .bottomTrailing,
+                startRadius: 0,
+                endRadius: 420
+            )
+        }
+        .ignoresSafeArea()
     }
 }
 
@@ -167,9 +189,14 @@ struct CardStyle: ViewModifier {
         content
             .padding(padding)
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .fill(fill)
             )
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(Theme.stroke, lineWidth: 1)
+            )
+            .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
     }
 }
 
