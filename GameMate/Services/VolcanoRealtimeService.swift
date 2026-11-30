@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import Observation
+import UIKit
 
 // MARK: - 凭证
 
@@ -91,6 +92,9 @@ final class VolcanoRealtimeService {
     private(set) var isMuted = false
     private(set) var errorMessage: String?
 
+    /// 语音里下的指令交给本地工具链处理，返回要念给用户的回答
+    var onVoiceQuery: (@MainActor (String) async -> String?)?
+
     private let audio = VolcanoAudioIO()
     private var socket: URLSessionWebSocketTask?
     private var urlSession: URLSession?
@@ -99,11 +103,17 @@ final class VolcanoRealtimeService {
     private var sendContinuation: AsyncStream<Data>.Continuation?
     private var connectTimeout: Task<Void, Never>?
     private var idleTask: Task<Void, Never>?
+    private var commandTask: Task<Void, Never>?
 
     private var sessionID = UUID().uuidString
     private var sessionStarted = false
     private var suppressAudio = false
     private var sentenceAudio = Data()
+    /// 这句指令已经交给本地工具链，火山自己生成的那段回答不要播、也不要点字幕
+    private var commandMode = false
+    /// 本地回答已经发出去，等它的第一句 TTS 开始再放声音
+    private var awaitingSayHello = false
+    private var sayHelloTimeout: Task<Void, Never>?
 
     var isSpeaking: Bool { phase == .speaking }
     var isActive: Bool {
@@ -195,6 +205,7 @@ final class VolcanoRealtimeService {
 
         reset()
         phase = .connecting
+        UIApplication.shared.isIdleTimerDisabled = true
 
         guard await requestMicrophone() else {
             fail("没有麦克风权限，请到系统设置里开启")
@@ -271,6 +282,9 @@ final class VolcanoRealtimeService {
     }
 
     func stop() {
+        UIApplication.shared.isIdleTimerDisabled = false
+        commandTask?.cancel()
+        commandTask = nil
         connectTimeout?.cancel()
         connectTimeout = nil
         idleTask?.cancel()
@@ -384,6 +398,12 @@ final class VolcanoRealtimeService {
             }
 
         case 450: // 用户开口，先停掉本地播报
+            commandTask?.cancel()
+            commandTask = nil
+            commandMode = false
+            awaitingSayHello = false
+            sayHelloTimeout?.cancel()
+            sayHelloTimeout = nil
             suppressAudio = true
             sentenceAudio.removeAll()
             audio.stopPlayback()
@@ -401,7 +421,10 @@ final class VolcanoRealtimeService {
             }
 
         case 459: // ASREnded
-            if replyText.isEmpty {
+            let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty, onVoiceQuery != nil, VoiceCommandRouter.shouldRoute(text) {
+                runVoiceCommand(text)
+            } else if replyText.isEmpty {
                 phase = .thinking
             }
 
@@ -410,6 +433,7 @@ final class VolcanoRealtimeService {
             phase = .thinking
 
         case 550: // 回复文本
+            guard !commandMode else { return }
             if let object = VolcanoProtocol.json(frame.payload),
                let text = object["content"] as? String {
                 suppressAudio = false
@@ -418,20 +442,30 @@ final class VolcanoRealtimeService {
             }
 
         case 350: // 一句 TTS 开始
+            if awaitingSayHello {
+                awaitingSayHello = false
+                sayHelloTimeout?.cancel()
+                sayHelloTimeout = nil
+                commandMode = false
+                suppressAudio = false
+                sentenceAudio.removeAll()
+            }
+            guard !commandMode else { return }
             suppressAudio = false
             sentenceAudio.removeAll()
             phase = .speaking
 
         case 352: // TTS 音频
-            if !suppressAudio, !frame.payload.isEmpty {
+            if !suppressAudio, !commandMode, !frame.payload.isEmpty {
                 sentenceAudio.append(frame.payload)
                 phase = .speaking
             }
 
         case 351: // 一句 TTS 结束，整句交给播放器，避免 20ms 一断
-            flushSentenceAudio()
+            if !commandMode { flushSentenceAudio() }
 
         case 359: // 这一轮结束
+            guard !commandMode else { return }
             suppressAudio = false
             flushSentenceAudio()
             if audio.isPlaying {
@@ -451,6 +485,55 @@ final class VolcanoRealtimeService {
 
         default:
             break
+        }
+    }
+
+    /// 这句是 App 指令：让服务端别自己答，交给本地工具链执行后再用同一套音色念出来
+    private func runVoiceCommand(_ text: String) {
+        commandMode = true
+        suppressAudio = true
+        sentenceAudio.removeAll()
+        audio.stopPlayback()
+        replyText = ""
+        phase = .thinking
+
+        commandTask?.cancel()
+        commandTask = Task { [weak self] in
+            guard let self else { return }
+            let answer = await self.onVoiceQuery?(text)
+            guard !Task.isCancelled, self.isActive else { return }
+            let trimmed = answer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let reply = trimmed.isEmpty ? "这个我没处理成功，再说一次？" : trimmed
+            self.speak(reply)
+        }
+    }
+
+    /// 用火山自己的 TTS 念本地生成的回答
+    private func speak(_ text: String) {
+        guard sessionStarted, !text.isEmpty else { return }
+        // 服务端可能还在念它自己那版回答；先压住声音，等我们这句的 TTS 开始
+        commandMode = true
+        awaitingSayHello = true
+        suppressAudio = true
+        sentenceAudio.removeAll()
+        replyText = text
+        phase = .thinking
+
+        // 事件 300（SayHello）可以带任意文本，让服务端用同一个音色念出来，
+        // 并且会打断它正在念的那一段；事件 500 在会话空闲时实测不会触发 TTS。
+        let payload: [String: Any] = ["content": text]
+        if let data = try? JSONSerialization.data(withJSONObject: payload) {
+            enqueue(VolcanoProtocol.encode(event: 300, payload: data, sessionID: sessionID))
+        }
+
+        sayHelloTimeout?.cancel()
+        sayHelloTimeout = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            guard let self, !Task.isCancelled, self.awaitingSayHello else { return }
+            self.awaitingSayHello = false
+            self.commandMode = false
+            self.suppressAudio = false
+            if self.phase == .thinking { self.phase = .listening }
         }
     }
 
@@ -523,6 +606,13 @@ final class VolcanoRealtimeService {
     }
 
     private func reset() {
+        UIApplication.shared.isIdleTimerDisabled = true
+        commandTask?.cancel()
+        commandTask = nil
+        commandMode = false
+        awaitingSayHello = false
+        sayHelloTimeout?.cancel()
+        sayHelloTimeout = nil
         sessionID = UUID().uuidString
         sessionStarted = false
         suppressAudio = false
@@ -581,6 +671,13 @@ final class VolcanoRealtimeService {
     }
 
     private func fail(_ message: String) {
+        UIApplication.shared.isIdleTimerDisabled = false
+        commandTask?.cancel()
+        commandTask = nil
+        commandMode = false
+        awaitingSayHello = false
+        sayHelloTimeout?.cancel()
+        sayHelloTimeout = nil
         errorMessage = message
         phase = .failed(message)
         connectTimeout?.cancel()

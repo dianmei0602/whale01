@@ -9,6 +9,11 @@ struct RealtimeCallScreen: View {
     var onStart: (() -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(AssistantViewModel.self) private var assistant
+    @Environment(SettingsStore.self) private var settings
+    @Environment(TodoStore.self) private var todos
+    @Environment(DiaryStore.self) private var diary
+    @State private var speaker = SpeechSpeaker()
     @State private var showCaptions = true
 
     var body: some View {
@@ -63,6 +68,21 @@ struct RealtimeCallScreen: View {
             }
             .padding(.horizontal, 24)
             .padding(.top, 3)
+        }
+        .task { @MainActor in
+            // 语音里的指令走本地工具链，再用火山音色把结果念出来
+            service.onVoiceQuery = { text in
+                await assistant.send(
+                    text,
+                    settings: settings,
+                    todos: todos,
+                    diary: diary,
+                    speakReply: false,
+                    speaker: speaker,
+                    voiceCall: true,
+                    autoConfirmWrites: true
+                )
+            }
         }
     }
 
@@ -149,17 +169,6 @@ struct RealtimeCallScreen: View {
             }
 
             Spacer()
-
-            Button(action: onEnd) {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(primaryText.opacity(0.8))
-                    .frame(width: 46, height: 46)
-                    .background(Circle().fill(glassFill))
-                    .overlay(Circle().strokeBorder(glassStroke, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("结束通话")
         }
     }
 

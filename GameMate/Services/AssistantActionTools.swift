@@ -1,10 +1,15 @@
 import Foundation
+import UserNotifications
 
 /// 第三层补上的「手」：查行情、写日记、改待办、放音乐、切页面。
 /// 和原有的十个工具一样注册成 AssistantTool，由 AssistantToolbox.all 汇总。
 @MainActor
 enum AssistantActionTools {
-    static let all: [AssistantTool] = [stockTool, positionTool, diaryTool, todoTool, musicTool, screenTool]
+    static let all: [AssistantTool] = [
+        stockTool, positionTool, diaryTool, todoTool,
+        alarmTool, manageAlarmsTool, scheduleTool, manageSchedulesTool,
+        musicTool, screenTool
+    ]
 
     // MARK: - 股票
 
@@ -367,6 +372,282 @@ enum AssistantActionTools {
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "M月d日 HH:mm"
         return formatter.string(from: date)
+    }
+
+    // MARK: - 闹钟与定时任务
+
+    private static var alarmTool: AssistantTool {
+        AssistantTool(
+            name: "set_alarm",
+            access: .write,
+            spec: function(
+                name: "set_alarm",
+                description: "设置一次性闹钟/提醒。用户说「设个闹钟」「明天七点叫我」「提醒我半小时后…」时用它，时间用自然语言。",
+                properties: [
+                    "time": ["type": "string", "description": "响铃时间，自然语言，如「明天早上七点」「半小时后」"] as [String: Any],
+                    "label": ["type": "string", "description": "闹钟说明，可选"] as [String: Any]
+                ],
+                required: ["time"]
+            ),
+            confirmation: { args in
+                guard let raw = args["time"] as? String, let date = alarmDate(from: raw) else { return nil }
+                let label = (args["label"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                return "要在 \(dayTime(date)) 设一个闹钟\(label.isEmpty ? "" : "（\(label)）")吗？"
+            },
+            run: { args, _ in await setAlarm(args) }
+        )
+    }
+
+    private static func setAlarm(_ args: [String: Any]) async -> String {
+        guard let raw = (args["time"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty,
+              let date = alarmDate(from: raw) else {
+            return json(["error": "没看懂这个时间，换个说法试试，比如「明天早上七点」"])
+        }
+        let label = (args["label"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard await AlarmScheduler.schedule(at: date, label: label) else {
+            return json(["error": "没有通知权限，去系统设置里允许「鲸鱼」发送通知"])
+        }
+        return json([
+            "alarm": "set",
+            "at": dayTime(date),
+            "label": label
+        ])
+    }
+
+    private static var manageAlarmsTool: AssistantTool {
+        AssistantTool(
+            name: "manage_alarms",
+            access: .write,
+            spec: function(
+                name: "manage_alarms",
+                description: "查看或取消还没响的闹钟。用户问「我有哪些闹钟」用 list；说「取消闹钟」「把闹钟关了」用 cancel。",
+                properties: [
+                    "action": [
+                        "type": "string",
+                        "enum": ["list", "cancel"]
+                    ] as [String: Any]
+                ],
+                required: ["action"]
+            ),
+            confirmation: { args in
+                guard (args["action"] as? String) == "cancel" else { return nil }
+                return "要取消所有还没响的闹钟吗？"
+            },
+            run: { args, _ in await manageAlarms(args) }
+        )
+    }
+
+    private static func manageAlarms(_ args: [String: Any]) async -> String {
+        switch (args["action"] as? String) ?? "list" {
+        case "list":
+            let alarms = await AlarmScheduler.pending()
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "zh_CN")
+            formatter.dateFormat = "M月d日 HH:mm"
+            let rows: [[String: Any]] = alarms.map { alarm in
+                [
+                    "label": alarm.body,
+                    "time": alarm.date.map { formatter.string(from: $0) } ?? ""
+                ]
+            }
+            return json(["alarms": rows, "count": rows.count])
+
+        case "cancel":
+            let count = await AlarmScheduler.cancelAll()
+            return json(["cancelled": count])
+
+        default:
+            return json(["error": "action 只能是 list / cancel"])
+        }
+    }
+
+    /// 「半小时后」「二十分钟后」这类相对时间 NaturalDate 不认，单独补一下
+    private static func alarmDate(from raw: String) -> Date? {
+        if let date = NaturalDate.parse(raw) { return date }
+
+        let text = raw.replacingOccurrences(of: " ", with: "")
+        let now = Date()
+        if text.contains("半小时后") || text.contains("半个小时后") {
+            return now.addingTimeInterval(1800)
+        }
+
+        let pattern = try? NSRegularExpression(pattern: #"([0-9一二两三四五六七八九十]+)个?(分钟|小时)后"#)
+        let ns = raw as NSString
+        guard let match = pattern?.firstMatch(in: raw, range: NSRange(location: 0, length: ns.length)) else {
+            return nil
+        }
+        let token = ns.substring(with: match.range(at: 1))
+        let unit = ns.substring(with: match.range(at: 2))
+        let values: [String: Double] = [
+            "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
+            "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
+            "十一": 11, "十二": 12, "十五": 15, "二十": 20, "三十": 30
+        ]
+        guard let amount = Double(token) ?? values[token] else { return nil }
+        let seconds = unit == "小时" ? amount * 3600 : amount * 60
+        return now.addingTimeInterval(seconds)
+    }
+
+    private static var scheduleTool: AssistantTool {
+        AssistantTool(
+            name: "schedule_task",
+            access: .write,
+            spec: function(
+                name: "schedule_task",
+                description: "创建定时任务：在每天或每周固定时间让助手执行一段指令。用户说「每天早上推荐新闻」「晚上复盘一天」「每周一提醒我…」时用它。prompt 写要执行的指令，schedule 写「每天 08:00」或「每周一 20:30」。",
+                properties: [
+                    "prompt": ["type": "string", "description": "到点后要执行的指令，比如「推荐今天值得看的 AI 新闻」"] as [String: Any],
+                    "schedule": ["type": "string", "description": "执行时间，如「每天 08:00」「每天早晨」「每周一 20:30」「工作日 09:00」"] as [String: Any]
+                ],
+                required: ["prompt", "schedule"]
+            ),
+            confirmation: { args in
+                let prompt = (args["prompt"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let schedule = (args["schedule"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !prompt.isEmpty, !schedule.isEmpty else { return nil }
+                return "要创建定时任务「\(prompt)」（\(schedule)）吗？"
+            },
+            run: { args, _ in await scheduleTask(args) }
+        )
+    }
+
+    private static func scheduleTask(_ args: [String: Any]) async -> String {
+        let prompt = (args["prompt"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let schedule = (args["schedule"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prompt.isEmpty else { return json(["error": "要告诉我到点后做什么"]) }
+        guard let parsed = parseSchedule(schedule) else {
+            return json(["error": "没看懂时间，试试「每天 08:00」或「每周一 20:30」"])
+        }
+
+        let center = UNUserNotificationCenter.current()
+        let settings = await withCheckedContinuation { continuation in
+            center.getNotificationSettings { continuation.resume(returning: $0) }
+        }
+        var notificationsAllowed = settings.authorizationStatus == .authorized
+            || settings.authorizationStatus == .provisional
+        if settings.authorizationStatus == .notDetermined {
+            notificationsAllowed = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        }
+
+        ScheduledTaskStore.shared.add(
+            prompt: prompt,
+            hour: parsed.hour,
+            minute: parsed.minute,
+            weekdays: parsed.weekdays
+        )
+
+        let time = String(format: "%02d:%02d", parsed.hour, parsed.minute)
+        return json([
+            "scheduled": true,
+            "prompt": prompt,
+            "time": time,
+            "weekdays": parsed.weekdays ?? [],
+            "notifications": notificationsAllowed
+        ])
+    }
+
+    private static func parseSchedule(_ raw: String) -> (hour: Int, minute: Int, weekdays: [Int]?)? {
+        var weekdays: [Int]?
+        if raw.contains("每天") {
+            weekdays = nil
+        } else if raw.contains("工作日") {
+            weekdays = [2, 3, 4, 5, 6]
+        } else if raw.contains("每周") {
+            let names: [Character: Int] = ["一": 2, "二": 3, "三": 4, "四": 5, "五": 6, "六": 7, "日": 1, "天": 1]
+            var days: [Int] = []
+            for character in raw {
+                if let day = names[character] { days.append(day) }
+            }
+            weekdays = days.isEmpty ? nil : Array(Set(days)).sorted()
+        }
+
+        let cleaned = raw
+            .replacingOccurrences(of: "每一天", with: "")
+            .replacingOccurrences(of: "每天", with: "")
+            .replacingOccurrences(of: "工作日", with: "")
+            .replacingOccurrences(of: "每周", with: "")
+
+        if let date = NaturalDate.parse(cleaned) {
+            let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+            if let hour = components.hour, let minute = components.minute {
+                return (hour, minute, weekdays)
+            }
+        }
+
+        // 只说了「每天早上」没说几点：给个合理默认
+        let defaults: [(String, Int)] = [
+            ("凌晨", 5), ("早晨", 8), ("早上", 8), ("上午", 9),
+            ("中午", 12), ("下午", 15), ("傍晚", 18), ("晚上", 20), ("睡前", 22)
+        ]
+        if let match = defaults.first(where: { raw.contains($0.0) }) {
+            return (match.1, 0, weekdays)
+        }
+
+        let text = raw as NSString
+        let pattern = try? NSRegularExpression(pattern: #"(\d{1,2})\s*[:：点]\s*(\d{1,2})?"#)
+        if let match = pattern?.firstMatch(in: raw, range: NSRange(location: 0, length: text.length)) {
+            let hour = Int(text.substring(with: match.range(at: 1))) ?? 8
+            let minuteRange = match.range(at: 2)
+            let minute = minuteRange.location == NSNotFound ? 0 : (Int(text.substring(with: minuteRange)) ?? 0)
+            var adjusted = hour
+            if (raw.contains("下午") || raw.contains("晚上")) && hour < 12 { adjusted += 12 }
+            return (min(23, adjusted), min(59, minute), weekdays)
+        }
+
+        return nil
+    }
+
+    private static var manageSchedulesTool: AssistantTool {
+        AssistantTool(
+            name: "manage_scheduled_tasks",
+            access: .write,
+            spec: function(
+                name: "manage_scheduled_tasks",
+                description: "查看或删除定时任务。用户问「我有哪些定时任务」用 list；说「取消每天晚上复盘」「删掉早上的新闻」用 delete，并在 query 里填要删的任务关键词。",
+                properties: [
+                    "action": [
+                        "type": "string",
+                        "enum": ["list", "delete"]
+                    ] as [String: Any],
+                    "query": ["type": "string", "description": "delete 时填任务关键词，比如「复盘」「新闻」"] as [String: Any]
+                ],
+                required: ["action"]
+            ),
+            confirmation: { args in
+                guard (args["action"] as? String) == "delete" else { return nil }
+                let query = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !query.isEmpty else { return nil }
+                let count = ScheduledTaskStore.shared.tasks.filter {
+                    $0.prompt.localizedCaseInsensitiveContains(query)
+                }.count
+                guard count > 0 else { return nil }
+                return "要删除 \(count) 个定时任务吗？"
+            },
+            run: { args, _ in manageSchedules(args) }
+        )
+    }
+
+    private static func manageSchedules(_ args: [String: Any]) -> String {
+        let store = ScheduledTaskStore.shared
+        switch (args["action"] as? String) ?? "list" {
+        case "list":
+            let rows: [[String: Any]] = store.tasks.map { task in
+                ["prompt": task.prompt, "schedule": store.describe(task)]
+            }
+            return json(["tasks": rows, "count": rows.count])
+
+        case "delete":
+            let query = (args["query"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !query.isEmpty else { return json(["error": "要告诉我是哪条定时任务"]) }
+            let matches = store.tasks.filter { $0.prompt.localizedCaseInsensitiveContains(query) }
+            guard !matches.isEmpty else { return json(["error": "没找到包含「\(query)」的定时任务"]) }
+            for task in matches { store.remove(id: task.id) }
+            return json(["deleted": matches.map(\.prompt)])
+
+        default:
+            return json(["error": "action 只能是 list / delete"])
+        }
     }
 
     // MARK: - 音乐

@@ -50,6 +50,15 @@ struct RootView: View {
             await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
             // 主动消息跟着 App 走，不再依赖用户点开对话页
             await assistant.deliverBriefIfDue(todos: todos, diary: diary, settings: settings)
+            await runScheduledTasks()
+        }
+        .task(id: scenePhase) {
+            // App 开着跨过执行时间点时也要跑，不必等下次回到前台
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await runScheduledTasks()
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
         }
         .onChange(of: bridge.pending) { _, _ in
             routePendingCommand()
@@ -59,6 +68,28 @@ struct RootView: View {
             Task {
                 await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
                 await assistant.deliverBriefIfDue(todos: todos, diary: diary, settings: settings)
+                await runScheduledTasks()
+            }
+        }
+    }
+
+    /// 到点的定时任务：让助手按用户定下的指令跑一轮，结果留在对话页
+    @MainActor
+    private func runScheduledTasks() async {
+        guard !assistant.isThinking else { return }
+        let due = ScheduledTaskStore.shared.dueTasks()
+        for task in due {
+            let reply = await assistant.send(
+                task.prompt,
+                settings: settings,
+                todos: todos,
+                diary: diary,
+                speakReply: false,
+                speaker: SpeechSpeaker(),
+                autoConfirmWrites: true
+            )
+            if reply != nil {
+                ScheduledTaskStore.shared.markRun(id: task.id)
             }
         }
     }

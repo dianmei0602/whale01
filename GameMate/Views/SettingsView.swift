@@ -23,6 +23,8 @@ struct SettingsView: View {
     @State private var showDiagnostics = false
 
     @State private var showVolcano = false
+    @State private var showScheduled = false
+    @State private var scheduled = ScheduledTaskStore.shared
     @State private var volcanoAppID = ""
     @State private var volcanoToken = ""
     @State private var volcanoSaved = false
@@ -66,6 +68,7 @@ struct SettingsView: View {
                 assistantSection
                 voiceSection
                 volcanoSection
+                scheduledSection
                 placeSection
                 dataSection
             }
@@ -384,6 +387,51 @@ struct SettingsView: View {
                 )
             }
             .onAppear { loadVolcano() }
+        }
+    }
+
+    // MARK: - 定时任务
+
+    private var scheduledSection: some View {
+        Section {
+            DisclosureGroup(isExpanded: $showScheduled) {
+                if scheduled.tasks.isEmpty {
+                    Text("还没有定时任务。在「对话」里说「每天早上八点推荐新闻」就能创建。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(scheduled.tasks) { task in
+                        HStack(alignment: .top, spacing: Space.s) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(task.prompt)
+                                    .font(.footnote)
+                                Text(scheduled.describe(task))
+                                    .font(.caption2)
+                                    .foregroundStyle(Theme.tertiaryText)
+                            }
+                            Spacer(minLength: 0)
+                            Button(role: .destructive) {
+                                scheduled.remove(id: task.id)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                Text("到点会发系统通知；打开 App 时助手直接执行这条指令，结果留在对话页。")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.tertiaryText)
+            } label: {
+                sectionLabel(
+                    "定时任务",
+                    icon: "clock.arrow.circlepath",
+                    summary: scheduled.tasks.isEmpty ? "未设置" : "\(scheduled.tasks.count) 个"
+                )
+            }
         }
     }
 

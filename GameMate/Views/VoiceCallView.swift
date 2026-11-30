@@ -76,6 +76,8 @@ struct LegacyVoiceCallView: View {
             .padding(.top, 3)
         }
         .task {
+            // 通话期间别让屏幕自己睡过去，否则麦克风会被系统收走
+            UIApplication.shared.isIdleTimerDisabled = true
             // 通话里停顿 1.4 秒就收尾，比文字语音输入的 2.5 秒更跟手
             recognizer.silenceInterval = 1.4
             await startListening()
@@ -101,6 +103,7 @@ struct LegacyVoiceCallView: View {
             }
         }
         .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
             loop?.cancel()
             speaker.stop()
             recognizer.stop()
@@ -301,7 +304,8 @@ struct LegacyVoiceCallView: View {
                 diary: diary,
                 speakReply: true,
                 speaker: speaker,
-                voiceCall: true
+                voiceCall: true,
+                autoConfirmWrites: true
             )
             guard !Task.isCancelled else { return }
 
@@ -322,6 +326,7 @@ struct LegacyVoiceCallView: View {
     }
 
     private func hangUp() {
+        UIApplication.shared.isIdleTimerDisabled = false
         phase = .ended
         loop?.cancel()
         speaker.stop()

@@ -50,6 +50,8 @@ final class AssistantViewModel {
     private var traceItems: [TraceItem] = []
     /// 主动消息生成中的互斥，避免页面重入时发两条
     private var isBriefing = false
+    /// 语音指令没有确认卡片可点，写操作直接执行
+    private var autoApproveWrites = false
 
     /// 一轮里要调三个以上工具时，把步骤摊开给用户看
     struct RunStep: Identifiable {
@@ -72,7 +74,8 @@ final class AssistantViewModel {
         let callBase = """
         你是「鲸鱼」App 里的 AI 助手，正在和用户实时语音通话。
         像朋友打电话一样聊天：一次只说一两句，口语化、自然，先回应用户的情绪和问题本身；不要复述用户的话，不要列清单，不要念来源，不要用 Markdown。
-        只有用户明确要查天气、位置、股价、新闻、榜单、待办或附近地点时，才调用对应工具；普通聊天、观点、常识、写作、情感陪伴直接回答，不要使用 web_search 或 fetch_url。
+        只有用户明确要查天气、位置、股价、新闻、榜单、待办或附近地点，或者明确让你设闹钟、加待办、写日记、定定时任务、控制音乐、打开某个页面时，才调用对应工具；普通聊天、观点、常识、写作、情感陪伴直接回答，不要使用 web_search 或 fetch_url。
+        设闹钟用 set_alarm，查看或取消闹钟用 manage_alarms；让某件事每天或每周固定时间执行（比如每天早晨推荐新闻、晚上复盘）用 schedule_task，查看或删除定时任务用 manage_scheduled_tasks。工具执行成功后，用一两句口语确认结果，不要念参数。
         拿不准的事实就说拿不准，不要为了查证去联网，也不要把搜索结果逐条念出来。
         可以自然追问一句，让对话继续。回答用简体中文。
         """
@@ -87,6 +90,7 @@ final class AssistantViewModel {
         用户让你记住某件事，或者提到稳定的偏好（常看的城市、喜欢的游戏、称呼、作息），用 remember 工具记下来，下次就能直接用。
         你还能看股票（大盘、个股、自选、板块）、把一段话写进当天日记、改待办（完成、改期、删除）、控制正在播放的音乐，以及把用户带到某个页面。用户说「打开股市」「暂停一下」这类话，直接调工具，不要只告诉他自己去点。
         用户报出持有某只股票的成本价和股数时，用 manage_position 记下来，之后行情卡会显示盈亏——不要自己心算收益。
+        设闹钟、一次性提醒用 set_alarm，查看或取消用 manage_alarms；让某件事每天或每周固定时间执行（比如每天早晨推荐新闻、晚上复盘一天）用 schedule_task，查看或删除定时任务用 manage_scheduled_tasks。
         写日记和改待办会先弹确认；用户拒绝了就到此为止，不要换个说法再试一次。
         回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
         拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。
@@ -349,6 +353,7 @@ final class AssistantViewModel {
         streamFlushTask = nil
     }
 
+    @discardableResult
     func send(
         _ text: String,
         settings: SettingsStore,
@@ -356,15 +361,18 @@ final class AssistantViewModel {
         diary: DiaryStore,
         speakReply: Bool,
         speaker: SpeechSpeaker,
-        voiceCall: Bool = false
-    ) async {
+        voiceCall: Bool = false,
+        autoConfirmWrites: Bool = false
+    ) async -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isThinking else { return }
+        guard !trimmed.isEmpty, !isThinking else { return nil }
 
         guard let apiKey = Self.currentAPIKey else {
             errorMessage = DeepSeekError.missingKey.errorDescription
-            return
+            return nil
         }
+        autoApproveWrites = autoConfirmWrites
+        defer { autoApproveWrites = false }
 
         errorMessage = nil
         SourceRegistry.reset()
@@ -460,6 +468,7 @@ final class AssistantViewModel {
                     speaker.speak(finalText)
                 }
             }
+            return finalText
         } catch {
             if voiceCall && speakReply {
                 speaker.stop()
@@ -478,7 +487,7 @@ final class AssistantViewModel {
                     messages.append(ChatMessage(role: .assistant, parts: parts(text: partial)))
                     saveChat()
                 }
-                return
+                return partial.isEmpty ? nil : partial
             }
 
             stopStream()
@@ -489,6 +498,7 @@ final class AssistantViewModel {
             // 已经查到的卡片和痕迹不该因为最后一步失败就消失
             messages.append(ChatMessage(role: .assistant, parts: parts(text: "抱歉，出了点问题：\(message)")))
             saveChat()
+            return "抱歉，出了点问题：\(message)"
         }
     }
 
@@ -509,7 +519,7 @@ final class AssistantViewModel {
             return ToolRunner.errorJSON(tool: call.name, message: "用户已经拒绝过这次操作，不要重试")
         }
 
-        if tool.access == .write, let prompt = tool.confirmationText(for: arguments) {
+        if tool.access == .write, !autoApproveWrites, let prompt = tool.confirmationText(for: arguments) {
             toolNote = "等你确认…"
             let approved = await askConfirmation(prompt)
             toolNote = nil

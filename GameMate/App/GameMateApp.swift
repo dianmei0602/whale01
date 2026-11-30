@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct GameMateApp: App {
@@ -13,6 +14,7 @@ struct GameMateApp: App {
     init() {
         // CI 端到端测试用：只有带 -seedAPIKey 时才从环境变量读 Key
         AssistantViewModel.seedKeyFromEnvironmentIfNeeded()
+        UNUserNotificationCenter.current().delegate = NotificationPresenter.shared
     }
 
     var body: some Scene {

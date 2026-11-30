@@ -4,10 +4,10 @@ import XCTest
 @MainActor
 final class ToolRegistryTests: XCTestCase {
 
-    func testRegistryHasSixteenUniqueTools() {
+    func testRegistryHasTwentyUniqueTools() {
         let names = AssistantToolbox.all.map(\.name)
 
-        XCTAssertEqual(names.count, 16)
+        XCTAssertEqual(names.count, 20)
         XCTAssertEqual(Set(names).count, names.count)
         XCTAssertTrue(names.contains("manage_todos"))
     }
@@ -25,7 +25,7 @@ final class ToolRegistryTests: XCTestCase {
 
     /// 第三层补的工具都要真的进注册表，否则模型看不到
     func testActionToolsAreRegistered() {
-        for name in ["get_stock", "manage_position", "write_diary", "update_todo", "control_music", "open_screen"] {
+        for name in ["get_stock", "manage_position", "write_diary", "update_todo", "set_alarm", "manage_alarms", "schedule_task", "manage_scheduled_tasks", "control_music", "open_screen"] {
             XCTAssertNotNil(AssistantToolbox.tool(named: name), "\(name) 没注册")
         }
     }
@@ -34,7 +34,7 @@ final class ToolRegistryTests: XCTestCase {
     func testOnlyUserDataWritesNeedConfirmation() {
         let writes = Set(AssistantToolbox.all.filter { $0.access == .write }.map(\.name))
 
-        XCTAssertEqual(writes, ["manage_todos", "update_todo", "write_diary", "manage_position"])
+        XCTAssertEqual(writes, ["manage_todos", "update_todo", "write_diary", "manage_position", "set_alarm", "manage_alarms", "schedule_task", "manage_scheduled_tasks"])
     }
 
     func testTodoAddAsksBeforeWriting() {
@@ -61,6 +61,27 @@ final class ToolRegistryTests: XCTestCase {
         XCTAssertFalse(names.contains("fetch_url"))
         XCTAssertTrue(names.contains("get_weather"))
         XCTAssertEqual(names.count, AssistantToolbox.all.count - 2)
+    }
+
+    func testAlarmAsksWithTheResolvedTime() {
+        let tool = AssistantToolbox.tool(named: "set_alarm")
+        XCTAssertNotNil(tool)
+
+        let prompt = tool?.confirmationText(for: ["time": "2026-11-30 07:00", "label": "起床"])
+        XCTAssertEqual(prompt, "要在 11月30日 07:00 设一个闹钟（起床）吗？")
+        // 时间解析不出来就交给工具报错，不弹空确认
+        XCTAssertNil(tool?.confirmationText(for: ["time": "随便"]))
+    }
+
+    func testScheduledTaskAsksWithPrompt() {
+        let tool = AssistantToolbox.tool(named: "schedule_task")
+        XCTAssertNotNil(tool)
+
+        XCTAssertEqual(
+            tool?.confirmationText(for: ["prompt": "推荐今天的 AI 新闻", "schedule": "每天 08:00"]),
+            "要创建定时任务「推荐今天的 AI 新闻」（每天 08:00）吗？"
+        )
+        XCTAssertNil(tool?.confirmationText(for: ["prompt": "  ", "schedule": "每天 08:00"]))
     }
 
     func testUnknownToolIsNotRegistered() {
