@@ -166,7 +166,7 @@ struct RealtimeCallScreen: View {
     // MARK: - 光球
 
     private var orb: some View {
-        VoiceOrb(level: service.level, isActive: service.isActive)
+        VoiceOrb(level: service.level, isActive: service.isActive, pitch: service.pitch)
             .frame(width: 190, height: 190)
         .contentShape(Circle())
         .onTapGesture {

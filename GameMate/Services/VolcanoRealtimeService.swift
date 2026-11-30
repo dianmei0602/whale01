@@ -86,6 +86,8 @@ final class VolcanoRealtimeService {
     private(set) var transcript = ""
     private(set) var replyText = ""
     private(set) var level: Double = 0
+    /// 0…1 的音调位置：低音偏左，高音偏右
+    private(set) var pitch: Double = 0.5
     private(set) var isMuted = false
     private(set) var errorMessage: String?
 
@@ -214,6 +216,12 @@ final class VolcanoRealtimeService {
                 // 原始电平每 50ms 跳一次，直接喂给动画会一顿一顿；做个低通
                 guard let self else { return }
                 self.level += (value - self.level) * 0.28
+            }
+        }
+        audio.onPitch = { [weak self] value in
+            Task { @MainActor in
+                guard let self else { return }
+                self.pitch += (value - self.pitch) * 0.30
             }
         }
         audio.onPlaybackIdle = { [weak self] in
@@ -523,6 +531,7 @@ final class VolcanoRealtimeService {
         replyText = ""
         errorMessage = nil
         level = 0
+        pitch = 0.5
         isMuted = false
     }
 
@@ -605,6 +614,7 @@ private final class VolcanoAudioIO {
 
     var onChunk: ((Data) -> Void)?
     var onLevel: ((Double) -> Void)?
+    var onPitch: ((Double) -> Void)?
     var onPlaybackIdle: (() -> Void)?
 
     var isPlaying: Bool { pcmPlayer.isPlaying }
@@ -659,6 +669,9 @@ private final class VolcanoAudioIO {
             },
             onLevel: { [weak self] value in
                 Task { @MainActor in self?.onLevel?(value) }
+            },
+            onPitch: { [weak self] value in
+                Task { @MainActor in self?.onPitch?(value) }
             }
         )
         self.capture = capture
@@ -806,20 +819,25 @@ private final class VolcanoAudioCapture: @unchecked Sendable {
     private let outputFormat: AVAudioFormat
     private let onChunk: (Data) -> Void
     private let onLevel: (Double) -> Void
+    private let onPitch: (Double) -> Void
 
     private var remainder = Data()
     private var lastLevelAt = Date.distantPast
+    private var lastPitchAt = Date.distantPast
+    private var smoothedPitch: Double = 0.5
 
     init(
         converter: AVAudioConverter,
         outputFormat: AVAudioFormat,
         onChunk: @escaping (Data) -> Void,
-        onLevel: @escaping (Double) -> Void
+        onLevel: @escaping (Double) -> Void,
+        onPitch: @escaping (Double) -> Void
     ) {
         self.converter = converter
         self.outputFormat = outputFormat
         self.onChunk = onChunk
         self.onLevel = onLevel
+        self.onPitch = onPitch
     }
 
     func process(_ buffer: AVAudioPCMBuffer) {
@@ -881,6 +899,27 @@ private final class VolcanoAudioCapture: @unchecked Sendable {
         if now.timeIntervalSince(lastLevelAt) >= 0.05 {
             lastLevelAt = now
             onLevel(normalized)
+        }
+
+        // 用零交叉率粗略估基频，映射到 70–400Hz 的 0…1 区间
+        guard rms > 0.008, buffer.format.sampleRate > 0 else { return }
+        var crossings = 0
+        var previousPositive = channel[0] >= 0
+        for index in 1..<count {
+            let positive = channel[index] >= 0
+            if positive != previousPositive { crossings += 1 }
+            previousPositive = positive
+        }
+        let duration = Double(count) / buffer.format.sampleRate
+        guard duration > 0 else { return }
+        let frequency = Double(crossings) / 2.0 / duration
+        let clamped = min(400, max(70, frequency))
+        let normalizedPitch = log(clamped / 70) / log(400 / 70)
+
+        if now.timeIntervalSince(lastPitchAt) >= 0.10 {
+            lastPitchAt = now
+            smoothedPitch += (normalizedPitch - smoothedPitch) * 0.22
+            onPitch(smoothedPitch)
         }
     }
 }
