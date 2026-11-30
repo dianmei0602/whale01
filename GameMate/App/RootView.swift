@@ -22,6 +22,10 @@ struct RootView: View {
                 .tabItem { Label("鲸鱼", systemImage: "bubble.left.and.bubble.right.fill") }
                 .tag(AppTab.assistant)
 
+            RealtimeCallTab()
+                .tabItem { Label("对话", systemImage: "waveform") }
+                .tag(AppTab.call)
+
             DiscoverView()
                 .tabItem { Label("发现", systemImage: "square.grid.2x2.fill") }
                 .tag(AppTab.discover)

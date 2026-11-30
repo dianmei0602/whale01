@@ -423,11 +423,11 @@ enum AssistantActionTools {
             access: .read,
             spec: function(
                 name: "open_screen",
-                description: "把用户带到 App 里的某个页面：首页、助手、记事、发现、股市。用户说「打开股市」「去记事看看」时用它；只切页面，不代替用户操作。",
+                description: "把用户带到 App 里的某个页面：首页、助手、实时对话、记事、发现、股市。用户说「打开股市」「去记事看看」时用它；只切页面，不代替用户操作。",
                 properties: [
                     "screen": [
                         "type": "string",
-                        "enum": ["home", "assistant", "notes", "discover", "stock"],
+                        "enum": ["home", "assistant", "call", "notes", "discover", "stock"],
                         "description": "要去哪个页面"
                     ] as [String: Any]
                 ],
@@ -444,13 +444,14 @@ enum AssistantActionTools {
         switch ((args["screen"] as? String) ?? "").lowercased() {
         case "home": router.tab = .home
         case "assistant": router.tab = .assistant
+        case "call": router.tab = .call
         case "notes": router.tab = .notes
         case "discover": router.tab = .discover
         case "stock":
             router.tab = .home
             router.pendingStockOpen = true
         default:
-            return json(["error": "screen 只能是 home / assistant / notes / discover / stock"])
+            return json(["error": "screen 只能是 home / assistant / call / notes / discover / stock"])
         }
 
         return json(["opened": router.tab.rawValue])

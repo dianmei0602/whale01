@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// 火山端到端实时语音通话：参考 Gemini Live 的沉浸式布局。
-struct VolcanoCallView: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var service = VolcanoRealtimeService()
-    @State private var showCaptions = true
+/// 实时语音通话的内容层：页签和弹窗共用，只负责展示，不负责启动/停止服务。
+struct RealtimeCallScreen: View {
+    let service: VolcanoRealtimeService
+    var onEnd: () -> Void
+    var onFallback: (() -> Void)? = nil
 
-    let onFallback: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var showCaptions = true
 
     var body: some View {
         ZStack {
@@ -32,6 +31,19 @@ struct VolcanoCallView: View {
                         .padding(.bottom, 12)
                 }
 
+                if case .ended = service.phase {
+                    Button("重新开始") {
+                        Task { await service.start() }
+                    }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(Theme.accent))
+                    .buttonStyle(.plain)
+                    .padding(.bottom, 10)
+                }
+
                 controls
 
                 Text("轻点光球可以打断")
@@ -42,18 +54,6 @@ struct VolcanoCallView: View {
             }
             .padding(.horizontal, 24)
             .padding(.top, 3)
-        }
-        .task {
-            await service.start()
-        }
-        .onDisappear {
-            service.stop()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background {
-                service.stop()
-                dismiss()
-            }
         }
     }
 
@@ -106,9 +106,7 @@ struct VolcanoCallView: View {
 
             Spacer()
 
-            Button {
-                hangUp()
-            } label: {
+            Button(action: onEnd) {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(primaryText.opacity(0.8))
@@ -116,7 +114,7 @@ struct VolcanoCallView: View {
                     .background(Circle().fill(glassFill))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("收起并结束")
+            .accessibilityLabel("结束通话")
         }
     }
 
@@ -201,10 +199,12 @@ struct VolcanoCallView: View {
                 }
                 .foregroundStyle(primaryText)
 
-                Button("改用普通通话") {
-                    onFallback()
+                if let onFallback {
+                    Button("改用普通通话") {
+                        onFallback()
+                    }
+                    .foregroundStyle(secondaryText)
                 }
-                .foregroundStyle(secondaryText)
             }
             .font(.system(size: 14, weight: .semibold))
         }
@@ -236,9 +236,7 @@ struct VolcanoCallView: View {
             }
 
             VStack(spacing: 7) {
-                Button {
-                    hangUp()
-                } label: {
+                Button(action: onEnd) {
                     Image(systemName: "waveform.slash")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
@@ -250,7 +248,7 @@ struct VolcanoCallView: View {
 
                 Text("结束")
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(secondaryText)
             }
         }
         .padding(.top, 6)
@@ -276,7 +274,7 @@ struct VolcanoCallView: View {
 
             Text(title)
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(secondaryText)
         }
     }
 
@@ -309,9 +307,36 @@ struct VolcanoCallView: View {
         default: return "等待中"
         }
     }
+}
 
-    private func hangUp() {
-        service.stop()
-        dismiss()
+/// 弹窗形态的实时通话：进入即连接，退出即挂断。
+struct VolcanoCallView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var service = VolcanoRealtimeService()
+
+    let onFallback: () -> Void
+
+    var body: some View {
+        RealtimeCallScreen(
+            service: service,
+            onEnd: {
+                service.stop()
+                dismiss()
+            },
+            onFallback: onFallback
+        )
+        .task {
+            await service.start()
+        }
+        .onDisappear {
+            service.stop()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                service.stop()
+                dismiss()
+            }
+        }
     }
 }

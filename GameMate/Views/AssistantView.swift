@@ -10,6 +10,7 @@ struct AssistantView: View {
     @Environment(AssistantViewModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @State private var bridge = CommandBridge.shared
+    @State private var router = AppRouter.shared
     @State private var input = ""
     @State private var showVoice = false
     @State private var reading: ReadingLink?
@@ -27,7 +28,6 @@ struct AssistantView: View {
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
-    @State private var showCall = false
     @State private var selectedText: SelectedText?
     /// 删除后给四秒撤销机会，比二次确认轻
     @State private var undoItem: UndoItem?
@@ -87,7 +87,7 @@ struct AssistantView: View {
             bridge.pending = nil
             if hasKey {
                 speaker.stop()
-                showCall = true
+                router.tab = .call
             }
         }
     }
@@ -291,9 +291,6 @@ struct AssistantView: View {
                     .padding(.bottom, 84)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-            }
-            .fullScreenCover(isPresented: $showCall) {
-                VoiceCallView()
             }
         }
         .task {
@@ -775,9 +772,6 @@ struct AssistantView: View {
 
     private var inputBar: some View {
         VStack(spacing: 0) {
-            voiceCallButton
-                .padding(.top, Space.s)
-
             if let pending = model.pendingAction {
                 confirmationCard(pending)
             }
@@ -811,7 +805,7 @@ struct AssistantView: View {
                             guard hasKey else { return }
                             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                             speaker.stop()
-                            showCall = true
+                            router.tab = .call
                         }
                         .accessibilityAddTraits(.isButton)
                         .accessibilityLabel("语音输入，长按实时对话")
@@ -860,38 +854,6 @@ struct AssistantView: View {
             .padding(.vertical, Space.s)
         }
         .background(Theme.card)
-    }
-
-    private var voiceCallButton: some View {
-        Button {
-            guard hasKey else { return }
-            speaker.stop()
-            showCall = true
-        } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "waveform")
-                    .font(.system(size: 19, weight: .semibold))
-                Text("实时对话")
-                    .font(.system(size: 15, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 10)
-            .background(
-                Capsule().fill(
-                    LinearGradient(
-                        colors: [Theme.accent, Theme.accentAlt],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-            )
-            .shadow(color: Theme.accent.opacity(0.28), radius: 10, y: 4)
-        }
-        .buttonStyle(.plain)
-        .disabled(!hasKey)
-        .opacity(hasKey ? 1 : 0.5)
-        .accessibilityLabel("开始实时对话")
     }
 
     private var lastAssistantText: String {

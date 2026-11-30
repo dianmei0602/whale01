@@ -4,6 +4,7 @@ import Observation
 enum AppTab: String, Hashable {
     case home
     case assistant
+    case call
     case discover
     case notes
 }

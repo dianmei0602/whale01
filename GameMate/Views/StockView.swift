@@ -46,6 +46,8 @@ struct StockView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
+            addSection
+
             SegmentedBar(items: Segment.allCases, title: { $0.rawValue }, selection: $segment)
 
             switch segment {
@@ -90,7 +92,6 @@ struct StockView: View {
             marketSection
             sectorSection
             flashSection
-            addSection
         }
     }
 
