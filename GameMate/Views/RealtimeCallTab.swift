@@ -1,38 +1,45 @@
 import SwiftUI
 
-/// 「对话」页签：进入即开始实时语音，切走或退到后台就挂断。
+/// 「对话」页签：默认待机，点「开始对话」才连接；切走或退到后台就挂断。
 struct RealtimeCallTab: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @State private var router = AppRouter.shared
     @State private var service = VolcanoRealtimeService()
     @State private var showLegacy = false
+    @State private var started = false
 
     var body: some View {
         Group {
             if VolcanoConfig.isConfigured {
                 RealtimeCallScreen(
                     service: service,
-                    onEnd: { service.stop() },
-                    onFallback: { showLegacy = true }
+                    onEnd: {
+                        started = false
+                        service.stop()
+                    },
+                    onFallback: { showLegacy = true },
+                    showsStart: true,
+                    onStart: {
+                        guard !started else { return }
+                        started = true
+                        Task { await service.start() }
+                    }
                 )
             } else {
                 placeholder
             }
         }
-        .onAppear { startIfActive() }
         .onChange(of: router.tab) { _, tab in
-            if tab == .call {
-                startIfActive()
-            } else {
+            if tab != .call {
+                started = false
                 service.stop()
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background {
+            if phase != .active {
+                started = false
                 service.stop()
-            } else if phase == .active, router.tab == .call {
-                startIfActive()
             }
         }
         .fullScreenCover(isPresented: $showLegacy) {
@@ -70,9 +77,4 @@ struct RealtimeCallTab: View {
         .background(AppBackground())
     }
 
-    private func startIfActive() {
-        guard router.tab == .call, VolcanoConfig.isConfigured else { return }
-        guard !service.isActive else { return }
-        Task { await service.start() }
-    }
 }

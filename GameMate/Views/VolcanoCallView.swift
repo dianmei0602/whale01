@@ -5,6 +5,8 @@ struct RealtimeCallScreen: View {
     let service: VolcanoRealtimeService
     var onEnd: () -> Void
     var onFallback: (() -> Void)? = nil
+    var showsStart = false
+    var onStart: (() -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var showCaptions = true
@@ -24,6 +26,11 @@ struct RealtimeCallScreen: View {
 
                 captions
 
+                if isIdle {
+                    startButton
+                        .padding(.top, 32)
+                }
+
                 Spacer(minLength: 16)
 
                 if case .failed(let message) = service.phase {
@@ -31,22 +38,24 @@ struct RealtimeCallScreen: View {
                         .padding(.bottom, 12)
                 }
 
-                if case .ended = service.phase {
-                    Button("重新开始") {
-                        Task { await service.start() }
+                if !isIdle {
+                    if case .ended = service.phase {
+                        Button("重新开始") {
+                            Task { await service.start() }
+                        }
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 10)
+                        .background(Capsule().fill(Theme.accent))
+                        .buttonStyle(.plain)
+                        .padding(.bottom, 10)
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 10)
-                    .background(Capsule().fill(Theme.accent))
-                    .buttonStyle(.plain)
-                    .padding(.bottom, 10)
+
+                    controls
                 }
 
-                controls
-
-                Text("轻点光球可以打断")
+                Text(isIdle ? "点开始，然后直接说话" : "轻点光球可以打断")
                     .font(.system(size: 11))
                     .foregroundStyle(faintText)
                     .padding(.top, 18)
@@ -55,6 +64,41 @@ struct RealtimeCallScreen: View {
             .padding(.horizontal, 24)
             .padding(.top, 3)
         }
+    }
+
+    private var isIdle: Bool {
+        guard showsStart else { return false }
+        if case .idle = service.phase { return true }
+        if case .ended = service.phase { return true }
+        return false
+    }
+
+    private var startButton: some View {
+        Button {
+            onStart?()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "waveform")
+                    .font(.system(size: 18, weight: .semibold))
+                Text("开始对话")
+                    .font(.system(size: 16, weight: .semibold))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 28)
+            .padding(.vertical, 13)
+            .background(
+                Capsule().fill(
+                    LinearGradient(
+                        colors: [Theme.accent, Theme.accentAlt],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+            )
+            .shadow(color: Theme.accent.opacity(0.35), radius: 14, x: 0, y: 6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("开始实时对话")
     }
 
     // MARK: - 背景
@@ -276,6 +320,7 @@ struct RealtimeCallScreen: View {
     // MARK: - 状态
 
     private var statusLine: String {
+        if isIdle { return "准备好了就开始" }
         if service.isMuted, case .listening = service.phase {
             return "已静音，点麦克风恢复"
         }
