@@ -219,7 +219,7 @@ struct LegacyVoiceCallView: View {
     private var controls: some View {
         HStack(alignment: .top, spacing: 30) {
             VoiceCircleControl(
-                icon: phase == .listening ? "mic.fill" : "hand.raised.fill",
+                icon: phase == .listening ? "waveform" : "waveform.slash",
                 title: phase == .listening ? "说完了" : "打断"
             ) {
                 tapOrb()

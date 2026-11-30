@@ -86,10 +86,10 @@ struct StockView: View {
 
     private var marketContent: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            marketSection
-            flashSection
-            sectorSection
             watchSection
+            marketSection
+            sectorSection
+            flashSection
             addSection
         }
     }
@@ -301,7 +301,7 @@ struct StockView: View {
     private var addSection: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
-                HeaderIconButton(systemName: "wave.3.right.circle", iconSize: 26) {
+                HeaderIconButton(systemName: "waveform", iconSize: 26) {
                     sheet = .voice
                 }
                 .accessibilityLabel("语音搜索股票")
@@ -472,32 +472,96 @@ struct StockView: View {
             EmptyStateView(icon: "newspaper", title: "暂时没有财经新闻")
                 .card()
         } else {
-            ForEach(news.items) { item in
-                Button {
-                    if let link = item.link { sheet = .reading(ReadingLink(link)) }
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.title)
-                            .font(.gmBody.weight(.medium))
-                            .foregroundStyle(Theme.textPrimary)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(3)
-                        HStack(spacing: Space.s) {
-                            Text(item.source)
-                                .font(.gmMeta)
-                                .foregroundStyle(Theme.accentAlt)
-                            Text(Format.relative(item.publishedAt))
-                                .font(.gmMeta)
-                                .foregroundStyle(Theme.tertiaryText)
-                            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: Space.l) {
+                ForEach(newsGroups) { group in
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text(group.id)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.secondaryText)
+                            .padding(.leading, 2)
+
+                        LazyVGrid(
+                            columns: [
+                                GridItem(.flexible(), spacing: Space.m),
+                                GridItem(.flexible(), spacing: Space.m)
+                            ],
+                            spacing: Space.m
+                        ) {
+                            ForEach(group.items) { item in
+                                newsCard(item)
+                            }
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .card(padding: Space.m)
                 }
-                .buttonStyle(.plain)
             }
         }
+    }
+
+    /// 按天分组，两列卡片，不再一整条竖排
+    private struct NewsGroup: Identifiable {
+        let id: String
+        let items: [NewsItem]
+    }
+
+    private var newsGroups: [NewsGroup] {
+        let calendar = Calendar.current
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+
+        var order: [String] = []
+        var buckets: [String: [NewsItem]] = [:]
+
+        for item in news.items {
+            let date = item.publishedAt ?? Date()
+            let key: String
+            if calendar.isDateInToday(date) {
+                key = "今天"
+            } else if calendar.isDateInYesterday(date) {
+                key = "昨天"
+            } else {
+                key = formatter.string(from: date)
+            }
+            if buckets[key] == nil { order.append(key) }
+            buckets[key, default: []].append(item)
+        }
+
+        return order.map { NewsGroup(id: $0, items: buckets[$0] ?? []) }
+    }
+
+    private func newsCard(_ item: NewsItem) -> some View {
+        Button {
+            if let link = item.link { sheet = .reading(ReadingLink(link)) }
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(item.title)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 6) {
+                    Text(item.source)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Theme.accentAlt)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(Format.relative(item.publishedAt))
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+            .padding(Space.m)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Theme.card)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 数据

@@ -110,17 +110,32 @@ struct StockCardView: View {
     }
 }
 
-/// 聊天里的待办卡：它替你做了什么，一目了然
+/// 聊天里的待办卡：能直接勾选完成，也能跳到足迹
 struct TodoCardView: View {
     let card: TodoCard
 
+    @Environment(TodoStore.self) private var todos
+    @State private var router = AppRouter.shared
+
+    private var linked: TodoItem? {
+        guard let id = card.todoID else { return nil }
+        return todos.items.first { $0.id == id }
+    }
+
+    private var isDone: Bool { linked?.isDone ?? (card.state == .completed) }
+
     var body: some View {
         HStack(spacing: Space.m) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(tint.opacity(0.12)))
+            Button(action: toggle) {
+                Image(systemName: isDone ? "checkmark.circle.fill" : icon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(isDone ? Theme.accentAlt : tint)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill((isDone ? Theme.accentAlt : tint).opacity(0.12)))
+            }
+            .buttonStyle(.plain)
+            .disabled(linked == nil || card.state == .deleted)
+            .accessibilityLabel(isDone ? "标记为未完成" : "标记为完成")
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(card.title)
@@ -136,10 +151,29 @@ struct TodoCardView: View {
             }
 
             Spacer(minLength: 0)
+
+            if linked != nil {
+                Button {
+                    router.tab = .notes
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.tertiaryText)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("在足迹中查看")
+            }
         }
         .padding(Space.m)
         .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func toggle() {
+        guard let linked else { return }
+        todos.toggle(linked)
     }
 
     private var icon: String {
@@ -158,6 +192,53 @@ struct TodoCardView: View {
         case .rescheduled: return .orange
         case .deleted: return .red
         }
+    }
+}
+
+/// 聊天里的日记卡：写进足迹之后还能跳过去看
+struct DiaryCardView: View {
+    let card: DiaryCard
+
+    @State private var router = AppRouter.shared
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            Image(systemName: "book.closed.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.journal)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(Theme.journal.opacity(0.12)))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(card.title.isEmpty ? "日记" : card.title)
+                    .font(.gmBody.weight(.medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(2)
+
+                if let detail = card.detail {
+                    Text(detail)
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            Button {
+                router.tab = .notes
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("在足迹中查看")
+        }
+        .padding(Space.m)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

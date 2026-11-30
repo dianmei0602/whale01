@@ -32,6 +32,15 @@ struct TodoCard: Codable, Hashable {
     let title: String
     let detail: String?
     let state: State
+    /// 对应本机待办，卡片可以直接勾选完成
+    var todoID: UUID? = nil
+}
+
+struct DiaryCard: Codable, Hashable {
+    let title: String
+    let detail: String?
+    /// 对应本机日记，用来跳去足迹查看
+    var entryID: UUID? = nil
 }
 
 struct WeatherCard: Codable, Hashable {
@@ -49,12 +58,13 @@ struct WeatherCard: Codable, Hashable {
 enum ChatCard: Hashable {
     case stock(StockCard)
     case todo(TodoCard)
+    case diary(DiaryCard)
     case weather(WeatherCard)
 }
 
 extension ChatCard: Codable {
     private enum CodingKeys: String, CodingKey {
-        case type, stock, todo, weather
+        case type, stock, todo, diary, weather
     }
 
     init(from decoder: Decoder) throws {
@@ -64,6 +74,8 @@ extension ChatCard: Codable {
             self = .stock(try container.decode(StockCard.self, forKey: .stock))
         case "todo":
             self = .todo(try container.decode(TodoCard.self, forKey: .todo))
+        case "diary":
+            self = .diary(try container.decode(DiaryCard.self, forKey: .diary))
         case "weather":
             self = .weather(try container.decode(WeatherCard.self, forKey: .weather))
         default:
@@ -84,6 +96,9 @@ extension ChatCard: Codable {
         case .todo(let card):
             try container.encode("todo", forKey: .type)
             try container.encode(card, forKey: .todo)
+        case .diary(let card):
+            try container.encode("diary", forKey: .type)
+            try container.encode(card, forKey: .diary)
         case .weather(let card):
             try container.encode("weather", forKey: .type)
             try container.encode(card, forKey: .weather)

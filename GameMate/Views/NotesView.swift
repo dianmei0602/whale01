@@ -506,7 +506,7 @@ struct NotesView: View {
                     inputFocused = false
                     editor = .voice
                 } label: {
-                    Image(systemName: "wave.3.right.circle")
+                    Image(systemName: "waveform")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                         .frame(width: 34, height: 34)

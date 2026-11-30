@@ -83,7 +83,7 @@ struct DiaryEditorView: View {
                         Button {
                             showVoice = true
                         } label: {
-                            toolLabel("语音输入", icon: "wave.3.right.circle")
+                            toolLabel("语音输入", icon: "waveform")
                         }
                         .buttonStyle(.plain)
 

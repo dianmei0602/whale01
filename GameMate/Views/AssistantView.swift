@@ -101,16 +101,10 @@ struct AssistantView: View {
     private var chatHeader: some View {
         PageHeader(title: "鲸鱼", subtitle: statusLine) {
             HStack(spacing: Space.s) {
-            HeaderIconButton(systemName: "waveform", isEnabled: hasKey) {
-                speaker.stop()
-                showCall = true
+            HeaderIconButton(systemName: "waveform") {
+                toggleReadAloud()
             }
-            .accessibilityLabel("语音聊天")
-
-            HeaderIconButton(systemName: "gearshape.fill") {
-                showSettings = true
-            }
-            .accessibilityLabel("设置")
+            .accessibilityLabel(speaker.isSpeaking ? "停止朗读" : "朗读最近一条回答")
 
             Menu {
                 Button {
@@ -379,7 +373,7 @@ struct AssistantView: View {
                     Circle()
                         .strokeBorder(Theme.accent.opacity(0.25), lineWidth: 1)
                         .frame(width: 124, height: 124)
-                    Image(systemName: "wave.3.right.circle")
+                    Image(systemName: "waveform")
                         .font(.system(size: 46, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                 }
@@ -457,7 +451,7 @@ struct AssistantView: View {
                 Button {
                     speaker.speak(message.text)
                 } label: {
-                    Label("朗读", systemImage: "speaker.wave.2")
+                    Label("朗读", systemImage: "waveform")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.secondaryText)
                 }
@@ -561,7 +555,7 @@ struct AssistantView: View {
             Button {
                 speaker.speak(message.text)
             } label: {
-                Label("朗读", systemImage: "speaker.wave.2")
+                Label("朗读", systemImage: "waveform")
             }
             Divider()
             Button(role: .destructive) {
@@ -721,6 +715,8 @@ struct AssistantView: View {
             StockCardView(card: stock)
         case .todo(let todo):
             TodoCardView(card: todo)
+        case .diary(let diary):
+            DiaryCardView(card: diary)
         case .weather(let weather):
             WeatherCardView(card: weather)
         }
@@ -768,6 +764,9 @@ struct AssistantView: View {
 
     private var inputBar: some View {
         VStack(spacing: 0) {
+            voiceCallButton
+                .padding(.top, Space.s)
+
             if let pending = model.pendingAction {
                 confirmationCard(pending)
             }
@@ -787,10 +786,10 @@ struct AssistantView: View {
 
             HStack(alignment: .bottom, spacing: Space.s) {
                 HStack(alignment: .bottom, spacing: 2) {
-                    Image(systemName: "wave.3.right.circle")
-                        .font(.system(size: 22, weight: .semibold))
+                    Image(systemName: "waveform")
+                        .font(.system(size: 27, weight: .semibold))
                         .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 42, height: 42)
                         .contentShape(Circle())
                         .onTapGesture {
                             guard hasKey else { return }
@@ -804,7 +803,7 @@ struct AssistantView: View {
                             showCall = true
                         }
                         .accessibilityAddTraits(.isButton)
-                        .accessibilityLabel("语音输入，长按免提通话")
+                        .accessibilityLabel("语音输入，长按实时对话")
                         .padding(.leading, 4)
                         .padding(.bottom, 4)
 
@@ -850,6 +849,52 @@ struct AssistantView: View {
             .padding(.vertical, Space.s)
         }
         .background(Theme.card)
+    }
+
+    private var voiceCallButton: some View {
+        Button {
+            guard hasKey else { return }
+            speaker.stop()
+            showCall = true
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "waveform")
+                    .font(.system(size: 19, weight: .semibold))
+                Text("实时对话")
+                    .font(.system(size: 15, weight: .semibold))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 10)
+            .background(
+                Capsule().fill(
+                    LinearGradient(
+                        colors: [Theme.accent, Theme.accentAlt],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+            )
+            .shadow(color: Theme.accent.opacity(0.28), radius: 10, y: 4)
+        }
+        .buttonStyle(.plain)
+        .disabled(!hasKey)
+        .opacity(hasKey ? 1 : 0.5)
+        .accessibilityLabel("开始实时对话")
+    }
+
+    private var lastAssistantText: String {
+        model.messages.last(where: { $0.role == .assistant })?.text ?? ""
+    }
+
+    private func toggleReadAloud() {
+        let text = lastAssistantText
+        guard !text.isEmpty else { return }
+        if speaker.isSpeaking {
+            speaker.stop()
+        } else {
+            speaker.speak(text)
+        }
     }
 
     // MARK: - 动作

@@ -6,7 +6,6 @@ enum DiscoverSource: String, CaseIterable, Identifiable {
     case news = "AI科技"
     case weibo = "微博"
     case zhihu = "知乎"
-    case stock = "股市"
 
     var id: String { rawValue }
 }
@@ -21,8 +20,6 @@ enum GameTab: String, CaseIterable, Identifiable {
 
 struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
-    @State private var router = AppRouter.shared
-    @State private var showSettings = false
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
     @State private var gameTab: GameTab = DiscoverView.initialGameTab
@@ -61,7 +58,6 @@ struct DiscoverView: View {
         case "news": return .news
         case "weibo": return .weibo
         case "zhihu": return .zhihu
-        case "stock": return .stock
         default: return .games
         }
     }
@@ -94,10 +90,6 @@ struct DiscoverView: View {
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {
-                if source == .stock {
-                    NotificationCenter.default.post(name: .stockRefreshRequested, object: nil)
-                    return
-                }
                 await loadCurrent(force: true)
             }
             .task {
@@ -108,13 +100,6 @@ struct DiscoverView: View {
             }
             .onChange(of: gameTab) { _, _ in
                 Task { await loadCurrent(force: false) }
-            }
-            .onAppear { applyPendingSource() }
-            .onChange(of: router.pendingDiscoverSource) { _, _ in
-                applyPendingSource()
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
             }
             .sheet(item: $sheet) { target in
                 switch target {
@@ -128,21 +113,9 @@ struct DiscoverView: View {
         }
     }
 
-    /// 从助手或别处切过来时，顺带打开指定子页（比如股市）
-    private func applyPendingSource() {
-        guard let pending = router.pendingDiscoverSource else { return }
-        router.pendingDiscoverSource = nil
-        source = pending
-    }
-
     private var header: some View {
-        PageHeader(title: "发现", subtitle: "资讯、榜单、热搜和行情") {
-            HStack(spacing: Space.s) {
-                subTabAccessory
-                HeaderIconButton(systemName: "gearshape.fill") {
-                    showSettings = true
-                }
-            }
+        PageHeader(title: "发现", subtitle: "资讯、榜单和热搜") {
+            subTabAccessory
         }
     }
 
@@ -157,7 +130,7 @@ struct DiscoverView: View {
             } label: {
                 subTabPill(gameTab.rawValue)
             }
-        case .news, .weibo, .zhihu, .stock:
+        case .news, .weibo, .zhihu:
             EmptyView()
         }
     }
@@ -191,8 +164,6 @@ struct DiscoverView: View {
             return hotWeibo.lastUpdated
         case .zhihu:
             return hotZhihu.lastUpdated
-        case .stock:
-            return nil
         }
     }
 
@@ -228,8 +199,6 @@ struct DiscoverView: View {
             sectionBody("微博热搜") { hotContent(hotWeibo) }
         case .zhihu:
             sectionBody("知乎热榜") { hotContent(hotZhihu) }
-        case .stock:
-            StockView()
         }
     }
 
@@ -445,8 +414,6 @@ struct DiscoverView: View {
             await hotWeibo.load(force: force)
         case .zhihu:
             await hotZhihu.load(force: force)
-        case .stock:
-            break
         }
     }
 }

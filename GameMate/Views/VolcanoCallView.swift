@@ -220,7 +220,7 @@ struct VolcanoCallView: View {
     private var controls: some View {
         HStack(alignment: .top, spacing: 30) {
             circleControl(
-                icon: service.isMuted ? "mic.slash.fill" : "mic.fill",
+                icon: service.isMuted ? "waveform.slash" : "waveform",
                 title: service.isMuted ? "已静音" : "静音"
             ) {
                 service.toggleMute()

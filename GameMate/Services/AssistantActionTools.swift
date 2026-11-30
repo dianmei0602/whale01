@@ -252,6 +252,11 @@ enum AssistantActionTools {
         var entry = DiaryEntry()
         entry.text = text
         diary.add(entry)
+        CardRegistry.add(.diary(DiaryCard(
+            title: entry.title,
+            detail: "已写进足迹",
+            entryID: entry.id
+        )))
 
         return json([
             "written": true,
@@ -325,7 +330,7 @@ enum AssistantActionTools {
         switch action {
         case "complete":
             if !item.isDone { todos.toggle(item) }
-            CardRegistry.add(.todo(TodoCard(title: item.title, detail: nil, state: .completed)))
+            CardRegistry.add(.todo(TodoCard(title: item.title, detail: nil, state: .completed, todoID: item.id)))
             return json(["completed": item.title])
 
         case "reschedule":
@@ -339,7 +344,8 @@ enum AssistantActionTools {
             CardRegistry.add(.todo(TodoCard(
                 title: item.title,
                 detail: "改到 \(dayTime(date))",
-                state: .rescheduled
+                state: .rescheduled,
+                todoID: item.id
             )))
             return json([
                 "rescheduled": item.title,
@@ -348,7 +354,7 @@ enum AssistantActionTools {
 
         case "delete":
             todos.remove(id: item.id)
-            CardRegistry.add(.todo(TodoCard(title: item.title, detail: nil, state: .deleted)))
+            CardRegistry.add(.todo(TodoCard(title: item.title, detail: nil, state: .deleted, todoID: nil)))
             return json(["deleted": item.title])
 
         default:
@@ -441,8 +447,8 @@ enum AssistantActionTools {
         case "notes": router.tab = .notes
         case "discover": router.tab = .discover
         case "stock":
-            router.tab = .discover
-            router.pendingDiscoverSource = .stock
+            router.tab = .home
+            router.pendingStockOpen = true
         default:
             return json(["error": "screen 只能是 home / assistant / notes / discover / stock"])
         }

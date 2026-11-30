@@ -696,7 +696,8 @@ enum AssistantToolbox {
             CardRegistry.add(.todo(TodoCard(
                 title: title,
                 detail: item.dueDate.map { Format.relative($0) },
-                state: .added
+                state: .added,
+                todoID: item.id
             )))
 
             var payload: [String: Any] = ["added": title, "active_count": todos.active.count]

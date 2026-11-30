@@ -16,8 +16,8 @@ final class AppRouter {
     static let shared = AppRouter()
 
     var tab: AppTab = .assistant
-    /// 切到「发现」时顺带要打开的子页，比如股市
-    var pendingDiscoverSource: DiscoverSource?
+    /// 助手让 App 打开股票页时，切到「今天」并弹出股票面板
+    var pendingStockOpen = false
 
     private static let lastTabKey = "app.lastTab"
 

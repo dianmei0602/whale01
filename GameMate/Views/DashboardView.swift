@@ -5,20 +5,24 @@ import Foundation
 struct DashboardView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
+    @Environment(StockStore.self) private var stock
     @Environment(AudioPlayerService.self) private var player
 
     private enum SheetTarget: String, Identifiable {
-        case settings
         case player
         case weather
         case library
+        case stock
 
         var id: String { rawValue }
     }
 
+    @State private var router = AppRouter.shared
     @StateObject private var location = LocationProvider()
     @State private var weather = WeatherViewModel()
-    @State private var indexQuotes: [StockQuote] = []
+    @State private var watchQuotes: [StockQuote] = []
+    @State private var watchTrends: [String: [Double]] = [:]
+    @State private var quoteError: String?
     @State private var sheet: SheetTarget? = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
 
     var body: some View {
@@ -27,7 +31,7 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: Space.l) {
                     header
                     weatherCard
-                    marketStrip
+                    stockCard
                     musicCard
                     dailySection
                 }
@@ -36,17 +40,10 @@ struct DashboardView: View {
                 .padding(.bottom, 100)
             }
             .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .dismissKeyboardOnTap()
             .background(AppBackground())
-            .refreshable {
-                await refreshAll()
-            }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $sheet) { target in
                 switch target {
-                case .settings:
-                    SettingsView()
                 case .player:
                     MusicView()
                 case .library:
@@ -58,11 +55,25 @@ struct DashboardView: View {
                             placeName: weather.placeName.isEmpty ? settings.place.name : weather.placeName
                         )
                     }
+                case .stock:
+                    stockSheet
                 }
             }
         }
         .task {
             await refreshAll()
+            if router.pendingStockOpen {
+                router.pendingStockOpen = false
+                sheet = .stock
+            }
+        }
+        .onChange(of: router.pendingStockOpen) { _, open in
+            guard open else { return }
+            router.pendingStockOpen = false
+            sheet = .stock
+        }
+        .onChange(of: stock.codes) { _, _ in
+            Task { await loadWatchQuotes() }
         }
         .onChange(of: settings.place) { _, newPlace in
             Task { await weather.load(place: newPlace) }
@@ -89,80 +100,32 @@ struct DashboardView: View {
     // MARK: - 顶部
 
     private var header: some View {
-        PageHeader(title: "奋斗的年轻人", subtitle: Format.todayTitle()) {
-            headerButton(icon: "music.note") { sheet = .player }
-            headerButton(icon: "gearshape.fill") { sheet = .settings }
-        }
-    }
-
-    private func headerButton(icon: String, action: @escaping () -> Void) -> some View {
-        HeaderIconButton(systemName: icon, action: action)
-    }
-
-    // MARK: - 音乐
-
-    private var musicCard: some View {
-        HStack(spacing: Space.m) {
-            Button {
-                sheet = .player
-            } label: {
-                HStack(spacing: Space.m) {
-                    musicArtwork
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(player.source == .none ? "听点什么" : (player.title.isEmpty ? "正在播放" : player.title))
-                            .font(.gmBody.weight(.semibold))
-                            .foregroundStyle(Theme.textPrimary)
-                            .lineLimit(1)
-                        Text(player.source == .none ? "打开播放器，选专辑或导入音频" : player.subtitle)
-                            .font(.gmMeta)
-                            .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                if player.source == .none {
-                    sheet = .player
-                } else {
-                    player.togglePlayPause()
-                }
-            } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Theme.accent))
-            }
-            .buttonStyle(.plain)
-        }
-        .card(padding: Space.m)
-    }
-
-    @ViewBuilder
-    private var musicArtwork: some View {
-        if let image = player.artwork {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 46, height: 46)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        } else {
-            ZStack {
-                Theme.gradient
-                Image(systemName: "music.note")
-                    .font(.system(size: 18))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 46, height: 46)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
+        PageHeader(title: "奋斗的年轻人", subtitle: Format.todayTitle())
     }
 
     // MARK: - 天气
+
+    /// 瓷白卡片：浅色是暖白釉面，深色是炭黑釉面，不用翠绿渐变
+    private var porcelain: LinearGradient {
+        LinearGradient(
+            colors: [
+                porcelainColor(
+                    light: UIColor(red: 1.0, green: 0.996, blue: 0.988, alpha: 1),
+                    dark: UIColor(red: 0.118, green: 0.114, blue: 0.108, alpha: 1)
+                ),
+                porcelainColor(
+                    light: UIColor(red: 0.953, green: 0.941, blue: 0.918, alpha: 1),
+                    dark: UIColor(red: 0.086, green: 0.084, blue: 0.080, alpha: 1)
+                )
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    private func porcelainColor(light: UIColor, dark: UIColor) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
 
     private var weatherCard: some View {
         Button {
@@ -173,71 +136,92 @@ struct DashboardView: View {
                 location.request()
             }
         } label: {
-            HStack(alignment: .center, spacing: Space.m) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "location.fill")
-                            .font(.system(size: 10))
-                        Text(weather.placeName.isEmpty
-                             ? (settings.place.isSet ? settings.place.name : "未设置城市")
-                             : weather.placeName)
-                            .font(.gmMeta.weight(.semibold))
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(spacing: 5) {
+                    Image(systemName: "location.fill")
+                        .font(.system(size: 10))
+                    Text(weather.placeName.isEmpty
+                         ? (settings.place.isSet ? settings.place.name : "未设置城市")
+                         : weather.placeName)
+                        .font(.gmMeta.weight(.semibold))
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+                .foregroundStyle(Theme.secondaryText)
+
+                HStack(alignment: .center, spacing: Space.m) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let snapshot = weather.snapshot {
+                            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                                Text("\(Int(snapshot.current.temperature.rounded()))°")
+                                    .font(.system(size: 46, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(Theme.textPrimary)
+                                    .monospacedDigit()
+                                Text(WeatherCode.describe(snapshot.current.code))
+                                    .font(.gmTitle)
+                                    .foregroundStyle(Theme.textPrimary)
+                                if let today = snapshot.daily.first {
+                                    Text("\(Int(today.low.rounded()))° / \(Int(today.high.rounded()))°")
+                                        .font(.gmMeta)
+                                        .foregroundStyle(Theme.tertiaryText)
+                                        .monospacedDigit()
+                                }
+                            }
+
+                            Text(weatherMetaLine(snapshot))
+                                .font(.gmMeta)
+                                .foregroundStyle(Theme.secondaryText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        } else if weather.isLoading {
+                            ProgressView()
+                                .tint(Theme.accent)
+                                .padding(.vertical, Space.s)
+                        } else {
+                            Text(settings.place.isSet
+                                 ? (weather.errorMessage ?? "天气加载失败")
+                                 : "还没设置城市，点这里使用当前位置")
+                                .font(.gmMeta)
+                                .foregroundStyle(Theme.secondaryText)
+                        }
                     }
-                    .foregroundStyle(.white.opacity(0.85))
+
+                    Spacer(minLength: 0)
 
                     if let snapshot = weather.snapshot {
-                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                            Text("\(Int(snapshot.current.temperature.rounded()))°")
-                                .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                                .foregroundStyle(.white)
-                            Text(WeatherCode.describe(snapshot.current.code))
-                                .font(.gmTitle)
-                                .foregroundStyle(.white.opacity(0.95))
-                            if let today = snapshot.daily.first {
-                                Text("\(Int(today.low.rounded()))° / \(Int(today.high.rounded()))°")
-                                    .font(.gmMeta)
-                                    .foregroundStyle(.white.opacity(0.75))
-                            }
-                        }
-
-                        Text(weatherMetaLine(snapshot))
-                            .font(.gmMeta)
-                            .foregroundStyle(.white.opacity(0.8))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                    } else if weather.isLoading {
-                        ProgressView()
-                            .tint(.white)
-                            .padding(.vertical, Space.s)
-                    } else {
-                        Text(settings.place.isSet
-                             ? (weather.errorMessage ?? "天气加载失败")
-                             : "还没设置城市，点这里使用当前位置")
-                            .font(.gmMeta)
-                            .foregroundStyle(.white.opacity(0.9))
+                        Image(systemName: WeatherCode.symbol(snapshot.current.code, isDay: snapshot.current.isDay))
+                            .font(.system(size: 46, weight: .light))
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(weatherTint(snapshot.current.code))
                     }
                 }
-
-                Spacer(minLength: Space.s)
-
-                if let snapshot = weather.snapshot {
-                    Image(systemName: WeatherCode.symbol(snapshot.current.code, isDay: snapshot.current.isDay))
-                        .font(.system(size: 38))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.white)
-                }
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.55))
             }
             .padding(Space.l)
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Theme.cardGradient)
+                    .fill(porcelain)
             )
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(Theme.stroke.opacity(0.35), lineWidth: 1)
+            )
+            .shadow(color: Color.black.opacity(0.06), radius: 14, y: 6)
         }
         .buttonStyle(.plain)
+    }
+
+    private func weatherTint(_ code: Int) -> Color {
+        switch code {
+        case 0, 1: return Color(red: 0.95, green: 0.62, blue: 0.24)
+        case 2, 3: return Color(red: 0.52, green: 0.58, blue: 0.66)
+        case 45, 48: return Color(red: 0.52, green: 0.58, blue: 0.66)
+        case 51...67, 80...82: return Theme.accent
+        case 71...77, 85, 86: return Color(red: 0.42, green: 0.66, blue: 0.86)
+        case 95...99: return Color(red: 0.44, green: 0.40, blue: 0.74)
+        default: return Theme.secondaryText
+        }
     }
 
     private func weatherMetaLine(_ snapshot: WeatherSnapshot) -> String {
@@ -253,34 +237,208 @@ struct DashboardView: View {
         return parts.joined(separator: " · ")
     }
 
-    // MARK: - 行情
+    // MARK: - 自选股
 
     @ViewBuilder
-    private var marketStrip: some View {
-        if !indexQuotes.isEmpty {
-            HStack(spacing: 0) {
-                ForEach(Array(indexQuotes.prefix(3).enumerated()), id: \.element.id) { index, quote in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(quote.name)
-                            .font(.gmMeta)
-                            .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(1)
-                        Text(quote.percentText)
-                            .font(.gmBody.weight(.semibold))
-                            .foregroundStyle(GainColor.of(quote.change))
-                            .monospacedDigit()
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+    private var stockCard: some View {
+        Button {
+            sheet = .stock
+        } label: {
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(spacing: Space.s) {
+                    Text("自选股")
+                        .font(.gmSection)
+                        .foregroundStyle(Theme.textPrimary)
+                    Spacer(minLength: 0)
+                    Text("行情 · 财经新闻")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.tertiaryText)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.tertiaryText)
+                }
 
-                    if index < min(indexQuotes.count, 3) - 1 {
-                        Rectangle()
-                            .fill(Theme.stroke.opacity(0.5))
-                            .frame(width: 1, height: 30)
-                            .padding(.horizontal, Space.s)
+                if stock.codes.isEmpty {
+                    Text("还没有自选股，点这里添加")
+                        .font(.gmMeta)
+                        .foregroundStyle(Theme.secondaryText)
+                        .padding(.vertical, Space.s)
+                } else if watchQuotes.isEmpty {
+                    if let quoteError {
+                        Text(quoteError)
+                            .font(.gmMeta)
+                            .foregroundStyle(.orange)
+                    } else {
+                        ProgressView()
+                            .tint(Theme.accent)
+                            .padding(.vertical, Space.s)
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(watchQuotes.enumerated()), id: \.element.id) { index, quote in
+                            watchRow(quote)
+
+                            if index < watchQuotes.count - 1 {
+                                Rectangle()
+                                    .fill(Theme.stroke.opacity(0.4))
+                                    .frame(height: 0.5)
+                            }
+                        }
                     }
                 }
             }
-            .card(padding: Space.m)
+            .padding(Space.m)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(porcelain)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Theme.stroke.opacity(0.35), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func watchRow(_ quote: StockQuote) -> some View {
+        HStack(spacing: Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(quote.name)
+                    .font(.gmBody.weight(.medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                Text(quote.code)
+                    .font(.system(.caption2))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .monospacedDigit()
+            }
+            .frame(width: 84, alignment: .leading)
+
+            MiniTrendLine(values: watchTrends[quote.code] ?? [], change: quote.change)
+                .frame(height: 30)
+
+            Text(quote.priceText)
+                .font(.gmBody.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .monospacedDigit()
+
+            Text(quote.percentText)
+                .font(.gmMeta.weight(.medium))
+                .foregroundStyle(GainColor.of(quote.change))
+                .monospacedDigit()
+                .frame(width: 64, alignment: .trailing)
+        }
+        .padding(.vertical, 7)
+    }
+
+    private var stockSheet: some View {
+        NavigationStack {
+            ScrollView {
+                StockView()
+                    .padding(.horizontal, Space.l)
+                    .padding(.top, Space.s)
+                    .padding(.bottom, Space.xl)
+            }
+            .scrollIndicators(.hidden)
+            .background(AppBackground())
+            .navigationTitle("股票")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { sheet = nil }
+                }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    // MARK: - 音乐
+
+    /// 迷你播放器：瓷白底，封面 + 标题 + 进度条 + 播放控制
+    private var musicCard: some View {
+        HStack(spacing: Space.m) {
+            Button {
+                sheet = .player
+            } label: {
+                HStack(spacing: Space.m) {
+                    musicArtwork
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(player.source == .none ? "听点什么" : (player.title.isEmpty ? "正在播放" : player.title))
+                            .font(.gmBody.weight(.semibold))
+                            .foregroundStyle(Theme.textPrimary)
+                            .lineLimit(1)
+                        Text(player.source == .none ? "打开播放器，选专辑或导入音频" : player.subtitle)
+                            .font(.gmMeta)
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+
+                        if player.source != .none && player.duration > 0 {
+                            GeometryReader { geometry in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Theme.stroke.opacity(0.5))
+                                    Capsule()
+                                        .fill(Theme.accent)
+                                        .frame(
+                                            width: geometry.size.width
+                                                * CGFloat(min(1, max(0, player.currentTime / player.duration)))
+                                        )
+                                }
+                            }
+                            .frame(height: 3)
+                            .padding(.top, 2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                if player.source == .none {
+                    sheet = .player
+                } else {
+                    player.togglePlayPause()
+                }
+            } label: {
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(Circle().fill(Theme.accent))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(player.isPlaying ? "暂停" : "播放")
+        }
+        .padding(Space.m)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(porcelain)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Theme.stroke.opacity(0.35), lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private var musicArtwork: some View {
+        if let image = player.artwork {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 50, height: 50)
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        } else {
+            ZStack {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(Theme.accent.opacity(0.12))
+                Image(systemName: "music.note")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            .frame(width: 50, height: 50)
         }
     }
 
@@ -314,10 +472,72 @@ struct DashboardView: View {
             location.request()
         }
         let weatherTask = Task { await weather.load(place: settings.place) }
-        let indexTask = Task { @MainActor in
-            indexQuotes = (try? await StockService.quotes(for: StockService.indexCodes)) ?? []
-        }
+        let quotesTask = Task { await loadWatchQuotes() }
         _ = await weatherTask.value
-        _ = await indexTask.value
+        _ = await quotesTask.value
+    }
+
+    private func loadWatchQuotes() async {
+        guard !stock.codes.isEmpty else {
+            watchQuotes = []
+            watchTrends = [:]
+            return
+        }
+
+        let codes = Array(stock.codes.prefix(4))
+        do {
+            watchQuotes = try await StockService.quotes(for: codes)
+            quoteError = nil
+        } catch {
+            quoteError = FriendlyError.text(error)
+            return
+        }
+
+        await withTaskGroup(of: (String, [Double]).self) { group in
+            for code in codes {
+                group.addTask {
+                    let points = (try? await StockService.trend(code: code, points: 24, timeout: 6)) ?? []
+                    return (code, points)
+                }
+            }
+
+            var result: [String: [Double]] = [:]
+            for await (code, points) in group {
+                result[code] = points
+            }
+            watchTrends = result
+        }
+    }
+}
+
+/// 自选股的迷你 K 线走势：涨红跌绿
+private struct MiniTrendLine: View {
+    let values: [Double]
+    let change: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            if values.count > 1, let low = values.min(), let high = values.max(), high > low {
+                let points = values.map { CGFloat(($0 - low) / (high - low)) }
+                Path { path in
+                    for (index, value) in points.enumerated() {
+                        let x = geometry.size.width * CGFloat(index) / CGFloat(max(points.count - 1, 1))
+                        let y = geometry.size.height * (1 - value)
+                        if index == 0 {
+                            path.move(to: CGPoint(x: x, y: y))
+                        } else {
+                            path.addLine(to: CGPoint(x: x, y: y))
+                        }
+                    }
+                }
+                .stroke(GainColor.of(change), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+            } else {
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: geometry.size.height / 2))
+                    path.addLine(to: CGPoint(x: geometry.size.width, y: geometry.size.height / 2))
+                }
+                .stroke(Theme.stroke.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+        }
     }
 }
