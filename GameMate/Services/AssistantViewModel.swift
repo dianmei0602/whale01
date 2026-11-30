@@ -423,7 +423,12 @@ final class AssistantViewModel {
                 if steps.isEmpty, reply.toolCalls.count >= 3 {
                     steps = reply.toolCalls.map { RunStep(title: label(for: $0.name)) }
                 }
-                let context = ToolContext(settings: settings, todos: todos, diary: diary)
+                let context = ToolContext(
+                    settings: settings,
+                    todos: todos,
+                    diary: diary,
+                    lastAssistantText: messages.last(where: { $0.role == .assistant })?.text ?? ""
+                )
                 for call in reply.toolCalls {
                     let result = await perform(call, context: context)
                     history.append([
@@ -491,11 +496,13 @@ final class AssistantViewModel {
 
     /// 执行一个工具调用：按注册表找工具，写操作先问一句，再统一走超时和重试
     private func perform(_ call: DeepSeekReply.ToolCall, context: ToolContext) async -> String {
-        let arguments = (try? JSONSerialization.jsonObject(with: Data(call.arguments.utf8))) as? [String: Any] ?? [:]
+        var arguments = (try? JSONSerialization.jsonObject(with: Data(call.arguments.utf8))) as? [String: Any] ?? [:]
 
         guard let tool = AssistantToolbox.tool(named: call.name) else {
             return ToolRunner.errorJSON(tool: call.name, message: "没有这个工具")
         }
+
+        fillMissingText(call.name, &arguments, fallback: context.lastAssistantText)
 
         let signature = "\(call.name)|\(call.arguments)"
         guard !deniedCalls.contains(signature) else {
@@ -522,6 +529,30 @@ final class AssistantViewModel {
             recordTrace(call.name, arguments: arguments)
         }
         return result
+    }
+
+    /// 用户说「把刚才那段记下来」时模型可能不带正文，这里用上一条回答兜底
+    private func fillMissingText(_ name: String, _ arguments: inout [String: Any], fallback: String) {
+        let previous = fallback.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !previous.isEmpty else { return }
+
+        switch name {
+        case "write_diary":
+            let text = (arguments["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if text.isEmpty { arguments["text"] = previous }
+
+        case "manage_todos":
+            guard (arguments["action"] as? String) == "add" else { return }
+            let title = (arguments["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if title.isEmpty {
+                let firstLine = previous.components(separatedBy: .newlines).first ?? previous
+                let trimmed = firstLine.trimmingCharacters(in: .whitespacesAndNewlines)
+                arguments["title"] = trimmed.count > 40 ? String(trimmed.prefix(40)) : trimmed
+            }
+
+        default:
+            break
+        }
     }
 
     /// 工具结果算不算成功：只看顶层有没有 error 字段，不做字符串匹配

@@ -10,6 +10,8 @@ struct ToolContext {
     let settings: SettingsStore
     let todos: TodoStore
     let diary: DiaryStore
+    /// 上一条助手回答；用户说「把这段记下来」时用它兜底
+    var lastAssistantText: String = ""
 }
 
 /// 一个工具：描述、读写属性、执行体。

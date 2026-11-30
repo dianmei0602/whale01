@@ -216,7 +216,7 @@ enum AssistantActionTools {
             access: .write,
             spec: function(
                 name: "write_diary",
-                description: "把一段话写进今天的日记。用户说「帮我记一下今天…」「把这段写进日记」时用它。写之前会先让用户确认。",
+                description: "把一段话写进今天的日记。用户说「帮我记一下今天…」「把这段/刚才的回答写进日记」时用它；用户没有给出具体内容时，text 可以留空，系统会取上一条助手回答。写之前会先让用户确认。",
                 properties: [
                     "text": ["type": "string", "description": "日记正文；第一行会当作标题，可以写成「标题\\n正文」"] as [String: Any]
                 ],

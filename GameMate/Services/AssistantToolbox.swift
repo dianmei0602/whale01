@@ -81,7 +81,7 @@ enum AssistantToolbox {
             ),
             function(
                 name: "manage_todos",
-                description: "查看用户的待办列表，或新增一条待办（可以带截止时间）。",
+                description: "查看用户的待办列表，或新增一条待办（可以带截止时间）。用户说「把这段/刚才的回答存成待办」时可以省略 title，系统会取上一条回答。",
                 properties: [
                     "action": ["type": "string", "enum": ["list", "add"]] as [String: Any],
                     "title": ["type": "string", "description": "新增时必填，待办内容"] as [String: Any],

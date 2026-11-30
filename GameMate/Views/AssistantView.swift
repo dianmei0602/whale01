@@ -558,6 +558,17 @@ struct AssistantView: View {
                 Label("朗读", systemImage: "waveform")
             }
             Divider()
+            Button {
+                saveMessageToDiary(message)
+            } label: {
+                Label("记到日记", systemImage: "book.closed")
+            }
+            Button {
+                saveMessageAsTodo(message)
+            } label: {
+                Label("存为待办", systemImage: "checklist")
+            }
+            Divider()
             Button(role: .destructive) {
                 deleteWithUndo(message)
             } label: {
@@ -898,6 +909,33 @@ struct AssistantView: View {
     }
 
     // MARK: - 动作
+
+    /// 把这条回答直接记进今天的日记，四秒内可以撤销
+    private func saveMessageToDiary(_ message: ChatMessage) {
+        let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        var entry = DiaryEntry()
+        entry.text = text
+        diary.add(entry)
+        showUndo("已记到日记") {
+            diary.remove(id: entry.id)
+        }
+    }
+
+    /// 把这条回答存成待办：第一行当标题，全文放备注
+    private func saveMessageAsTodo(_ message: ChatMessage) {
+        let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let firstLine = (text.components(separatedBy: .newlines).first ?? text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        var item = TodoItem()
+        item.title = firstLine.count > 40 ? String(firstLine.prefix(40)) : firstLine
+        item.notes = text
+        todos.add(item)
+        showUndo("已存为待办") {
+            todos.remove(id: item.id)
+        }
+    }
 
     private func deleteWithUndo(_ message: ChatMessage) {
         guard let index = model.messages.firstIndex(where: { $0.id == message.id }) else { return }
