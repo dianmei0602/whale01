@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import UserNotifications
 
 /// App 在前台时也把闹钟/定时任务的通知弹出来并响铃
@@ -17,8 +18,8 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
 enum AlarmScheduler {
     static func schedule(at date: Date, label: String) async -> Bool {
         let center = UNUserNotificationCenter.current()
-        let settings = await settings(center)
-        if settings.authorizationStatus == .notDetermined {
+        let current = await settings(center)
+        if current.authorizationStatus == .notDetermined {
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
         }
         let updated = await settings(center)
