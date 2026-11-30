@@ -220,9 +220,17 @@ struct DiscoverView: View {
             EmptyStateView(icon: "newspaper", title: "暂时没有内容", message: "下拉可以重新加载")
                 .card()
         } else {
-            ForEach(vm.items) { item in
-                NewsCard(item: item, store: translations) { url in
-                    sheet = .reading(ReadingLink(url))
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: Space.m),
+                    GridItem(.flexible(), spacing: Space.m)
+                ],
+                spacing: Space.m
+            ) {
+                ForEach(vm.items) { item in
+                    NewsCard(item: item, store: translations) { url in
+                        sheet = .reading(ReadingLink(url))
+                    }
                 }
             }
         }
@@ -434,52 +442,54 @@ private struct NewsCard: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: Space.m) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    TagPill(text: item.source, color: Theme.accentAlt)
-                    Text(Format.relative(item.publishedAt))
-                        .font(.gmMeta)
-                        .foregroundStyle(Theme.tertiaryText)
-                    Spacer(minLength: Space.xs)
-                    if isEnglish {
-                        translateButton
-                    }
-                }
-
-                if showTranslation, let translated {
-                    Text(translated)
-                        .font(.gmBody.weight(.semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(8)
-                    Text("由 DeepSeek 翻译")
-                        .font(.gmMeta)
-                        .foregroundStyle(Theme.tertiaryText)
-                } else {
-                    Text(item.title)
-                        .font(.gmBody.weight(.semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(3)
-
-                    if !item.summary.isEmpty {
-                        Text(item.summary)
-                            .font(.gmMeta)
-                            .foregroundStyle(Theme.secondaryText)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(2)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            if showTranslation, let translated {
+                Text(translated)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(6)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(item.title)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer(minLength: 0)
 
-            if let imageURL = item.imageURL {
-                RemoteImage(url: imageURL, size: 76, corner: 10)
+            HStack(spacing: 5) {
+                Text(item.source)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.accentAlt)
+                    .lineLimit(1)
+
+                Text(Format.relative(item.publishedAt))
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .lineLimit(1)
+
+                Spacer(minLength: 0)
+
+                if isEnglish {
+                    translateButton
+                }
             }
         }
-        .card()
+        .frame(maxWidth: .infinity, minHeight: 122, alignment: .topLeading)
+        .padding(Space.m)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Theme.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Theme.stroke, lineWidth: 1)
+        )
+        .shadow(color: Theme.cardShadow, radius: 6, x: 0, y: 2)
         .contentShape(Rectangle())
         .onTapGesture {
             if let link = item.link {
@@ -516,9 +526,9 @@ private struct NewsCard: View {
                 }
             }
             .foregroundStyle(store.didFail(item.id) ? Color.orange : Theme.accentAlt)
-            .padding(.horizontal, Space.s)
-            .padding(.vertical, 3)
-            .background(Capsule().fill((store.didFail(item.id) ? Color.orange : Theme.accentAlt).opacity(0.14)))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Capsule().fill((store.didFail(item.id) ? Color.orange : Theme.accentAlt).opacity(0.12)))
         }
         .buttonStyle(.plain)
     }
