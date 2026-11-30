@@ -3,17 +3,11 @@ import Foundation
 
 enum DiscoverSource: String, CaseIterable, Identifiable {
     case games = "游戏"
+    case grossing = "畅销"
+    case steam = "Steam"
     case news = "AI科技"
     case weibo = "微博"
     case zhihu = "知乎"
-
-    var id: String { rawValue }
-}
-
-enum GameTab: String, CaseIterable, Identifiable {
-    case feed = "资讯"
-    case grossing = "畅销"
-    case steam = "Steam"
 
     var id: String { rawValue }
 }
@@ -22,7 +16,6 @@ struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
-    @State private var gameTab: GameTab = DiscoverView.initialGameTab
 
     @State private var games = NewsFeedViewModel(kind: .games)
     @State private var aiNews = NewsFeedViewModel(kind: .aiTech)
@@ -46,7 +39,7 @@ struct DiscoverView: View {
         }
     }
 
-    // 允许 `-startSource steam -startGame steam` 直接打开某个页，方便截图与调试
+    // 允许 `-startSource steam` 直接打开某个页，方便截图与调试
     private static var initialSource: DiscoverSource {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-startSource"),
@@ -55,21 +48,13 @@ struct DiscoverView: View {
         }
         switch arguments[arguments.index(after: index)] {
         case "games": return .games
+        case "grossing": return .grossing
+        case "steam": return .steam
         case "news": return .news
         case "weibo": return .weibo
         case "zhihu": return .zhihu
         default: return .games
         }
-    }
-
-    private static var initialGameTab: GameTab {
-        let arguments = ProcessInfo.processInfo.arguments
-        if let index = arguments.firstIndex(of: "-startGame"),
-           arguments.index(after: index) < arguments.endIndex,
-           let tab = GameTab(rawValue: arguments[arguments.index(after: index)]) {
-            return tab
-        }
-        return .feed
     }
 
     var body: some View {
@@ -98,9 +83,6 @@ struct DiscoverView: View {
             .onChange(of: source) { _, _ in
                 Task { await loadCurrent(force: false) }
             }
-            .onChange(of: gameTab) { _, _ in
-                Task { await loadCurrent(force: false) }
-            }
             .sheet(item: $sheet) { target in
                 switch target {
                 case .reading(let link):
@@ -114,56 +96,19 @@ struct DiscoverView: View {
     }
 
     private var header: some View {
-        PageHeader(title: "发现", subtitle: "资讯、榜单和热搜") {
-            subTabAccessory
-        }
-    }
-
-    @ViewBuilder
-    private var subTabAccessory: some View {
-        switch source {
-        case .games:
-            Menu {
-                ForEach(GameTab.allCases) { tab in
-                    Button(tab.rawValue) { gameTab = tab }
-                }
-            } label: {
-                subTabPill(gameTab.rawValue)
-            }
-        case .news, .weibo, .zhihu:
-            EmptyView()
-        }
-    }
-
-    private func subTabPill(_ title: String) -> some View {
-        HStack(spacing: 4) {
-            Text(title)
-                .font(.gmSection)
-            Image(systemName: "chevron.down")
-                .font(.system(size: 11, weight: .semibold))
-        }
-        .foregroundStyle(Theme.accent)
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, 7)
-        .background(Capsule().fill(Theme.accent.opacity(0.12)))
+        PageHeader(title: "发现", subtitle: "资讯、榜单和热搜")
     }
 
     // MARK: - 二级页签
 
     private var activeLastUpdated: Date? {
         switch source {
-        case .games:
-            switch gameTab {
-            case .feed: return games.lastUpdated
-            case .grossing: return appGrossing.lastUpdated
-            case .steam: return steam.lastUpdated
-            }
-        case .news:
-            return aiNews.lastUpdated
-        case .weibo:
-            return hotWeibo.lastUpdated
-        case .zhihu:
-            return hotZhihu.lastUpdated
+        case .games: return games.lastUpdated
+        case .grossing: return appGrossing.lastUpdated
+        case .steam: return steam.lastUpdated
+        case .news: return aiNews.lastUpdated
+        case .weibo: return hotWeibo.lastUpdated
+        case .zhihu: return hotZhihu.lastUpdated
         }
     }
 
@@ -185,14 +130,11 @@ struct DiscoverView: View {
     private var content: some View {
         switch source {
         case .games:
-            switch gameTab {
-            case .feed:
-                sectionBody("最新") { newsContent(games) }
-            case .grossing:
-                sectionBody("畅销榜") { appContent(appGrossing) }
-            case .steam:
-                sectionBody("Steam") { steamContent }
-            }
+            sectionBody("最新") { newsContent(games) }
+        case .grossing:
+            sectionBody("畅销榜") { appContent(appGrossing) }
+        case .steam:
+            sectionBody("Steam") { steamContent }
         case .news:
             sectionBody("最新") { newsContent(aiNews) }
         case .weibo:
@@ -220,6 +162,13 @@ struct DiscoverView: View {
             EmptyStateView(icon: "newspaper", title: "暂时没有内容", message: "下拉可以重新加载")
                 .card()
         } else {
+            // 第一条做头条大卡，其余两列，形成主次
+            if let first = vm.items.first {
+                NewsCard(item: first, store: translations, featured: true) { url in
+                    sheet = .reading(ReadingLink(url))
+                }
+            }
+
             LazyVGrid(
                 columns: [
                     GridItem(.flexible(), spacing: Space.m),
@@ -227,7 +176,7 @@ struct DiscoverView: View {
                 ],
                 spacing: Space.m
             ) {
-                ForEach(vm.items) { item in
+                ForEach(Array(vm.items.dropFirst())) { item in
                     NewsCard(item: item, store: translations) { url in
                         sheet = .reading(ReadingLink(url))
                     }
@@ -408,14 +357,11 @@ struct DiscoverView: View {
     private func loadCurrent(force: Bool) async {
         switch source {
         case .games:
-            switch gameTab {
-            case .feed:
-                await games.load(force: force)
-            case .grossing:
-                await appGrossing.load(region: settings.appStoreRegion, force: force)
-            case .steam:
-                await steam.load(region: settings.steamRegion, force: force)
-            }
+            await games.load(force: force)
+        case .grossing:
+            await appGrossing.load(region: settings.appStoreRegion, force: force)
+        case .steam:
+            await steam.load(region: settings.steamRegion, force: force)
         case .news:
             await aiNews.load(force: force)
         case .weibo:
@@ -429,6 +375,7 @@ struct DiscoverView: View {
 private struct NewsCard: View {
     let item: NewsItem
     let store: TranslationStore
+    var featured = false
     let open: (URL) -> Void
 
     @State private var showTranslation = false
@@ -445,17 +392,17 @@ private struct NewsCard: View {
         VStack(alignment: .leading, spacing: 8) {
             if showTranslation, let translated {
                 Text(translated)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: featured ? 19 : 14, weight: featured ? .semibold : .medium))
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(6)
+                    .lineLimit(featured ? 6 : 6)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(item.title)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: featured ? 19 : 14, weight: featured ? .semibold : .medium))
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(4)
+                    .lineLimit(featured ? 5 : 4)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -479,7 +426,7 @@ private struct NewsCard: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 122, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: featured ? 150 : 122, alignment: .topLeading)
         .padding(Space.m)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)

@@ -176,9 +176,9 @@ workflows:
             done
           done
 
-          shot "-startTab discover -startSource games -startGame 资讯" discover-game-feed
-          shot "-startTab discover -startSource games -startGame 畅销" discover-game-grossing
-          shot "-startTab discover -startSource games -startGame Steam" discover-game-steam
+          shot "-startTab discover -startSource games" discover-game-feed
+          shot "-startTab discover -startSource grossing" discover-game-grossing
+          shot "-startTab discover -startSource steam" discover-game-steam
           shot "-startTab discover -startSource news" discover-news-ai
           shot "-startTab discover -startSource weibo" discover-weibo
           shot "-startTab discover -startSource zhihu" discover-zhihu
