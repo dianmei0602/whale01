@@ -121,14 +121,8 @@ struct RealtimeCallScreen: View {
     // MARK: - 光球
 
     private var orb: some View {
-        ZStack {
-            Circle()
-                .strokeBorder(isDark ? .white.opacity(0.10) : .black.opacity(0.08), lineWidth: 1)
-                .frame(width: 218, height: 218)
-
-            VoiceOrb(level: service.level, isActive: service.isActive)
-                .frame(width: 190, height: 190)
-        }
+        VoiceOrb(level: service.level, isActive: service.isActive)
+            .frame(width: 190, height: 190)
         .contentShape(Circle())
         .onTapGesture {
             if service.isSpeaking {

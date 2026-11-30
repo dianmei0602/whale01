@@ -47,17 +47,8 @@ struct VoiceInputSheet: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 14)
 
-                ZStack {
-                    Circle()
-                        .strokeBorder(
-                            palette.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08),
-                            lineWidth: 1
-                        )
-                        .frame(width: 182, height: 182)
-
-                    VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
-                        .frame(width: 156, height: 156)
-                }
+                VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
+                    .frame(width: 156, height: 156)
                 .contentShape(Circle())
                 .onTapGesture { finishNow() }
                 .accessibilityElement()

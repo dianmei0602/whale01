@@ -110,17 +110,8 @@ struct LegacyVoiceCallView: View {
     // MARK: - 光球
 
     private var orb: some View {
-        ZStack {
-            Circle()
-                .strokeBorder(
-                    palette.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.08),
-                    lineWidth: 1
-                )
-                .frame(width: 218, height: 218)
-
-            VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
-                .frame(width: 190, height: 190)
-        }
+        VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
+            .frame(width: 190, height: 190)
         .contentShape(Circle())
         .onTapGesture(perform: tapOrb)
         .accessibilityElement()
