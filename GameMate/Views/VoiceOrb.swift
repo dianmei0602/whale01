@@ -19,6 +19,12 @@ struct VoiceOrb: View {
                 guard scale > 0 else { return }
 
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                canvas.clip(to: Path(ellipseIn: CGRect(
+                    x: center.x - scale / 2,
+                    y: center.y - scale / 2,
+                    width: scale,
+                    height: scale
+                )))
                 let activeLevel = isActive ? min(1, max(level, 0.04)) : 0.04
                 let pitchPosition = pitch * 2 - 1
                 let barWidth = max(1.5, scale * 0.020)
