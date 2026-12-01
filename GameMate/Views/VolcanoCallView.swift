@@ -136,7 +136,7 @@ struct RealtimeCallScreen: View {
     // MARK: - 背景
 
     private var isDark: Bool { colorScheme == .dark }
-    private var primaryText: Color { isDark ? .white : Color(red: 0.06, green: 0.09, blue: 0.16) }
+    private var primaryText: Color { GlassSoft.text }
     private var secondaryText: Color { primaryText.opacity(0.55) }
     private var faintText: Color { primaryText.opacity(0.30) }
     private var glassFill: Color { isDark ? .white.opacity(0.10) : .black.opacity(0.055) }
@@ -144,10 +144,10 @@ struct RealtimeCallScreen: View {
 
     private var background: some View {
         ZStack {
-            (isDark ? Color.black : Color(red: 0.969, green: 0.973, blue: 0.988))
+            GlassSoft.base
             RadialGradient(
                 colors: [
-                    Color(red: 0.282, green: 0.212, blue: 0.745).opacity(isDark ? 0.70 : 0.20),
+                    GlassSoft.deepBlue.opacity(isDark ? 0.70 : 0.20),
                     .clear
                 ],
                 center: .topLeading,
@@ -156,7 +156,7 @@ struct RealtimeCallScreen: View {
             )
             RadialGradient(
                 colors: [
-                    Color(red: 0.043, green: 0.424, blue: 0.580).opacity(isDark ? 0.65 : 0.18),
+                    GlassSoft.accent2.opacity(isDark ? 0.65 : 0.18),
                     .clear
                 ],
                 center: .bottomTrailing,
@@ -275,9 +275,9 @@ struct RealtimeCallScreen: View {
         HStack(spacing: 8) {
             if case .listening = service.phase, !service.isMuted {
                 Circle()
-                    .fill(Color(red: 0.37, green: 0.90, blue: 0.78))
+                    .fill(GlassSoft.accent2)
                     .frame(width: 6, height: 6)
-                    .shadow(color: Color(red: 0.37, green: 0.90, blue: 0.78).opacity(0.8), radius: 5)
+                    .shadow(color: GlassSoft.accent2.opacity(0.8), radius: 5)
             }
 
             Text(statusLine)
@@ -344,7 +344,7 @@ struct RealtimeCallScreen: View {
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 64, height: 64)
-                        .background(Circle().fill(Color(red: 0.85, green: 0.22, blue: 0.20)))
+                        .background(Circle().fill(GlassSoft.up))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("结束通话")

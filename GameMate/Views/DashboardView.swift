@@ -199,16 +199,7 @@ struct DashboardView: View {
     /// 三块主卡按含义分色：天气冷蓝、自选股钢蓝、音乐天青
     private var weatherSurface: LinearGradient {
         LinearGradient(
-            colors: [
-                porcelainColor(
-                    light: UIColor(red: 0.933, green: 0.957, blue: 1.0, alpha: 1),
-                    dark: UIColor(red: 0.094, green: 0.125, blue: 0.200, alpha: 1)
-                ),
-                porcelainColor(
-                    light: UIColor(red: 0.863, green: 0.910, blue: 1.0, alpha: 1),
-                    dark: UIColor(red: 0.071, green: 0.094, blue: 0.153, alpha: 1)
-                )
-            ],
+            colors: [Theme.surfaceWeatherTop, Theme.surfaceWeatherBottom],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -216,16 +207,7 @@ struct DashboardView: View {
 
     private var stockSurface: LinearGradient {
         LinearGradient(
-            colors: [
-                porcelainColor(
-                    light: UIColor(red: 0.914, green: 0.933, blue: 0.980, alpha: 1),
-                    dark: UIColor(red: 0.102, green: 0.125, blue: 0.188, alpha: 1)
-                ),
-                porcelainColor(
-                    light: UIColor(red: 0.847, green: 0.886, blue: 0.949, alpha: 1),
-                    dark: UIColor(red: 0.075, green: 0.098, blue: 0.149, alpha: 1)
-                )
-            ],
+            colors: [Theme.surfaceStockTop, Theme.surfaceStockBottom],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -233,23 +215,10 @@ struct DashboardView: View {
 
     private var musicSurface: LinearGradient {
         LinearGradient(
-            colors: [
-                porcelainColor(
-                    light: UIColor(red: 0.976, green: 0.953, blue: 0.914, alpha: 1),
-                    dark: UIColor(red: 0.129, green: 0.106, blue: 0.082, alpha: 1)
-                ),
-                porcelainColor(
-                    light: UIColor(red: 0.957, green: 0.914, blue: 0.843, alpha: 1),
-                    dark: UIColor(red: 0.102, green: 0.082, blue: 0.063, alpha: 1)
-                )
-            ],
+            colors: [Theme.surfaceMusicTop, Theme.surfaceMusicBottom],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
-    }
-
-    private func porcelainColor(light: UIColor, dark: UIColor) -> Color {
-        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
     }
 
     private var weatherCard: some View {
@@ -339,12 +308,12 @@ struct DashboardView: View {
 
     private func weatherTint(_ code: Int) -> Color {
         switch code {
-        case 0, 1: return Color(red: 0.95, green: 0.62, blue: 0.24)
-        case 2, 3: return Color(red: 0.52, green: 0.58, blue: 0.66)
-        case 45, 48: return Color(red: 0.52, green: 0.58, blue: 0.66)
+        case 0, 1: return Theme.journal
+        case 2, 3: return Theme.slate
+        case 45, 48: return Theme.slate
         case 51...67, 80...82: return Theme.accent
-        case 71...77, 85, 86: return Color(red: 0.42, green: 0.66, blue: 0.86)
-        case 95...99: return Color(red: 0.44, green: 0.40, blue: 0.74)
+        case 71...77, 85, 86: return Theme.accentAlt
+        case 95...99: return Theme.deepBlue
         default: return Theme.secondaryText
         }
     }

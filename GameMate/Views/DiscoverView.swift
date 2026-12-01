@@ -322,7 +322,7 @@ struct DiscoverView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(Color(red: 0.30, green: 0.62, blue: 0.20)))
+                    .background(RoundedRectangle(cornerRadius: 5).fill(Theme.accent))
                 Text(Format.price(item.originalPrice, currency: item.currency))
                     .font(.gmMeta)
                     .foregroundStyle(Theme.tertiaryText)
@@ -380,9 +380,9 @@ struct DiscoverView: View {
 
     private func badgeColor(_ badge: String) -> Color {
         switch badge {
-        case "沸", "热": return Color(red: 1.0, green: 0.42, blue: 0.35)
-        case "新": return Color(red: 0.36, green: 0.72, blue: 1.0)
-        case "升": return Color(red: 0.45, green: 0.85, blue: 0.5)
+        case "沸", "热": return Theme.coral
+        case "新": return Theme.accentAlt
+        case "升": return Theme.accentAlt
         default: return Theme.accent
         }
     }

@@ -16,21 +16,21 @@ struct CapabilitySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private let items: [Capability] = [
-        Capability(title: "天气", symbol: "cloud.sun.fill", tint: Color(red: 0.29, green: 0.56, blue: 0.85),
+        Capability(title: "天气", symbol: "cloud.sun.fill", tint: Theme.accent,
                    prompt: "今天天气怎么样？"),
-        Capability(title: "行情", symbol: "chart.line.uptrend.xyaxis", tint: Color(red: 0.85, green: 0.33, blue: 0.31),
+        Capability(title: "行情", symbol: "chart.line.uptrend.xyaxis", tint: Theme.coral,
                    prompt: "大盘现在怎么样？"),
-        Capability(title: "资讯", symbol: "newspaper.fill", tint: Color(red: 0.09, green: 0.60, blue: 0.57),
+        Capability(title: "资讯", symbol: "newspaper.fill", tint: Theme.deepBlue,
                    prompt: "有什么值得看的游戏资讯？"),
-        Capability(title: "榜单", symbol: "crown.fill", tint: Color(red: 0.88, green: 0.63, blue: 0.19),
+        Capability(title: "榜单", symbol: "crown.fill", tint: Theme.journal,
                    prompt: "App Store 畅销榜现在前面是什么？"),
-        Capability(title: "待办", symbol: "checklist", tint: Color(red: 0.48, green: 0.42, blue: 0.85),
+        Capability(title: "待办", symbol: "checklist", tint: Theme.accentAlt,
                    prompt: "我今天还有什么没做完的？"),
-        Capability(title: "日记", symbol: "book.closed.fill", tint: Color(red: 0.35, green: 0.56, blue: 0.35),
+        Capability(title: "日记", symbol: "book.closed.fill", tint: Theme.journal,
                    prompt: "回顾一下我这周的日记"),
-        Capability(title: "音乐", symbol: "music.note", tint: Color(red: 0.56, green: 0.56, blue: 0.58),
+        Capability(title: "音乐", symbol: "music.note", tint: Theme.slate,
                    prompt: "现在在放什么歌？"),
-        Capability(title: "联网", symbol: "magnifyingglass", tint: Color(red: 0.24, green: 0.43, blue: 0.62),
+        Capability(title: "联网", symbol: "magnifyingglass", tint: Theme.slate,
                    prompt: "最近有什么值得关注的科技新闻？")
     ]
 

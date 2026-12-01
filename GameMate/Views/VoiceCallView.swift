@@ -129,9 +129,9 @@ struct LegacyVoiceCallView: View {
             HStack(spacing: 8) {
                 if phase == .listening, recognizer.errorMessage == nil {
                     Circle()
-                        .fill(Color(red: 0.37, green: 0.90, blue: 0.78))
+                        .fill(GlassSoft.accent2)
                         .frame(width: 6, height: 6)
-                        .shadow(color: Color(red: 0.37, green: 0.90, blue: 0.78).opacity(0.8), radius: 5)
+                        .shadow(color: GlassSoft.accent2.opacity(0.8), radius: 5)
                 }
 
                 Text(statusLine)
@@ -232,7 +232,7 @@ struct LegacyVoiceCallView: View {
                 icon: "waveform.slash",
                 title: "结束",
                 size: 64,
-                fill: Color(red: 0.85, green: 0.22, blue: 0.20),
+                fill: GlassSoft.up,
                 iconColor: .white
             ) {
                 hangUp()

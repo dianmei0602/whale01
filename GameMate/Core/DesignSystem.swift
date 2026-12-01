@@ -148,8 +148,8 @@ struct SegmentedBar<Item: Hashable>: View {
 
 /// 中国市场习惯：红涨绿跌
 enum GainColor {
-    static let up = Color(red: 0.85, green: 0.22, blue: 0.20)
-    static let down = Color(red: 0.09, green: 0.60, blue: 0.34)
+    static let up = GlassSoft.dataUp
+    static let down = GlassSoft.dataDown
 
     static func of(_ value: Double) -> Color {
         if value > 0 { return up }

@@ -8,12 +8,12 @@ struct VoicePalette {
         isDark = scheme == .dark
     }
 
-    var primary: Color { isDark ? .white : Color(red: 0.06, green: 0.09, blue: 0.16) }
+    var primary: Color { GlassSoft.text }
     var secondary: Color { primary.opacity(0.55) }
     var faint: Color { primary.opacity(0.30) }
     var glass: Color { isDark ? .white.opacity(0.10) : .black.opacity(0.055) }
     var stroke: Color { isDark ? .white.opacity(0.14) : .black.opacity(0.08) }
-    var base: Color { isDark ? .black : Color(red: 0.969, green: 0.973, blue: 0.988) }
+    var base: Color { GlassSoft.base }
 }
 
 /// 深色是黑底彩色光晕，浅色是冷白底淡紫淡青。
@@ -26,7 +26,7 @@ struct VoiceAuraBackground: View {
             palette.base
             RadialGradient(
                 colors: [
-                    Color(red: 0.282, green: 0.212, blue: 0.745).opacity(palette.isDark ? 0.70 : 0.20),
+                    GlassSoft.deepBlue.opacity(palette.isDark ? 0.70 : 0.20),
                     .clear
                 ],
                 center: .topLeading,
@@ -35,7 +35,7 @@ struct VoiceAuraBackground: View {
             )
             RadialGradient(
                 colors: [
-                    Color(red: 0.043, green: 0.424, blue: 0.580).opacity(palette.isDark ? 0.65 : 0.18),
+                    GlassSoft.accent2.opacity(palette.isDark ? 0.65 : 0.18),
                     .clear
                 ],
                 center: .bottomTrailing,

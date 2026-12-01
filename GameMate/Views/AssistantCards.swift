@@ -336,9 +336,9 @@ struct WeatherCardView: View {
     private func aqiColor(_ aqi: Int) -> Color {
         switch aqi {
         case ..<51: return Theme.accentAlt
-        case 51...100: return Color(red: 0.72, green: 0.62, blue: 0.16)
+        case 51...100: return Theme.journal
         case 101...150: return .orange
-        case 151...200: return Color(red: 0.85, green: 0.35, blue: 0.20)
+        case 151...200: return Theme.coral
         default: return .red
         }
     }

@@ -18,6 +18,9 @@ import UIKit
 // 对齐 design/gamemate-ui-all.html 的 :root 与 [data-theme="dark"]
 
 enum GlassSoft {
+    /// 色板变更时递增，避免极光底图继续命中旧缓存
+    static let paletteVersion = "2026-12-01.1"
+
     private static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> UIColor {
         UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: a)
     }
@@ -36,6 +39,16 @@ enum GlassSoft {
     static let hair        = dynamic(rgb(24, 43, 63, 0.10), rgb(255, 255, 255, 0.12))
     /// 「降低透明度」开启后的不透明替代色
     static let cardOpaque  = dynamic(rgb(255, 255, 255), rgb(28, 34, 48))
+    /// 比 cardOpaque 略高一层的不透明卡片，用于输入框/占位等
+    static let cardHigh   = dynamic(rgb(248, 251, 255), rgb(36, 43, 60))
+
+    // 彩色大卡专用底色：保持不透明，只做冷蓝/钢蓝/暖瓷的区分
+    static let weatherSurfaceTop    = dynamic(rgb(238, 244, 255), rgb(24, 32, 51))
+    static let weatherSurfaceBottom = dynamic(rgb(220, 232, 255), rgb(18, 24, 39))
+    static let stockSurfaceTop      = dynamic(rgb(233, 238, 250), rgb(26, 32, 48))
+    static let stockSurfaceBottom   = dynamic(rgb(216, 226, 242), rgb(19, 25, 38))
+    static let musicSurfaceTop      = dynamic(rgb(249, 243, 233), rgb(33, 27, 21))
+    static let musicSurfaceBottom   = dynamic(rgb(244, 233, 215), rgb(26, 21, 16))
 
     // 文字：主色永远不透明，次级 74%，弱信息 50%
     static let text  = dynamic(rgb(24, 43, 63), rgb(234, 242, 255))
@@ -45,8 +58,6 @@ enum GlassSoft {
     // 语义色
     static let accent    = dynamic(rgb(59, 130, 246), rgb(107, 182, 255))
     static let accent2   = dynamic(rgb(103, 199, 255), rgb(138, 224, 255))
-    static let mint      = dynamic(rgb(127, 227, 196), rgb(95, 214, 180))
-    static let lavender  = dynamic(rgb(183, 156, 255), rgb(166, 140, 255))
     static let peach     = dynamic(rgb(255, 201, 176), rgb(255, 183, 155))
     static let gold      = dynamic(rgb(192, 138, 53), rgb(216, 171, 99))
     static let journal   = dynamic(rgb(168, 119, 64), rgb(210, 163, 109))
@@ -55,6 +66,9 @@ enum GlassSoft {
     static let slate     = dynamic(rgb(90, 103, 122), rgb(165, 178, 198))
     static let up        = dynamic(rgb(240, 89, 90), rgb(255, 114, 114))   // 红涨
     static let down      = dynamic(rgb(42, 174, 119), rgb(67, 197, 138))   // 绿跌
+    /// 数据语义色单独命名，避免和装饰色混用
+    static let dataUp    = up
+    static let dataDown  = down
 
     // 阴影：SwiftUI 用 radius + y 近似 CSS 的 blur / offset-y
     static let outerShadow  = dynamic(rgb(84, 116, 170, 0.16), rgb(0, 0, 0, 0.42))
@@ -117,7 +131,7 @@ enum Aurora {
 
     static func image(size: CGSize, dark: Bool) -> UIImage {
         let w = max(size.width, 1), h = max(size.height, 1)
-        let key = "\(Int(w))x\(Int(h))-\(dark ? "d" : "l")"
+        let key = "\(Int(w))x\(Int(h))-\(dark ? "d" : "l")-\(GlassSoft.paletteVersion)"
         if let hit = cache[key] { return hit }
 
         let blobs: [Blob] = dark
@@ -263,6 +277,7 @@ private struct GlassBase<S: Shape>: View {
 /// 对应设计稿 `.card` / `.group`，是替换 CardStyle / GroupCard 的核心。
 struct GlassCard: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var corner: CGFloat = GlassSoft.rCard
     var padding: CGFloat = 18
@@ -282,7 +297,10 @@ struct GlassCard: ViewModifier {
                 }
             }
             .overlay {
-                shape.strokeBorder(tint?.opacity(0.30) ?? GlassSoft.glassBorder, lineWidth: 1)
+                let border = contrast == .increased
+                    ? GlassSoft.text.opacity(0.35)
+                    : (tint?.opacity(0.30) ?? GlassSoft.glassBorder)
+                shape.strokeBorder(border, lineWidth: contrast == .increased ? 1.5 : 1)
             }
             .overlay {
                 // inset 0 1px 0 的白色高光
@@ -302,6 +320,7 @@ struct GlassCard: ViewModifier {
 /// 长列表里重复行如果用真玻璃，会成倍增加合成层，影响滚动帧率。
 struct GlassRow: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var corner: CGFloat = 16
     var padding: CGFloat = 12
@@ -318,7 +337,10 @@ struct GlassRow: ViewModifier {
                 }
             }
             .overlay {
-                shape.strokeBorder(tint?.opacity(0.30) ?? GlassSoft.glassBorder, lineWidth: 1)
+                let border = contrast == .increased
+                    ? GlassSoft.text.opacity(0.35)
+                    : (tint?.opacity(0.30) ?? GlassSoft.glassBorder)
+                shape.strokeBorder(border, lineWidth: contrast == .increased ? 1.5 : 1)
             }
             .shadow(color: GlassSoft.softShadow, radius: 8, x: 0, y: 3)
     }

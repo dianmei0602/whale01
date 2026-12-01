@@ -1313,15 +1313,11 @@ struct StockDetailView: View {
     }
 
     private func moneyColor(_ value: Double) -> Color {
-        if value > 0 { return Color(red: 0.85, green: 0.22, blue: 0.20) }
-        if value < 0 { return Color(red: 0.09, green: 0.60, blue: 0.34) }
-        return Theme.secondaryText
+        value == 0 ? Theme.secondaryText : GainColor.of(value)
     }
 
     private var color: Color {
-        if quote.isUp { return Color(red: 0.85, green: 0.22, blue: 0.20) }
-        if quote.isDown { return Color(red: 0.09, green: 0.60, blue: 0.34) }
-        return Theme.textPrimary
+        quote.isUp || quote.isDown ? GainColor.of(quote.change) : Theme.textPrimary
     }
 }
 private struct ExpandableText: View {

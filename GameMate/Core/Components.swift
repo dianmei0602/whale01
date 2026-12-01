@@ -143,9 +143,9 @@ struct RankBadge: View {
 
     private var tint: Color {
         switch rank {
-        case 1: return Color(red: 1.0, green: 0.78, blue: 0.25)
-        case 2: return Color(red: 0.78, green: 0.82, blue: 0.88)
-        case 3: return Color(red: 0.85, green: 0.56, blue: 0.32)
+        case 1: return Theme.journal
+        case 2: return Theme.slate
+        case 3: return Theme.coral
         default: return Theme.tertiaryText
         }
     }
