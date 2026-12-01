@@ -52,6 +52,10 @@ final class AudioPlayerService {
     var isPlaying: Bool = false
     var currentTime: Double = 0
     var duration: Double = 0
+    /// App 内音量；只作用于本地文件，系统音乐仍由系统音量控制
+    var volume: Double = 1 {
+        didSet { applyVolume() }
+    }
     /// 当前曲目封面，黑胶盘面用
     var artwork: UIImage?
     /// 播放模式，点界面上的模式按钮循环切换
@@ -90,6 +94,7 @@ final class AudioPlayerService {
             AudioSession.activatePlayback()
             let player = try AVAudioPlayer(contentsOf: url)
             player.prepareToPlay()
+            player.volume = Float(min(max(volume, 0), 1))
             player.play()
             audioPlayer = player
             artwork = nil
@@ -206,6 +211,10 @@ final class AudioPlayerService {
         case .none:
             break
         }
+    }
+
+    private func applyVolume() {
+        audioPlayer?.volume = Float(min(max(volume, 0), 1))
     }
 
     func seek(to seconds: Double) {

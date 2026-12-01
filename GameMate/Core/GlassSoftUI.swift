@@ -47,8 +47,6 @@ enum GlassSoft {
     static let weatherSurfaceBottom = dynamic(rgb(220, 232, 255), rgb(18, 24, 39))
     static let stockSurfaceTop      = dynamic(rgb(233, 238, 250), rgb(26, 32, 48))
     static let stockSurfaceBottom   = dynamic(rgb(216, 226, 242), rgb(19, 25, 38))
-    static let musicSurfaceTop      = dynamic(rgb(249, 243, 233), rgb(33, 27, 21))
-    static let musicSurfaceBottom   = dynamic(rgb(244, 233, 215), rgb(26, 21, 16))
 
     // 文字：主色永远不透明，次级 74%，弱信息 50%
     static let text  = dynamic(rgb(24, 43, 63), rgb(234, 242, 255))
@@ -62,6 +60,7 @@ enum GlassSoft {
     static let gold      = dynamic(rgb(192, 138, 53), rgb(216, 171, 99))
     static let journal   = dynamic(rgb(168, 119, 64), rgb(210, 163, 109))
     static let coral     = dynamic(rgb(184, 92, 74), rgb(224, 138, 120))
+    static let orange    = dynamic(rgb(242, 122, 58), rgb(255, 150, 92))
     static let deepBlue  = dynamic(rgb(47, 76, 140), rgb(127, 156, 224))
     static let slate     = dynamic(rgb(90, 103, 122), rgb(165, 178, 198))
     static let up        = dynamic(rgb(240, 89, 90), rgb(255, 114, 114))   // 红涨

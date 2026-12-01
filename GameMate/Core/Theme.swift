@@ -67,6 +67,7 @@ enum Theme {
     static let accentAlt = GlassSoft.accent2
     static let journal = GlassSoft.journal
     static let coral = GlassSoft.coral
+    static let orange = GlassSoft.orange
     static let deepBlue = GlassSoft.deepBlue
     static let slate = GlassSoft.slate
 
@@ -89,8 +90,6 @@ enum Theme {
     static let surfaceWeatherBottom = GlassSoft.weatherSurfaceBottom
     static let surfaceStockTop = GlassSoft.stockSurfaceTop
     static let surfaceStockBottom = GlassSoft.stockSurfaceBottom
-    static let surfaceMusicTop = GlassSoft.musicSurfaceTop
-    static let surfaceMusicBottom = GlassSoft.musicSurfaceBottom
 
     static var gradient: LinearGradient {
         LinearGradient(colors: [accent, accentAlt], startPoint: .topLeading, endPoint: .bottomTrailing)
