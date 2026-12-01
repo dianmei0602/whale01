@@ -116,6 +116,17 @@ struct DiscoverView: View {
         }
     }
 
+    private var sourceTint: Color {
+        switch source {
+        case .games: return Theme.accent
+        case .grossing: return Theme.accentAlt
+        case .steam: return Theme.journal
+        case .news: return Theme.deepBlue
+        case .weibo: return Theme.slate
+        case .zhihu: return Theme.slate
+        }
+    }
+
     private var header: some View {
         PageHeader(title: "发现", subtitle: "资讯、榜单和热搜") {
             HeaderIconButton(systemName: "gearshape.fill") {
@@ -190,20 +201,20 @@ struct DiscoverView: View {
         } else {
             // 第一条做头条大卡，其余两列，形成主次
             if let first = vm.items.first {
-                NewsCard(item: first, store: translations, featured: true) { url in
+                NewsCard(item: first, store: translations, featured: true, tint: sourceTint) { url in
                     sheet = .reading(ReadingLink(url))
                 }
             }
 
             LazyVGrid(
                 columns: [
-                    GridItem(.flexible(), spacing: Space.m),
-                    GridItem(.flexible(), spacing: Space.m)
+                    GridItem(.flexible(), spacing: Space.m, alignment: .top),
+                    GridItem(.flexible(), spacing: Space.m, alignment: .top)
                 ],
                 spacing: Space.m
             ) {
                 ForEach(Array(vm.items.dropFirst())) { item in
-                    NewsCard(item: item, store: translations) { url in
+                    NewsCard(item: item, store: translations, tint: sourceTint) { url in
                         sheet = .reading(ReadingLink(url))
                     }
                 }
@@ -244,7 +255,7 @@ struct DiscoverView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .card(padding: Space.m)
+                    .card(padding: 12, tint: sourceTint)
                 }
                 .buttonStyle(.plain)
             }
@@ -294,7 +305,7 @@ struct DiscoverView: View {
                             steamPrice(item)
                         }
                     }
-                    .card(padding: Space.m)
+                    .card(padding: 12, tint: sourceTint)
                 }
                 .buttonStyle(.plain)
             }
@@ -358,7 +369,7 @@ struct DiscoverView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .card(padding: Space.m)
+                    .card(padding: 12, tint: sourceTint)
                 }
                 .buttonStyle(.plain)
             }
@@ -402,6 +413,7 @@ private struct NewsCard: View {
     let item: NewsItem
     let store: TranslationStore
     var featured = false
+    var tint: Color = Theme.accent
     let open: (URL) -> Void
 
     @State private var showTranslation = false
@@ -421,23 +433,21 @@ private struct NewsCard: View {
                     .font(.system(size: featured ? 19 : 14, weight: featured ? .semibold : .medium))
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(featured ? 6 : 6)
+                    .lineLimit(featured ? 4 : 3)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(item.title)
                     .font(.system(size: featured ? 19 : 14, weight: featured ? .semibold : .medium))
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(featured ? 5 : 4)
+                    .lineLimit(featured ? 4 : 3)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
-            Spacer(minLength: 0)
 
             HStack(spacing: 5) {
                 Text(item.source)
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Theme.accentAlt)
+                    .foregroundStyle(tint)
                     .lineLimit(1)
 
                 Text(Format.relative(item.publishedAt))
@@ -452,15 +462,19 @@ private struct NewsCard: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: featured ? 150 : 122, alignment: .topLeading)
-        .padding(Space.m)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(14)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Theme.card)
+            ZStack {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Theme.card)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(tint.opacity(0.09))
+            }
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Theme.stroke, lineWidth: 1)
+                .strokeBorder(tint.opacity(0.22), lineWidth: 1)
         )
         .shadow(color: Theme.cardShadow, radius: 6, x: 0, y: 2)
         .contentShape(Rectangle())

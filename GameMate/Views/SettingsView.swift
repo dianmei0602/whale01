@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Environment(DiaryStore.self) private var diary
     @Environment(\.dismiss) private var dismiss
 
+    @State private var editing = false
     @State private var showAppearance = true
     @State private var showAssistant = false
     @State private var showVoice = false
@@ -61,13 +62,18 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                appearanceSection
+                editLockSection
                 proactiveSection
-                assistantSection
-                voiceSection
-                volcanoSection
-                placeSection
-                dataSection
+
+                Group {
+                    appearanceSection
+                    assistantSection
+                    voiceSection
+                    volcanoSection
+                    placeSection
+                    dataSection
+                }
+                .disabled(!editing)
             }
             .listStyle(.insetGrouped)
             .listRowBackground(Theme.card)
@@ -155,6 +161,24 @@ struct SettingsView: View {
             } label: {
                 sectionLabel("外观", icon: "paintbrush", summary: settings.appearance.title)
             }
+        }
+    }
+
+    // MARK: - 编辑锁
+
+    private var editLockSection: some View {
+        Section {
+            Toggle(isOn: $editing) {
+                Label(
+                    editing ? "编辑模式已开启" : "设置已锁定",
+                    systemImage: editing ? "lock.open.fill" : "lock.fill"
+                )
+            }
+            .tint(Theme.accent)
+        } footer: {
+            Text(editing
+                 ? "可以修改设置；关闭这个开关或离开设置页后会重新锁定。"
+                 : "锁定状态只能查看，避免误触修改或清除 Key、备份、位置等设置。")
         }
     }
 
@@ -472,8 +496,24 @@ struct SettingsView: View {
                     .font(.caption2)
                     .foregroundStyle(Theme.tertiaryText)
             } label: {
-                sectionLabel("位置", icon: "location", summary: settings.place.isSet ? settings.place.name : "未选择")
+                sectionLabel("位置", icon: "location", summary: placeSummary)
             }
+        }
+    }
+
+    private var placeSummary: String {
+        guard settings.useCurrentLocation else {
+            return settings.place.isSet ? settings.place.name : "未选择"
+        }
+        switch location.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            return "当前位置"
+        case .denied, .restricted:
+            return "定位未授权"
+        case .notDetermined:
+            return "等待定位授权"
+        @unknown default:
+            return "当前位置"
         }
     }
 

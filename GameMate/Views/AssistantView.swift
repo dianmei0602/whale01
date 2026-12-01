@@ -112,11 +112,6 @@ struct AssistantView: View {
             }
             .accessibilityLabel("和鲸鱼实时通话")
 
-            HeaderIconButton(systemName: "waveform") {
-                toggleReadAloud()
-            }
-            .accessibilityLabel(speaker.isSpeaking ? "停止朗读" : "朗读最近一条回答")
-
             Menu {
                 Button {
                     showSettings = true
@@ -888,20 +883,6 @@ struct AssistantView: View {
             .padding(.vertical, Space.s)
         }
         .background(.ultraThinMaterial)
-    }
-
-    private var lastAssistantText: String {
-        model.messages.last(where: { $0.role == .assistant })?.text ?? ""
-    }
-
-    private func toggleReadAloud() {
-        let text = lastAssistantText
-        guard !text.isEmpty else { return }
-        if speaker.isSpeaking {
-            speaker.stop()
-        } else {
-            speaker.speak(text)
-        }
     }
 
     // MARK: - 动作

@@ -190,6 +190,7 @@ struct DashboardView: View {
                     }
                 }
             }
+            .card(padding: Space.m, tint: Theme.accentAlt)
         }
     }
 

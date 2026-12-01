@@ -76,10 +76,20 @@ enum Theme {
         UIColor(red: 0.247, green: 0.576, blue: 0.831, alpha: 1),
         UIColor(red: 0.435, green: 0.714, blue: 0.918, alpha: 1)
     )
-    /// 记事页的日记色：暖金，和待办的鲸蓝拉开距离
+    /// 记事页的日记色：石墨蓝，和待办的亮蓝拉开距离
     static let journal = dynamic(
-        UIColor(red: 0.247, green: 0.435, blue: 0.690, alpha: 1),
-        UIColor(red: 0.561, green: 0.706, blue: 0.871, alpha: 1)
+        UIColor(red: 0.353, green: 0.420, blue: 0.533, alpha: 1),
+        UIColor(red: 0.651, green: 0.722, blue: 0.827, alpha: 1)
+    )
+    /// AI 资讯卡：深蓝
+    static let deepBlue = dynamic(
+        UIColor(red: 0.184, green: 0.298, blue: 0.549, alpha: 1),
+        UIColor(red: 0.498, green: 0.612, blue: 0.878, alpha: 1)
+    )
+    /// 榜单 / 热搜卡：石墨蓝灰
+    static let slate = dynamic(
+        UIColor(red: 0.353, green: 0.404, blue: 0.478, alpha: 1),
+        UIColor(red: 0.647, green: 0.698, blue: 0.776, alpha: 1)
     )
 
     /// #EDF2F6 / #000000：深色走 iOS 经典黑
@@ -184,25 +194,32 @@ struct AppBackground: View {
 struct CardStyle: ViewModifier {
     var padding: CGFloat
     var fill: Color
+    var tint: Color? = nil
 
     func body(content: Content) -> some View {
         content
             .padding(padding)
             .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(fill)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(fill)
+                    if let tint {
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(tint.opacity(0.08))
+                    }
+                }
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(Theme.stroke, lineWidth: 1)
+                    .strokeBorder(tint?.opacity(0.24) ?? Theme.stroke, lineWidth: 1)
             )
             .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
     }
 }
 
 extension View {
-    func card(padding: CGFloat = 16) -> some View {
-        modifier(CardStyle(padding: padding, fill: Theme.card))
+    func card(padding: CGFloat = 16, tint: Color? = nil) -> some View {
+        modifier(CardStyle(padding: padding, fill: Theme.card, tint: tint))
     }
 
     func cardHigh(padding: CGFloat = 16) -> some View {

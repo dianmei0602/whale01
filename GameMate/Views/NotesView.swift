@@ -228,27 +228,48 @@ struct NotesView: View {
             }
             .frame(width: ringSize, height: ringSize)
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(remaining == 0 ? "待办都完成了" : "还剩 \(remaining) 项待办")
                     .font(.gmSection)
                     .foregroundStyle(Theme.textPrimary)
-                Text("已完成 \(done) 项 · 今天 \(todos.todayItems.count) 项到期")
-                    .font(.gmMeta)
-                    .foregroundStyle(Theme.secondaryText)
+
+                HStack(spacing: Space.m) {
+                    metric("完成", value: done, color: Theme.accent)
+                    metric("待办", value: remaining, color: Theme.secondaryText)
+                    metric("今日", value: todos.todayItems.count, color: .orange)
+                    metric("日记", value: diary.entries.count, color: Theme.journal)
+                }
             }
 
             Spacer(minLength: 0)
         }
         .padding(Space.m)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Theme.card)
+            ZStack {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Theme.card)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Theme.accent.opacity(0.06))
+            }
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Theme.stroke, lineWidth: 1)
+                .strokeBorder(Theme.accent.opacity(0.20), lineWidth: 1)
         )
         .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
+    }
+
+    private func metric(_ title: String, value: Int, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(value)")
+                .font(.system(.subheadline, design: .rounded).weight(.bold))
+                .foregroundStyle(color)
+                .monospacedDigit()
+            Text(title)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(Theme.tertiaryText)
+        }
+        .frame(minWidth: 34, alignment: .leading)
     }
 
     // MARK: - 卡片
@@ -359,13 +380,20 @@ struct NotesView: View {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .fill(Theme.card)
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(color.opacity(0.10))
+                            .fill(color.opacity(0.15))
                     }
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Theme.stroke, lineWidth: 1)
+                        .strokeBorder(color.opacity(0.26), lineWidth: 1)
                 )
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(color.opacity(0.62))
+                        .frame(width: 3)
+                        .padding(.vertical, 12)
+                        .padding(.leading, 1)
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .shadow(color: Theme.cardShadow, radius: 8, x: 0, y: 3)
         }

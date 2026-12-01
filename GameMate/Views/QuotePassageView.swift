@@ -7,6 +7,7 @@ struct QuotePassageView: View {
     @State private var translation: String?
     @State private var translating = false
     @State private var failed = false
+    @State private var speaker = SpeechSpeaker()
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
@@ -41,6 +42,26 @@ struct QuotePassageView: View {
 
                 Spacer(minLength: 0)
 
+                Button {
+                    if speaker.isSpeaking {
+                        speaker.stop()
+                    } else {
+                        speaker.speak(passage.text)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: speaker.isSpeaking ? "stop.circle.fill" : "speaker.wave.2.fill")
+                        Text(speaker.isSpeaking ? "停止" : "朗读")
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Theme.accent.opacity(0.10)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(speaker.isSpeaking ? "停止朗读" : "朗读这段摘抄")
+
                 Text("经典")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.accentAlt)
@@ -50,10 +71,16 @@ struct QuotePassageView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+        .card(tint: Theme.deepBlue)
         .task(id: passage.text) {
             translation = QuoteTranslation.cached(passage.text)
             failed = false
+        }
+        .onChange(of: passage.text) { _, _ in
+            speaker.stop()
+        }
+        .onDisappear {
+            speaker.stop()
         }
     }
 

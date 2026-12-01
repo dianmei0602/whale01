@@ -25,13 +25,19 @@ struct ProactiveCenterContent: View {
 
     @State private var scheduled = ScheduledTaskStore.shared
     @State private var runs = ScheduledTaskRunStore.shared
+    @State private var editing = false
 
     var body: some View {
         List {
-            briefSection
-            overlapSection
-            taskSection
-            resultSection
+            editLockSection
+
+            Group {
+                briefSection
+                overlapSection
+                taskSection
+                resultSection
+            }
+            .disabled(!editing)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -39,6 +45,22 @@ struct ProactiveCenterContent: View {
         .navigationTitle("主动消息")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { runs.markAllRead() }
+    }
+
+    private var editLockSection: some View {
+        Section {
+            Toggle(isOn: $editing) {
+                Label(
+                    editing ? "编辑模式已开启" : "主动消息已锁定",
+                    systemImage: editing ? "lock.open.fill" : "lock.fill"
+                )
+            }
+            .tint(Theme.accent)
+        } footer: {
+            Text(editing
+                 ? "可以调整简报时间、删除任务或清空结果。"
+                 : "锁定状态只能查看，避免误删定时任务或清空结果。")
+        }
     }
 
     private var briefSection: some View {
