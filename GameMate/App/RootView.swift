@@ -6,6 +6,9 @@ struct RootView: View {
     @State private var router = AppRouter.shared
     @State private var bridge = CommandBridge.shared
     @State private var taskRunner = ScheduledTaskRunner.shared
+    @State private var taskRuns = ScheduledTaskRunStore.shared
+    @State private var showCall = false
+    @State private var callOrigin: AppTab = .home
 
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
@@ -18,14 +21,11 @@ struct RootView: View {
             DashboardView()
                 .tabItem { Label("今天", systemImage: "sun.max.fill") }
                 .tag(AppTab.home)
+                .badge(taskRuns.unreadCount)
 
             AssistantView()
                 .tabItem { Label("鲸鱼", systemImage: "bubble.left.and.bubble.right.fill") }
                 .tag(AppTab.assistant)
-
-            RealtimeCallTab()
-                .tabItem { Label("对话", systemImage: "waveform") }
-                .tag(AppTab.call)
 
             DiscoverView()
                 .tabItem { Label("发现", systemImage: "square.grid.2x2.fill") }
@@ -38,6 +38,17 @@ struct RootView: View {
         .onChange(of: router.tab) { _, _ in
             router.rememberTab()
             hideKeyboard()
+        }
+        .onChange(of: router.callRequest) { _, _ in
+            guard !showCall else { return }
+            callOrigin = router.tab
+            showCall = true
+        }
+        .fullScreenCover(isPresented: $showCall, onDismiss: {
+            router.tab = callOrigin
+        }) {
+            VoiceCallView()
+                .interactiveDismissDisabled()
         }
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)

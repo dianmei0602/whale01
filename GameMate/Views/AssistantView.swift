@@ -85,11 +85,17 @@ struct AssistantView: View {
 
         case .startCall:
             bridge.pending = nil
-            if hasKey {
-                speaker.stop()
-                router.tab = .call
-            }
+            startCall()
         }
+    }
+
+    private func startCall() {
+        guard hasKey || VolcanoConfig.isConfigured else {
+            showSettings = true
+            return
+        }
+        speaker.stop()
+        router.requestCall()
     }
 
     /// 小屏也留出气泡与右侧空白，别让长消息顶出屏幕
@@ -101,12 +107,23 @@ struct AssistantView: View {
     private var chatHeader: some View {
         PageHeader(title: "鲸鱼", subtitle: statusLine) {
             HStack(spacing: Space.s) {
+            HeaderIconButton(systemName: "phone.fill") {
+                startCall()
+            }
+            .accessibilityLabel("和鲸鱼实时通话")
+
             HeaderIconButton(systemName: "waveform") {
                 toggleReadAloud()
             }
             .accessibilityLabel(speaker.isSpeaking ? "停止朗读" : "朗读最近一条回答")
 
             Menu {
+                Button {
+                    showSettings = true
+                } label: {
+                    Label("设置", systemImage: "gearshape")
+                }
+                Divider()
                 Button {
                     showHistory = true
                 } label: {
@@ -812,8 +829,7 @@ struct AssistantView: View {
                         .onLongPressGesture(minimumDuration: 0.55) {
                             guard hasKey else { return }
                             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            speaker.stop()
-                            router.tab = .call
+                            startCall()
                         }
                         .accessibilityAddTraits(.isButton)
                         .accessibilityLabel("语音输入，长按实时对话")

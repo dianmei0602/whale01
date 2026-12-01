@@ -4,7 +4,6 @@ import Observation
 enum AppTab: String, Hashable {
     case home
     case assistant
-    case call
     case discover
     case notes
 }
@@ -16,9 +15,13 @@ enum AppTab: String, Hashable {
 final class AppRouter {
     static let shared = AppRouter()
 
-    var tab: AppTab = .assistant
+    var tab: AppTab = .home
     /// 助手让 App 打开股票页时，切到「今天」并弹出股票面板
     var pendingStockOpen = false
+    /// 每加一次表示「现在要打开全屏通话」，由根视图统一弹出
+    var callRequest = 0
+    /// 点任务结果通知后，切到今天并打开主动消息中心
+    var pendingProactiveOpen = false
 
     private static let lastTabKey = "app.lastTab"
 
@@ -40,5 +43,9 @@ final class AppRouter {
     /// 记下用户停在哪一页，下次启动直接回来
     func rememberTab() {
         UserDefaults.standard.set(tab.rawValue, forKey: Self.lastTabKey)
+    }
+
+    func requestCall() {
+        callRequest += 1
     }
 }

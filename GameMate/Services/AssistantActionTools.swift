@@ -778,7 +778,7 @@ enum AssistantActionTools {
         switch ((args["screen"] as? String) ?? "").lowercased() {
         case "home": router.tab = .home
         case "assistant": router.tab = .assistant
-        case "call": router.tab = .call
+        case "call": router.requestCall()
         case "notes": router.tab = .notes
         case "discover": router.tab = .discover
         case "stock":

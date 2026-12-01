@@ -14,6 +14,7 @@ struct DashboardView: View {
         case library
         case stock
         case proactive
+        case settings
 
         var id: String { rawValue }
     }
@@ -62,6 +63,8 @@ struct DashboardView: View {
                     stockSheet
                 case .proactive:
                     ProactiveCenterView()
+                case .settings:
+                    SettingsView()
                 }
             }
         }
@@ -71,6 +74,15 @@ struct DashboardView: View {
                 router.pendingStockOpen = false
                 sheet = .stock
             }
+            if router.pendingProactiveOpen {
+                router.pendingProactiveOpen = false
+                sheet = .proactive
+            }
+        }
+        .onChange(of: router.pendingProactiveOpen) { _, open in
+            guard open else { return }
+            router.pendingProactiveOpen = false
+            sheet = .proactive
         }
         .onChange(of: router.pendingStockOpen) { _, open in
             guard open else { return }
@@ -105,7 +117,21 @@ struct DashboardView: View {
     // MARK: - 顶部
 
     private var header: some View {
-        PageHeader(title: "奋斗的年轻人", subtitle: Format.todayTitle())
+        PageHeader(title: "奋斗的年轻人", subtitle: Format.todayTitle()) {
+            HStack(spacing: Space.s) {
+                if VolcanoConfig.isConfigured || AssistantViewModel.currentAPIKey != nil {
+                    HeaderIconButton(systemName: "phone.fill") {
+                        router.requestCall()
+                    }
+                    .accessibilityLabel("和鲸鱼实时通话")
+                }
+
+                HeaderIconButton(systemName: "gearshape.fill") {
+                    sheet = .settings
+                }
+                .accessibilityLabel("设置")
+            }
+        }
     }
 
     // MARK: - 主动消息

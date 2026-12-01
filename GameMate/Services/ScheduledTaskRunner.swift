@@ -20,8 +20,15 @@ final class ScheduledTaskRunStore {
 
     private(set) var runs: [ScheduledTaskRun] = []
     private let fileURL: URL
+    private static let lastViewedKey = "gm.taskRuns.lastViewedAt"
+    private var lastViewedAt: Date
+
+    var unreadCount: Int {
+        runs.filter { $0.createdAt > lastViewedAt }.count
+    }
 
     private init() {
+        lastViewedAt = Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: Self.lastViewedKey))
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
@@ -37,7 +44,13 @@ final class ScheduledTaskRunStore {
 
     func clear() {
         runs = []
+        markAllRead()
         save()
+    }
+
+    func markAllRead() {
+        lastViewedAt = Date()
+        UserDefaults.standard.set(lastViewedAt.timeIntervalSince1970, forKey: Self.lastViewedKey)
     }
 
     private func load() {

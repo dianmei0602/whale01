@@ -2,34 +2,43 @@ import SwiftUI
 
 /// 早间简报、晚间回顾和自定义定时任务的统一入口。
 struct ProactiveCenterView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ProactiveCenterContent()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { dismiss() }
+                            .fontWeight(.semibold)
+                    }
+                }
+        }
+    }
+}
+
+/// 不带导航容器的内容，设置页可以直接 push。
+struct ProactiveCenterContent: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
     @Environment(DiaryStore.self) private var diary
-    @Environment(\.dismiss) private var dismiss
 
     @State private var scheduled = ScheduledTaskStore.shared
     @State private var runs = ScheduledTaskRunStore.shared
 
     var body: some View {
-        NavigationStack {
-            List {
-                briefSection
-                overlapSection
-                taskSection
-                resultSection
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(AppBackground())
-            .navigationTitle("主动消息")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                        .fontWeight(.semibold)
-                }
-            }
+        List {
+            briefSection
+            overlapSection
+            taskSection
+            resultSection
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(AppBackground())
+        .navigationTitle("主动消息")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { runs.markAllRead() }
     }
 
     private var briefSection: some View {

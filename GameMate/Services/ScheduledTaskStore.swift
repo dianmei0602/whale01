@@ -12,6 +12,24 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     ) async -> UNNotificationPresentationOptions {
         [.banner, .sound, .list]
     }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let identifier = response.notification.request.identifier
+        await MainActor.run {
+            let router = AppRouter.shared
+            if identifier.hasPrefix("task-") {
+                router.tab = .home
+                router.pendingProactiveOpen = true
+            } else if identifier.hasPrefix("brief-") {
+                router.tab = .assistant
+            } else if identifier.hasPrefix("alarm-") {
+                router.tab = .home
+            }
+        }
+    }
 }
 
 /// 一次性闹钟：用本地通知在指定时间提醒。

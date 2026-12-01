@@ -30,11 +30,13 @@ struct DiscoverView: View {
     private enum SheetTarget: Identifiable {
         case reading(ReadingLink)
         case app(AppRankItem)
+        case settings
 
         var id: String {
             switch self {
             case .reading(let link): return "read-" + link.id
             case .app(let item): return "app-" + item.id
+            case .settings: return "settings"
             }
         }
     }
@@ -90,13 +92,20 @@ struct DiscoverView: View {
                         .ignoresSafeArea()
                 case .app(let item):
                     AppDetailView(item: item, region: settings.appStoreRegion)
+                case .settings:
+                    SettingsView()
                 }
             }
         }
     }
 
     private var header: some View {
-        PageHeader(title: "发现", subtitle: "资讯、榜单和热搜")
+        PageHeader(title: "发现", subtitle: "资讯、榜单和热搜") {
+            HeaderIconButton(systemName: "gearshape.fill") {
+                sheet = .settings
+            }
+            .accessibilityLabel("设置")
+        }
     }
 
     // MARK: - 二级页签

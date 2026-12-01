@@ -11,7 +11,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var showAppearance = true
-    @State private var showProactive = false
     @State private var showAssistant = false
     @State private var showVoice = false
     @State private var showPlace = false
@@ -111,9 +110,6 @@ struct SettingsView: View {
             }
         }
         .presentationDetents([.large])
-        .sheet(isPresented: $showProactive) {
-            ProactiveCenterView()
-        }
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url):
@@ -166,18 +162,11 @@ struct SettingsView: View {
 
     private var proactiveSection: some View {
         Section {
-            Button {
-                showProactive = true
+            NavigationLink {
+                ProactiveCenterContent()
             } label: {
-                HStack(spacing: Space.s) {
-                    sectionLabel("主动消息", icon: "bell.badge", summary: proactiveSummary)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.tertiaryText)
-                }
+                sectionLabel("主动消息", icon: "bell.badge", summary: proactiveSummary)
             }
-            .buttonStyle(.plain)
         }
     }
 
