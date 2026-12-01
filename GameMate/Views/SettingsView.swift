@@ -25,6 +25,7 @@ struct SettingsView: View {
     @State private var showVolcano = false
     @State private var showScheduled = false
     @State private var scheduled = ScheduledTaskStore.shared
+    @State private var taskRuns = ScheduledTaskRunStore.shared
     @State private var volcanoAppID = ""
     @State private var volcanoToken = ""
     @State private var volcanoSaved = false
@@ -118,7 +119,7 @@ struct SettingsView: View {
             case .success(let url):
                 do {
                     let restored = try BackupBuilder.restore(from: url, todos: todos, diary: diary)
-                    backupMessage = "已恢复 \(restored.diaries) 篇日记、\(restored.todos) 条待办、\(restored.images) 张图片"
+                    backupMessage = "已恢复 \(restored.diaries) 篇日记、\(restored.todos) 条待办、\(restored.scheduledTasks) 个定时任务、\(restored.images) 张图片"
                 } catch {
                     backupMessage = FriendlyError.text(error)
                 }
@@ -422,7 +423,32 @@ struct SettingsView: View {
                     }
                 }
 
-                Text("到点会发系统通知；打开 App 时助手直接执行这条指令，结果留在对话页。")
+                if !taskRuns.runs.isEmpty {
+                    Divider()
+
+                    Text("最近结果")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.secondaryText)
+
+                    ForEach(taskRuns.runs.prefix(3)) { run in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(run.prompt)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.tertiaryText)
+                            Text(run.text)
+                                .font(.footnote)
+                                .lineLimit(4)
+                        }
+                        .padding(.vertical, 2)
+                    }
+
+                    Button("清空结果", role: .destructive) {
+                        taskRuns.clear()
+                    }
+                    .font(.caption)
+                }
+
+                Text("到点会发系统通知；打开 App 时由独立执行器生成结果，不占用当前聊天，结果显示在下面的「最近结果」。")
                     .font(.caption2)
                     .foregroundStyle(Theme.tertiaryText)
             } label: {

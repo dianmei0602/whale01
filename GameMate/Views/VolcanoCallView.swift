@@ -14,6 +14,7 @@ struct RealtimeCallScreen: View {
     @Environment(TodoStore.self) private var todos
     @Environment(DiaryStore.self) private var diary
     @State private var speaker = SpeechSpeaker()
+    @State private var undo = VoiceUndo.shared
     @State private var showCaptions = true
 
     var body: some View {
@@ -34,6 +35,11 @@ struct RealtimeCallScreen: View {
                 if service.canRetryCommand {
                     retryCommandChip
                         .padding(.top, 10)
+                }
+
+                if undo.hasPending {
+                    undoChip
+                        .padding(.top, 8)
                 }
 
                 if isIdle {
@@ -76,7 +82,7 @@ struct RealtimeCallScreen: View {
         }
         .task { @MainActor in
             // 语音里的指令走本地工具链，再用火山音色把结果念出来
-            service.onVoiceQuery = { text in
+            service.onVoiceQuery = { text, context in
                 await assistant.send(
                     text,
                     settings: settings,
@@ -85,7 +91,8 @@ struct RealtimeCallScreen: View {
                     speakReply: false,
                     speaker: speaker,
                     voiceCall: true,
-                    autoConfirmWrites: true
+                    autoConfirmWrites: true,
+                    voiceContext: context
                 )
             }
         }
@@ -219,6 +226,28 @@ struct RealtimeCallScreen: View {
             .padding(.top, 26)
             .animation(.easeOut(duration: 0.2), value: service.replyText)
         }
+    }
+
+    private var undoChip: some View {
+        Button {
+            if let message = undo.undo(todos: todos, diary: diary) {
+                service.say(message)
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.system(size: 10, weight: .semibold))
+                Text("撤销上一步")
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(secondaryText)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(glassFill))
+            .overlay(Capsule().strokeBorder(glassStroke, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("撤销刚刚执行的操作")
     }
 
     private var retryCommandChip: some View {

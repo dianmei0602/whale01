@@ -8,7 +8,7 @@ enum AssistantActionTools {
     static let all: [AssistantTool] = [
         stockTool, positionTool, diaryTool, todoTool,
         alarmTool, manageAlarmsTool, scheduleTool, manageSchedulesTool,
-        musicTool, screenTool
+        undoTool, musicTool, screenTool
     ]
 
     // MARK: - 股票
@@ -31,22 +31,22 @@ enum AssistantActionTools {
                 required: ["kind"]
             ),
             confirmation: nil,
-            run: { args, _ in try await stock(args) }
+            run: { args, context in try await stock(args, suppressUI: context.suppressUI) }
         )
     }
 
-    private static func stock(_ args: [String: Any]) async throws -> String {
+    private static func stock(_ args: [String: Any], suppressUI: Bool = false) async throws -> String {
         switch (args["kind"] as? String) ?? "indices" {
         case "indices":
             let quotes = try await StockService.quotes(for: StockService.indexCodes)
-            addCard(title: "大盘", quotes: quotes)
+            addCard(title: "大盘", quotes: quotes, suppressUI: suppressUI)
             return quoteJSON(quotes)
 
         case "watchlist":
             let codes = StockStore.shared.codes
             guard !codes.isEmpty else { return json(["note": "自选里还没有股票"]) }
             let quotes = try await StockService.quotes(for: codes)
-            addCard(title: "自选股", quotes: quotes)
+            addCard(title: "自选股", quotes: quotes, suppressUI: suppressUI)
             return quoteJSON(quotes)
 
         case "sectors":
@@ -74,7 +74,7 @@ enum AssistantActionTools {
             if let first = quotes.first {
                 // 走势拿不到就不画线，不影响报价本身
                 let trend = (try? await StockService.trend(code: first.code)) ?? []
-                addCard(title: first.name, quotes: [first], trend: trend)
+                addCard(title: first.name, quotes: [first], trend: trend, suppressUI: suppressUI)
             }
             return quoteJSON(quotes)
 
@@ -83,8 +83,13 @@ enum AssistantActionTools {
         }
     }
 
-    private static func addCard(title: String, quotes: [StockQuote], trend: [Double]? = nil) {
-        guard !quotes.isEmpty else { return }
+    private static func addCard(
+        title: String,
+        quotes: [StockQuote],
+        trend: [Double]? = nil,
+        suppressUI: Bool = false
+    ) {
+        guard !quotes.isEmpty, !suppressUI else { return }
 
         let store = StockStore.shared
         let rows = quotes.map { quote -> StockCardRow in
@@ -245,8 +250,10 @@ enum AssistantActionTools {
         // 今天已经写过就接在后面，别在同一天留两条
         let calendar = Calendar.current
         if var today = diary.sorted.first(where: { calendar.isDateInToday($0.date) }) {
+            let original = today
             today.text = today.text + "\n\n" + text
             diary.update(today)
+            VoiceUndo.shared.record(.restoreDiary(original), label: "写日记")
             return json([
                 "written": true,
                 "appended": true,
@@ -257,6 +264,7 @@ enum AssistantActionTools {
         var entry = DiaryEntry()
         entry.text = text
         diary.add(entry)
+        VoiceUndo.shared.record(.removeDiary(entry.id), label: "写日记")
         CardRegistry.add(.diary(DiaryCard(
             title: entry.title,
             detail: "已写进足迹",
@@ -331,10 +339,18 @@ enum AssistantActionTools {
         }
 
         let item = matches[0]
+        let original = item
+        let originalIndex = todos.items.firstIndex(where: { $0.id == item.id }) ?? 0
 
         switch action {
         case "complete":
-            if !item.isDone { todos.toggle(item) }
+            if !item.isDone {
+                todos.toggle(item)
+                VoiceUndo.shared.record(
+                    .restoreTodo(original, index: originalIndex),
+                    label: "完成待办「\(item.title)」"
+                )
+            }
             CardRegistry.add(.todo(TodoCard(title: item.title, detail: nil, state: .completed, todoID: item.id)))
             return json(["completed": item.title])
 
@@ -346,6 +362,10 @@ enum AssistantActionTools {
             var updated = item
             updated.dueDate = date
             todos.update(updated)
+            VoiceUndo.shared.record(
+                .restoreTodo(original, index: originalIndex),
+                label: "改期待办「\(item.title)」"
+            )
             CardRegistry.add(.todo(TodoCard(
                 title: item.title,
                 detail: "改到 \(dayTime(date))",
@@ -359,6 +379,10 @@ enum AssistantActionTools {
 
         case "delete":
             todos.remove(id: item.id)
+            VoiceUndo.shared.record(
+                .restoreTodo(original, index: originalIndex),
+                label: "删除待办「\(item.title)」"
+            )
             CardRegistry.add(.todo(TodoCard(title: item.title, detail: nil, state: .deleted, todoID: nil)))
             return json(["deleted": item.title])
 
@@ -530,12 +554,15 @@ enum AssistantActionTools {
             notificationsAllowed = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         }
 
-        ScheduledTaskStore.shared.add(
+        let created = ScheduledTaskStore.shared.add(
             prompt: prompt,
             hour: parsed.hour,
             minute: parsed.minute,
             weekdays: parsed.weekdays
         )
+        if let created {
+            VoiceUndo.shared.record(.removeSchedule(created.id), label: "定时任务「\(prompt)」")
+        }
 
         let time = String(format: "%02d:%02d", parsed.hour, parsed.minute)
         return json([
@@ -643,11 +670,37 @@ enum AssistantActionTools {
             let matches = store.tasks.filter { $0.prompt.localizedCaseInsensitiveContains(query) }
             guard !matches.isEmpty else { return json(["error": "没找到包含「\(query)」的定时任务"]) }
             for task in matches { store.remove(id: task.id) }
+            VoiceUndo.shared.record(
+                .restoreSchedules(matches),
+                label: "删除 \(matches.count) 个定时任务"
+            )
             return json(["deleted": matches.map(\.prompt)])
 
         default:
             return json(["error": "action 只能是 list / delete"])
         }
+    }
+
+    // MARK: - 撤销
+
+    private static var undoTool: AssistantTool {
+        AssistantTool(
+            name: "undo_last_action",
+            access: .write,
+            spec: function(
+                name: "undo_last_action",
+                description: "撤销刚刚执行的一次写操作（加待办、改待办、写日记、创建或删除定时任务）。用户说「撤销」「刚才那个不要了」时用它。",
+                properties: [:],
+                required: []
+            ),
+            confirmation: nil,
+            run: { _, context in
+                guard let result = VoiceUndo.shared.undo(todos: context.todos, diary: context.diary) else {
+                    return json(["error": "没有可以撤销的操作"])
+                }
+                return json(["undone": result])
+            }
+        )
     }
 
     // MARK: - 音乐

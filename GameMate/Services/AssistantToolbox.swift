@@ -107,7 +107,7 @@ enum AssistantToolbox {
             access: .read,
             spec: spec(named: "get_weather"),
             confirmation: nil,
-            run: { args, context in await weather(args, settings: context.settings) }
+            run: { args, context in await weather(args, settings: context.settings, suppressUI: context.suppressUI) }
         ),
         AssistantTool(
             name: "get_my_location",
@@ -211,7 +211,7 @@ enum AssistantToolbox {
 
     // MARK: - 工具实现
 
-    private static func weather(_ args: [String: Any], settings: SettingsStore) async -> String {
+    private static func weather(_ args: [String: Any], settings: SettingsStore, suppressUI: Bool = false) async -> String {
         var place = settings.place
         if let city = (args["city"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty {
             if let results = try? await WeatherService.geocode(query: city), let first = results.first {
@@ -260,7 +260,8 @@ enum AssistantToolbox {
                 payload["aqi_level"] = air.level
             }
 
-            CardRegistry.add(.weather(WeatherCard(
+            if !suppressUI {
+                CardRegistry.add(.weather(WeatherCard(
                 city: place.name,
                 temperature: Int(snapshot.current.temperature.rounded()),
                 condition: WeatherCode.describe(snapshot.current.code),
@@ -271,6 +272,7 @@ enum AssistantToolbox {
                 windDirection: snapshot.current.windDirection.map(WindScale.direction),
                 windForce: WindScale.force(snapshot.current.wind)
             )))
+            }
 
             return json(payload)
         } catch {
@@ -693,6 +695,7 @@ enum AssistantToolbox {
             }
 
             todos.add(item)
+            VoiceUndo.shared.record(.removeTodo(item.id), label: "加待办「\(title)」")
             CardRegistry.add(.todo(TodoCard(
                 title: title,
                 detail: item.dueDate.map { Format.relative($0) },
@@ -700,7 +703,11 @@ enum AssistantToolbox {
                 todoID: item.id
             )))
 
-            var payload: [String: Any] = ["added": title, "active_count": todos.active.count]
+            var payload: [String: Any] = [
+                "added": title,
+                "todo_id": item.id.uuidString,
+                "active_count": todos.active.count
+            ]
             if let warning {
                 payload["warning"] = warning
             }

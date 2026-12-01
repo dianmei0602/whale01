@@ -52,6 +52,10 @@ final class AssistantViewModel {
     private var isBriefing = false
     /// 语音指令没有确认卡片可点，写操作直接执行
     private var autoApproveWrites = false
+    /// 刚刚的语音对话，帮助模型理解「刚才」「这段」
+    private var voiceContextNote = ""
+    /// 语音里上一条回答，作为「把刚才说的记下来」的兜底正文
+    private var voiceFallbackText = ""
 
     /// 一轮里要调三个以上工具时，把步骤摊开给用户看
     struct RunStep: Identifiable {
@@ -75,7 +79,7 @@ final class AssistantViewModel {
         你是「鲸鱼」App 里的 AI 助手，正在和用户实时语音通话。
         像朋友打电话一样聊天：一次只说一两句，口语化、自然，先回应用户的情绪和问题本身；不要复述用户的话，不要列清单，不要念来源，不要用 Markdown。
         只有用户明确要查天气、位置、股价、新闻、榜单、待办或附近地点，或者明确让你设闹钟、加待办、写日记、定定时任务、控制音乐、打开某个页面时，才调用对应工具；普通聊天、观点、常识、写作、情感陪伴直接回答，不要使用 web_search 或 fetch_url。
-        设闹钟用 set_alarm，查看或取消闹钟用 manage_alarms；让某件事每天或每周固定时间执行（比如每天早晨推荐新闻、晚上复盘）用 schedule_task，查看或删除定时任务用 manage_scheduled_tasks。工具执行成功后，用一两句口语确认结果，不要念参数。
+        用户说「撤销」「刚才那个不要了」时用 undo_last_action。设闹钟用 set_alarm，查看或取消闹钟用 manage_alarms；让某件事每天或每周固定时间执行（比如每天早晨推荐新闻、晚上复盘）用 schedule_task，查看或删除定时任务用 manage_scheduled_tasks。工具执行成功后，用一两句口语确认结果，不要念参数。
         拿不准的事实就说拿不准，不要为了查证去联网，也不要把搜索结果逐条念出来。
         可以自然追问一句，让对话继续。回答用简体中文。
         """
@@ -90,7 +94,7 @@ final class AssistantViewModel {
         用户让你记住某件事，或者提到稳定的偏好（常看的城市、喜欢的游戏、称呼、作息），用 remember 工具记下来，下次就能直接用。
         你还能看股票（大盘、个股、自选、板块）、把一段话写进当天日记、改待办（完成、改期、删除）、控制正在播放的音乐，以及把用户带到某个页面。用户说「打开股市」「暂停一下」这类话，直接调工具，不要只告诉他自己去点。
         用户报出持有某只股票的成本价和股数时，用 manage_position 记下来，之后行情卡会显示盈亏——不要自己心算收益。
-        设闹钟、一次性提醒用 set_alarm，查看或取消用 manage_alarms；让某件事每天或每周固定时间执行（比如每天早晨推荐新闻、晚上复盘一天）用 schedule_task，查看或删除定时任务用 manage_scheduled_tasks。
+        用户说「撤销」时用 undo_last_action。设闹钟、一次性提醒用 set_alarm，查看或取消用 manage_alarms；让某件事每天或每周固定时间执行（比如每天早晨推荐新闻、晚上复盘一天）用 schedule_task，查看或删除定时任务用 manage_scheduled_tasks。
         写日记和改待办会先弹确认；用户拒绝了就到此为止，不要换个说法再试一次。
         回答用简体中文，简短口语化，像微信聊天，不要用 Markdown 表格或代码块。
         拿到工具结果后给出结论就好，不要把原始 JSON 念给用户。
@@ -101,6 +105,10 @@ final class AssistantViewModel {
 
         if !personaNote.isEmpty {
             prompt += "\n\n" + personaNote
+        }
+
+        if !voiceContextNote.isEmpty {
+            prompt += "\n\n刚刚的实时语音对话（用户说「刚才」「这段」时指这里）：\n" + voiceContextNote
         }
 
         if !contextSnapshot.isEmpty {
@@ -362,7 +370,8 @@ final class AssistantViewModel {
         speakReply: Bool,
         speaker: SpeechSpeaker,
         voiceCall: Bool = false,
-        autoConfirmWrites: Bool = false
+        autoConfirmWrites: Bool = false,
+        voiceContext: VoiceContext? = nil
     ) async -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isThinking else { return nil }
@@ -372,7 +381,13 @@ final class AssistantViewModel {
             return nil
         }
         autoApproveWrites = autoConfirmWrites
-        defer { autoApproveWrites = false }
+        voiceContextNote = voiceContext?.promptText ?? ""
+        voiceFallbackText = voiceContext?.lastAssistantReply ?? ""
+        defer {
+            autoApproveWrites = false
+            voiceContextNote = ""
+            voiceFallbackText = ""
+        }
 
         errorMessage = nil
         SourceRegistry.reset()
@@ -435,7 +450,9 @@ final class AssistantViewModel {
                     settings: settings,
                     todos: todos,
                     diary: diary,
-                    lastAssistantText: messages.last(where: { $0.role == .assistant })?.text ?? ""
+                    lastAssistantText: voiceFallbackText.isEmpty
+                        ? (messages.last(where: { $0.role == .assistant })?.text ?? "")
+                        : voiceFallbackText
                 )
                 for call in reply.toolCalls {
                     let result = await perform(call, context: context)

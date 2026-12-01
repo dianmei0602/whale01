@@ -4,10 +4,10 @@ import XCTest
 @MainActor
 final class ToolRegistryTests: XCTestCase {
 
-    func testRegistryHasTwentyUniqueTools() {
+    func testRegistryHasTwentyOneUniqueTools() {
         let names = AssistantToolbox.all.map(\.name)
 
-        XCTAssertEqual(names.count, 20)
+        XCTAssertEqual(names.count, 21)
         XCTAssertEqual(Set(names).count, names.count)
         XCTAssertTrue(names.contains("manage_todos"))
     }
@@ -25,7 +25,7 @@ final class ToolRegistryTests: XCTestCase {
 
     /// 第三层补的工具都要真的进注册表，否则模型看不到
     func testActionToolsAreRegistered() {
-        for name in ["get_stock", "manage_position", "write_diary", "update_todo", "set_alarm", "manage_alarms", "schedule_task", "manage_scheduled_tasks", "control_music", "open_screen"] {
+        for name in ["get_stock", "manage_position", "write_diary", "update_todo", "set_alarm", "manage_alarms", "schedule_task", "manage_scheduled_tasks", "undo_last_action", "control_music", "open_screen"] {
             XCTAssertNotNil(AssistantToolbox.tool(named: name), "\(name) 没注册")
         }
     }
@@ -34,7 +34,7 @@ final class ToolRegistryTests: XCTestCase {
     func testOnlyUserDataWritesNeedConfirmation() {
         let writes = Set(AssistantToolbox.all.filter { $0.access == .write }.map(\.name))
 
-        XCTAssertEqual(writes, ["manage_todos", "update_todo", "write_diary", "manage_position", "set_alarm", "manage_alarms", "schedule_task", "manage_scheduled_tasks"])
+        XCTAssertEqual(writes, ["manage_todos", "update_todo", "write_diary", "manage_position", "set_alarm", "manage_alarms", "schedule_task", "manage_scheduled_tasks", "undo_last_action"])
     }
 
     func testTodoAddAsksBeforeWriting() {

@@ -161,13 +161,14 @@ final class ScheduledTaskStore {
         load()
     }
 
-    func add(prompt: String, hour: Int, minute: Int, weekdays: [Int]?, now: Date = Date()) {
+    @discardableResult
+    func add(prompt: String, hour: Int, minute: Int, weekdays: [Int]?, now: Date = Date()) -> ScheduledTask? {
         let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return nil }
         let duplicate = tasks.contains {
             $0.prompt == trimmed && $0.hour == hour && $0.minute == minute && $0.weekdays == weekdays
         }
-        guard !duplicate else { return }
+        guard !duplicate else { return nil }
 
         var task = ScheduledTask(prompt: trimmed, hour: hour, minute: minute, weekdays: weekdays)
         if ScheduledTaskRules.shouldStartNextCycle(task, now: now) {
@@ -176,12 +177,36 @@ final class ScheduledTaskStore {
         tasks.append(task)
         save()
         Task { await syncNotifications() }
+        return task
     }
 
     func remove(id: UUID) {
         tasks.removeAll { $0.id == id }
         save()
         Task { await syncNotifications() }
+    }
+
+    @discardableResult
+    func restore(_ incoming: [ScheduledTask]) -> Int {
+        var added = 0
+        for var task in incoming {
+            if tasks.contains(where: { $0.id == task.id }) { continue }
+            let duplicate = tasks.contains {
+                $0.prompt == task.prompt
+                    && $0.hour == task.hour
+                    && $0.minute == task.minute
+                    && $0.weekdays == task.weekdays
+            }
+            guard !duplicate else { continue }
+            task.lastRunKey = nil
+            tasks.append(task)
+            added += 1
+        }
+        if added > 0 {
+            save()
+            Task { await syncNotifications() }
+        }
+        return added
     }
 
     func markRun(id: UUID, at date: Date = Date()) {

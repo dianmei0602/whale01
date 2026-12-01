@@ -5,6 +5,7 @@ import UIKit
 struct RootView: View {
     @State private var router = AppRouter.shared
     @State private var bridge = CommandBridge.shared
+    @State private var taskRunner = ScheduledTaskRunner.shared
 
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
@@ -76,21 +77,16 @@ struct RootView: View {
     /// 到点的定时任务：让助手按用户定下的指令跑一轮，结果留在对话页
     @MainActor
     private func runScheduledTasks() async {
-        guard !assistant.isThinking else { return }
-        let due = ScheduledTaskStore.shared.dueTasks()
-        for task in due {
-            let reply = await assistant.send(
-                task.prompt,
+        guard !taskRunner.isRunning else { return }
+        for task in ScheduledTaskStore.shared.dueTasks() {
+            let finished = await taskRunner.run(
+                task,
                 settings: settings,
                 todos: todos,
-                diary: diary,
-                speakReply: false,
-                speaker: SpeechSpeaker(),
-                autoConfirmWrites: true
+                diary: diary
             )
-            if reply != nil {
-                ScheduledTaskStore.shared.markRun(id: task.id)
-            }
+            guard finished else { break }
+            ScheduledTaskStore.shared.markRun(id: task.id)
         }
     }
 

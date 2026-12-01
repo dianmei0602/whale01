@@ -95,6 +95,16 @@ final class VolcanoRealtimeService {
     private(set) var lastUtterance = ""
     /// 这句是否已经交给本地工具链处理过
     private(set) var lastWasCommand = false
+    /// 最近几轮已完成的语音对话，供本地工具链理解「刚才」「这段」
+    private(set) var recentTurns: [VoiceTurn] = []
+    private var pendingTurnUser = ""
+
+    var voiceContext: VoiceContext {
+        VoiceContext(
+            turns: recentTurns,
+            lastAssistantReply: recentTurns.last?.assistant ?? ""
+        )
+    }
 
     var canRetryCommand: Bool {
         guard !lastUtterance.isEmpty, !lastWasCommand else { return false }
@@ -105,7 +115,7 @@ final class VolcanoRealtimeService {
     }
 
     /// 语音里下的指令交给本地工具链处理，返回要念给用户的回答
-    var onVoiceQuery: (@MainActor (String) async -> String?)?
+    var onVoiceQuery: (@MainActor (String, VoiceContext) async -> String?)?
 
     private let audio = VolcanoAudioIO()
     private var socket: URLSessionWebSocketTask?
@@ -436,6 +446,7 @@ final class VolcanoRealtimeService {
             }
 
         case 450: // 用户开口，先停掉本地播报
+            commitVoiceTurn()
             commandTask?.cancel()
             commandTask = nil
             commandMode = false
@@ -466,6 +477,7 @@ final class VolcanoRealtimeService {
             if !text.isEmpty {
                 lastUtterance = text
                 lastWasCommand = false
+                pendingTurnUser = text
             }
             if !text.isEmpty, onVoiceQuery != nil, VoiceCommandRouter.shouldRoute(text) {
                 runVoiceCommand(text)
@@ -476,6 +488,9 @@ final class VolcanoRealtimeService {
         case 553: // 文本问题确认
             replyText = ""
             phase = .thinking
+
+        case 559: // 这一轮对话文本结束，先把上下文收好
+            commitVoiceTurn()
 
         case 550: // 回复文本
             guard !commandMode, !userInterrupted else { return }
@@ -511,6 +526,7 @@ final class VolcanoRealtimeService {
             if !commandMode, !userInterrupted { flushSentenceAudio() }
 
         case 359: // 这一轮结束
+            commitVoiceTurn()
             userInterrupted = false
             interruptTimeout?.cancel()
             interruptTimeout = nil
@@ -537,6 +553,21 @@ final class VolcanoRealtimeService {
         }
     }
 
+    private func commitVoiceTurn() {
+        let user = pendingTurnUser.trimmingCharacters(in: .whitespacesAndNewlines)
+        let assistant = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !user.isEmpty, !assistant.isEmpty else { return }
+
+        let turn = VoiceTurn(user: user, assistant: assistant)
+        if recentTurns.last != turn {
+            recentTurns.append(turn)
+            if recentTurns.count > 3 {
+                recentTurns.removeFirst(recentTurns.count - 3)
+            }
+        }
+        pendingTurnUser = ""
+    }
+
     /// 用户发现刚才那句其实是要 App 做事时，手动再走一次本地工具链
     func retryLastAsCommand() {
         let text = lastUtterance.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -558,7 +589,7 @@ final class VolcanoRealtimeService {
         commandTask?.cancel()
         commandTask = Task { [weak self] in
             guard let self else { return }
-            let answer = await self.onVoiceQuery?(text)
+            let answer = await self.onVoiceQuery?(text, self.voiceContext)
             guard !Task.isCancelled, self.isActive else { return }
             let trimmed = answer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if trimmed.isEmpty {
@@ -568,6 +599,11 @@ final class VolcanoRealtimeService {
             let reply = trimmed.isEmpty ? "这个我没处理成功，可以点上面的按钮再试一次。" : trimmed
             self.speak(reply)
         }
+    }
+
+    /// 界面按钮触发的短播报
+    func say(_ text: String) {
+        speak(text)
     }
 
     /// 用火山自己的 TTS 念本地生成的回答
@@ -676,6 +712,8 @@ final class VolcanoRealtimeService {
         userInterrupted = false
         lastUtterance = ""
         lastWasCommand = false
+        recentTurns.removeAll()
+        pendingTurnUser = ""
         interruptTimeout?.cancel()
         interruptTimeout = nil
         sayHelloTimeout?.cancel()

@@ -7,6 +7,7 @@ enum BackupBuilder {
         let todos: Int
         let diaries: Int
         let images: Int
+        let scheduledTasks: Int
     }
 
     enum ImportError: LocalizedError {
@@ -28,13 +29,14 @@ enum BackupBuilder {
     @MainActor
     static func makeFile(todos: [TodoItem], diary: [DiaryEntry]) -> URL? {
         var root: [String: Any] = [:]
-        root["version"] = 2
+        root["version"] = 3
         root["exportedAt"] = ISO8601DateFormatter().string(from: Date())
         root["todos"] = jsonObject(todos)
         root["diary"] = jsonObject(diary)
         root["memory"] = jsonObject(AssistantMemory.load())
         root["conversations"] = conversations()
         root["images"] = diaryImages(diary)
+        root["scheduledTasks"] = jsonObject(ScheduledTaskStore.shared.tasks)
 
         guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys]) else {
             return nil
@@ -73,7 +75,7 @@ enum BackupBuilder {
         }
 
         let version = root["version"] as? Int ?? 1
-        guard version <= 2 else {
+        guard version <= 3 else {
             throw ImportError.unsupportedVersion(version)
         }
 
@@ -91,10 +93,23 @@ enum BackupBuilder {
             throw ImportError.invalid("日记数据格式不对")
         }
 
+        let scheduledTasks: [ScheduledTask]
+        do {
+            scheduledTasks = try decode([ScheduledTask].self, from: root["scheduledTasks"]) ?? []
+        } catch {
+            throw ImportError.invalid("定时任务数据格式不对")
+        }
+
         let restoredImages = restoreImages(root["images"] as? [String: String] ?? [:])
         let addedTodos = store.restore(todoItems)
         let addedDiaries = diaryStore.restore(diaryEntries)
-        return ImportResult(todos: addedTodos, diaries: addedDiaries, images: restoredImages)
+        let addedTasks = ScheduledTaskStore.shared.restore(scheduledTasks)
+        return ImportResult(
+            todos: addedTodos,
+            diaries: addedDiaries,
+            images: restoredImages,
+            scheduledTasks: addedTasks
+        )
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, from object: Any?) throws -> T? {
