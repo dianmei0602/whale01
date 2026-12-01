@@ -11,7 +11,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var showAppearance = true
-    @State private var showReminder = false
+    @State private var showProactive = false
     @State private var showAssistant = false
     @State private var showVoice = false
     @State private var showPlace = false
@@ -23,9 +23,7 @@ struct SettingsView: View {
     @State private var showDiagnostics = false
 
     @State private var showVolcano = false
-    @State private var showScheduled = false
     @State private var scheduled = ScheduledTaskStore.shared
-    @State private var taskRuns = ScheduledTaskRunStore.shared
     @State private var volcanoAppID = ""
     @State private var volcanoToken = ""
     @State private var volcanoSaved = false
@@ -65,11 +63,10 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 appearanceSection
-                reminderSection
+                proactiveSection
                 assistantSection
                 voiceSection
                 volcanoSection
-                scheduledSection
                 placeSection
                 dataSection
             }
@@ -114,6 +111,9 @@ struct SettingsView: View {
             }
         }
         .presentationDetents([.large])
+        .sheet(isPresented: $showProactive) {
+            ProactiveCenterView()
+        }
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url):
@@ -162,31 +162,31 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - 提醒
+    // MARK: - 主动消息
 
-    private var reminderSection: some View {
+    private var proactiveSection: some View {
         Section {
-            DisclosureGroup(isExpanded: $showReminder) {
-                Toggle("早间简报", isOn: briefBinding(\.morningBrief))
-                if settings.morningBrief {
-                    DatePicker("时间", selection: timeBinding(\.morningMinutes), displayedComponents: .hourAndMinute)
-                }
-
-                Toggle("晚间回顾", isOn: briefBinding(\.eveningBrief))
-                if settings.eveningBrief {
-                    DatePicker("时间", selection: timeBinding(\.eveningMinutes), displayedComponents: .hourAndMinute)
-                }
+            Button {
+                showProactive = true
             } label: {
-                sectionLabel("提醒", icon: "bell", summary: reminderSummary)
+                HStack(spacing: Space.s) {
+                    sectionLabel("主动消息", icon: "bell.badge", summary: proactiveSummary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.tertiaryText)
+                }
             }
+            .buttonStyle(.plain)
         }
     }
 
-    private var reminderSummary: String {
+    private var proactiveSummary: String {
         var parts: [String] = []
         if settings.morningBrief { parts.append("早 \(clock(settings.morningMinutes))") }
         if settings.eveningBrief { parts.append("晚 \(clock(settings.eveningMinutes))") }
-        return parts.isEmpty ? "已关闭" : parts.joined(separator: " · ")
+        if !scheduled.tasks.isEmpty { parts.append("\(scheduled.tasks.count) 个任务") }
+        return parts.isEmpty ? "未开启" : parts.joined(separator: " · ")
     }
 
     private func clock(_ minutes: Int) -> String {
@@ -388,76 +388,6 @@ struct SettingsView: View {
                 )
             }
             .onAppear { loadVolcano() }
-        }
-    }
-
-    // MARK: - 定时任务
-
-    private var scheduledSection: some View {
-        Section {
-            DisclosureGroup(isExpanded: $showScheduled) {
-                if scheduled.tasks.isEmpty {
-                    Text("还没有定时任务。在「对话」里说「每天早上八点推荐新闻」就能创建。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(scheduled.tasks) { task in
-                        HStack(alignment: .top, spacing: Space.s) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(task.prompt)
-                                    .font(.footnote)
-                                Text(scheduled.describe(task))
-                                    .font(.caption2)
-                                    .foregroundStyle(Theme.tertiaryText)
-                            }
-                            Spacer(minLength: 0)
-                            Button(role: .destructive) {
-                                scheduled.remove(id: task.id)
-                            } label: {
-                                Image(systemName: "trash")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                if !taskRuns.runs.isEmpty {
-                    Divider()
-
-                    Text("最近结果")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.secondaryText)
-
-                    ForEach(taskRuns.runs.prefix(3)) { run in
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(run.prompt)
-                                .font(.caption2)
-                                .foregroundStyle(Theme.tertiaryText)
-                            Text(run.text)
-                                .font(.footnote)
-                                .lineLimit(4)
-                        }
-                        .padding(.vertical, 2)
-                    }
-
-                    Button("清空结果", role: .destructive) {
-                        taskRuns.clear()
-                    }
-                    .font(.caption)
-                }
-
-                Text("到点会发系统通知；打开 App 时由独立执行器生成结果，不占用当前聊天，结果显示在下面的「最近结果」。定时任务只做查询和总结，不会自动改待办、日记或持仓。")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.tertiaryText)
-            } label: {
-                sectionLabel(
-                    "定时任务",
-                    icon: "clock.arrow.circlepath",
-                    summary: scheduled.tasks.isEmpty ? "未设置" : "\(scheduled.tasks.count) 个"
-                )
-            }
         }
     }
 
@@ -664,33 +594,6 @@ struct SettingsView: View {
     }
 
     // MARK: - 绑定与动作
-
-    private func briefBinding(_ keyPath: ReferenceWritableKeyPath<SettingsStore, Bool>) -> Binding<Bool> {
-        Binding(
-            get: { settings[keyPath: keyPath] },
-            set: { newValue in
-                settings[keyPath: keyPath] = newValue
-                settings.save()
-                Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
-            }
-        )
-    }
-
-    /// 提醒时间存成「一天里的第几分钟」，界面上用 DatePicker 表示
-    private func timeBinding(_ keyPath: ReferenceWritableKeyPath<SettingsStore, Int>) -> Binding<Date> {
-        Binding(
-            get: {
-                let minutes = settings[keyPath: keyPath]
-                return Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
-            },
-            set: { newValue in
-                let components = Calendar.current.dateComponents([.hour, .minute], from: newValue)
-                settings[keyPath: keyPath] = (components.hour ?? 8) * 60 + (components.minute ?? 0)
-                settings.save()
-                Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
-            }
-        )
-    }
 
     private func saveAssistantKey() {
         let trimmed = apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)

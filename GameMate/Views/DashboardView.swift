@@ -13,6 +13,7 @@ struct DashboardView: View {
         case weather
         case library
         case stock
+        case proactive
 
         var id: String { rawValue }
     }
@@ -21,6 +22,7 @@ struct DashboardView: View {
     @StateObject private var location = LocationProvider()
     @State private var weather = WeatherViewModel()
     @State private var watchQuotes: [StockQuote] = []
+    @State private var scheduled = ScheduledTaskStore.shared
     @State private var watchTrends: [String: [Double]] = [:]
     @State private var quoteError: String?
     @State private var sheet: SheetTarget? = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
@@ -30,6 +32,7 @@ struct DashboardView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
                     header
+                    proactiveCard
                     weatherCard
                     stockCard
                     musicCard
@@ -57,6 +60,8 @@ struct DashboardView: View {
                     }
                 case .stock:
                     stockSheet
+                case .proactive:
+                    ProactiveCenterView()
                 }
             }
         }
@@ -101,6 +106,56 @@ struct DashboardView: View {
 
     private var header: some View {
         PageHeader(title: "奋斗的年轻人", subtitle: Format.todayTitle())
+    }
+
+    // MARK: - 主动消息
+
+    @ViewBuilder
+    private var proactiveCard: some View {
+        let items = ProactiveMessages.items(settings: settings, tasks: scheduled.tasks)
+        if !items.isEmpty {
+            let visible = Array(items.prefix(3))
+            SectionBox(
+                "主动消息",
+                note: "\(items.count) 条 · 最近 \(ProactiveMessages.timeText(items[0].nextRun))",
+                actionTitle: "管理",
+                action: { sheet = .proactive }
+            ) {
+                VStack(spacing: 0) {
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
+                        HStack(spacing: Space.s) {
+                            Image(systemName: item.kind.icon)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.accent)
+                                .frame(width: 30, height: 30)
+                                .background(Circle().fill(Theme.accent.opacity(0.10)))
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title)
+                                    .font(.gmBody)
+                                    .foregroundStyle(Theme.textPrimary)
+                                    .lineLimit(1)
+                                Text(item.detail)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.secondaryText)
+                                    .lineLimit(1)
+                            }
+
+                            Spacer(minLength: Space.s)
+
+                            Text(ProactiveMessages.timeText(item.nextRun))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                        .padding(.vertical, 7)
+
+                        if index < visible.count - 1 {
+                            Divider().overlay(Theme.stroke)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - 天气
