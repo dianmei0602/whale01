@@ -319,10 +319,10 @@ struct StockView: View {
                     }
                     .padding(.horizontal, Space.m)
                     .padding(.vertical, Space.s)
-                    .background(
+                    .background {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Theme.cardHigh)
-                    )
+                            .softInset(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
 
                 Button {
                     Task { await performLookup() }
@@ -556,16 +556,7 @@ struct StockView: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-            .padding(Space.m)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Theme.card)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Theme.stroke, lineWidth: 1)
-            )
-            .shadow(color: Theme.cardShadow, radius: 6, x: 0, y: 2)
+            .glassRow(padding: Space.m, corner: 14)
         }
         .buttonStyle(.plain)
     }
@@ -848,10 +839,10 @@ struct StockDetailView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 7)
-        .background(
+        .background {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Theme.cardHigh)
-        )
+                .softInset(in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
     }
 
     private func hasDetailContent(_ data: StockDetailData) -> Bool {
@@ -986,10 +977,10 @@ struct StockDetailView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(
+                    .background {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Theme.cardHigh)
-                    )
+                            .softControl(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
                 }
             }
         }

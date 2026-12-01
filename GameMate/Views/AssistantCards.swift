@@ -40,8 +40,7 @@ struct StockCardView: View {
             }
         }
         .padding(.bottom, Space.xs)
-        .background(Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .glassCard(padding: 0, corner: 14)
     }
 
     private func rowView(_ row: StockCardRow) -> some View {
@@ -167,8 +166,7 @@ struct TodoCardView: View {
             }
         }
         .padding(Space.m)
-        .background(Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .glassCard(padding: 0, corner: 14)
     }
 
     private func toggle() {
@@ -237,8 +235,7 @@ struct DiaryCardView: View {
             .accessibilityLabel("在足迹中查看")
         }
         .padding(Space.m)
-        .background(Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .glassCard(padding: 0, corner: 14)
     }
 }
 
@@ -302,16 +299,8 @@ struct WeatherCardView: View {
                 .font(.caption2)
             }
         }
-        .padding(Space.m)
+        .glassCard(padding: Space.m, corner: 14)
         .frame(maxWidth: 300, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Theme.card)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Theme.stroke.opacity(0.5), lineWidth: 1)
-        )
     }
 
     private var hasDetails: Bool {

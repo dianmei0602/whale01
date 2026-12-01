@@ -298,6 +298,32 @@ struct GlassCard: ViewModifier {
     }
 }
 
+/// 列表行用的轻量玻璃：半透明填充 + 描边 + 轻投影，不叠 Material。
+/// 长列表里重复行如果用真玻璃，会成倍增加合成层，影响滚动帧率。
+struct GlassRow: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var corner: CGFloat = 16
+    var padding: CGFloat = 12
+    var tint: Color? = nil
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        return content
+            .padding(padding)
+            .background {
+                ZStack {
+                    shape.fill(reduceTransparency ? GlassSoft.cardOpaque : GlassSoft.glassStrong)
+                    if let tint { shape.fill(tint.opacity(0.08)) }
+                }
+            }
+            .overlay {
+                shape.strokeBorder(tint?.opacity(0.30) ?? GlassSoft.glassBorder, lineWidth: 1)
+            }
+            .shadow(color: GlassSoft.softShadow, radius: 8, x: 0, y: 3)
+    }
+}
+
 /// Soft UI 外凸控件：chip / 圆形图标按钮 / 分段控件选中块 / 主按钮
 struct SoftControl<S: Shape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -368,6 +394,14 @@ extension View {
 
     func softInset<S: Shape>(in shape: S) -> some View {
         modifier(SoftInset(shape: shape))
+    }
+
+    func glassRow(
+        padding: CGFloat = 12,
+        corner: CGFloat = 16,
+        tint: Color? = nil
+    ) -> some View {
+        modifier(GlassRow(corner: corner, padding: padding, tint: tint))
     }
 
     func softCapsule() -> some View { softControl(in: Capsule()) }

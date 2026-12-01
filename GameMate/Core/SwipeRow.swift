@@ -37,7 +37,7 @@ struct SwipeRow<Content: View>: View {
 
             content
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.card)
+                .background(GlassSoft.glassFill)
                 .offset(x: offset)
                 .gesture(dragGesture)
                 .onTapGesture { close() }

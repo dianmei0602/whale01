@@ -147,8 +147,8 @@ enum Theme {
         UIColor(red: 0.247, green: 0.478, blue: 0.878, alpha: 1),
         UIColor(red: 0.247, green: 0.435, blue: 0.749, alpha: 1)
     )
-    /// 和输入框同一个底色
-    static let bubbleIncoming = cardHigh
+    /// 收到的气泡用半透明玻璃色，不叠 Material，长列表更轻
+    static let bubbleIncoming = GlassSoft.glassStrong
 
     static var gradient: LinearGradient {
         LinearGradient(colors: [accent, accentAlt], startPoint: .topLeading, endPoint: .bottomTrailing)

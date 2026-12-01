@@ -257,7 +257,7 @@ struct DiscoverView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .card(padding: 12, tint: cardTint(index))
+                    .glassRow(padding: 12, tint: cardTint(index))
                 }
                 .buttonStyle(PressableCardStyle())
             }
@@ -307,7 +307,7 @@ struct DiscoverView: View {
                             steamPrice(item)
                         }
                     }
-                    .card(padding: 12, tint: cardTint(index))
+                    .glassRow(padding: 12, tint: cardTint(index))
                 }
                 .buttonStyle(PressableCardStyle())
             }
@@ -371,7 +371,7 @@ struct DiscoverView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .card(padding: 12, tint: cardTint(index))
+                    .glassRow(padding: 12, tint: cardTint(index))
                 }
                 .buttonStyle(PressableCardStyle())
             }

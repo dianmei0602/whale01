@@ -243,20 +243,7 @@ struct NotesView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(Space.m)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Theme.card)
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Theme.accent.opacity(0.06))
-            }
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Theme.accent.opacity(0.20), lineWidth: 1)
-        )
-        .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
+        .glassCard(padding: Space.m, corner: 20, tint: Theme.accent)
     }
 
     private func metric(_ title: String, value: Int, color: Color) -> some View {
@@ -375,18 +362,7 @@ struct NotesView: View {
             .background(Capsule().fill(color.opacity(0.13)))
 
             content()
-                .background(
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Theme.card)
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(color.opacity(0.15))
-                    }
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(color.opacity(0.26), lineWidth: 1)
-                )
+                .glassCard(padding: 0, corner: 16, tint: color)
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
                         .fill(color.opacity(0.62))
@@ -394,8 +370,6 @@ struct NotesView: View {
                         .padding(.vertical, 12)
                         .padding(.leading, 1)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .shadow(color: Theme.cardShadow, radius: 8, x: 0, y: 3)
         }
     }
 
@@ -587,10 +561,10 @@ struct NotesView: View {
                 .padding(.leading, Space.m)
 
             }
-            .background(
+            .background {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Theme.cardHigh)
-            )
+                    .softInset(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
 
             InputIconButton(systemName: "plus", isEnabled: true) {
                 inputFocused = false
@@ -689,13 +663,7 @@ struct NotesView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent)
         }
-        .padding(Space.m)
-        .background(Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Theme.stroke, lineWidth: 1)
-        )
+        .glassCard(padding: Space.m, corner: 12)
         .shadow(color: Theme.cardShadow, radius: 6, x: 0, y: 2)
     }
 

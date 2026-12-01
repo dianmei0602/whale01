@@ -15,9 +15,7 @@ struct HeaderIconButton: View {
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(isEnabled ? Theme.textPrimary : Theme.tertiaryText)
                 .frame(width: 46, height: 46)
-                .background(Circle().fill(Theme.cardHigh))
-                .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1))
-                .shadow(color: Theme.cardShadow, radius: 4, x: 0, y: 2)
+                .softControl(in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -38,9 +36,8 @@ struct InputIconButton: View {
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(filled ? Color.white : Theme.accent)
                 .frame(width: 42, height: 42)
-                .background(Circle().fill(filled ? Theme.accent : Theme.cardHigh))
-                .overlay(Circle().strokeBorder(filled ? Color.clear : Theme.stroke, lineWidth: 1))
-                .shadow(color: Theme.cardShadow, radius: 4, x: 0, y: 2)
+                .background(Circle().fill(filled ? Theme.accent : Color.clear))
+                .softControl(in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

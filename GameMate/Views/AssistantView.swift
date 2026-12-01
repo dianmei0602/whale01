@@ -166,7 +166,7 @@ struct AssistantView: View {
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(Theme.textPrimary)
                     .frame(width: 46, height: 46)
-                    .background(Circle().fill(Theme.cardHigh))
+                    .softControl(in: Circle())
                     .contentShape(Circle())
             }
             }
@@ -427,10 +427,10 @@ struct AssistantView: View {
                         .padding(.horizontal, Space.m)
                         .padding(.vertical, Space.s + 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
+                        .background {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Theme.card)
-                        )
+                                .softControl(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
                     }
                     .buttonStyle(.plain)
                 }
@@ -631,8 +631,7 @@ struct AssistantView: View {
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .glassCard(padding: 0, corner: 12)
     }
 
     private var streamingBubble: some View {
@@ -733,7 +732,7 @@ struct AssistantView: View {
             .foregroundStyle(Theme.secondaryText)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
-            .background(Capsule().fill(Theme.card))
+            .background(Capsule().softCapsule())
         }
         .accessibilityLabel("引用来源")
     }
@@ -794,8 +793,7 @@ struct AssistantView: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .glassCard(padding: 0, corner: 14)
         .padding(.horizontal, Space.s)
         .padding(.top, Space.s)
     }
@@ -862,10 +860,10 @@ struct AssistantView: View {
                     .padding(.leading, Space.m)
 
                 }
-                .background(
+                .background {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Theme.cardHigh)
-                )
+                        .softInset(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
 
                 // 右侧只留「+」：有文字时回车直接发送
                 if model.isThinking {

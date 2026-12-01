@@ -57,10 +57,7 @@ struct DiaryPreviewView: View {
                 }
                 .padding(Space.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Theme.card)
-                )
+                .glassCard(padding: 0, corner: 20)
                 .padding(Space.l)
             }
             .scrollIndicators(.hidden)

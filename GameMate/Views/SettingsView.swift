@@ -76,7 +76,7 @@ struct SettingsView: View {
                 .disabled(!editing)
             }
             .listStyle(.insetGrouped)
-            .listRowBackground(Theme.card)
+            .listRowBackground(GlassSoft.glassFill)
             .listRowSeparatorTint(Theme.stroke)
             .listSectionSpacing(8)
             .scrollContentBackground(.hidden)

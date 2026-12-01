@@ -127,28 +127,22 @@ struct SegmentedBar<Item: Hashable>: View {
                         .font(.gmSection)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .fill(selection == item ? Theme.card : Color.clear)
-                        )
-                        .shadow(
-                            color: selection == item ? Theme.cardShadow : Color.clear,
-                            radius: 3, x: 0, y: 1
-                        )
+                        .background {
+                            if selection == item {
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .softControl(in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            }
+                        }
                         .foregroundStyle(selection == item ? Theme.textPrimary : Theme.secondaryText)
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(4)
-        .background(
+        .background {
             RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(Theme.cardHigh)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(Theme.stroke.opacity(0.8), lineWidth: 1)
-        )
+                .softInset(in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        }
     }
 }
 

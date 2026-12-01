@@ -148,10 +148,10 @@ struct QuoteLibraryView: View {
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
-        .background(
+        .background {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Theme.cardHigh)
-        )
+                .softInset(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
     }
 
     private var categoryRow: some View {

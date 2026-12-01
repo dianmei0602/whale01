@@ -9,7 +9,7 @@ struct UndoBanner: View {
         HStack(spacing: Space.m) {
             Text(text)
                 .font(.footnote)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)
 
             Spacer(minLength: Space.m)
@@ -18,12 +18,11 @@ struct UndoBanner: View {
                 onUndo()
             }
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.accent)
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, 11)
-        .background(Capsule().fill(Theme.textPrimary.opacity(0.92)))
+        .background(Capsule().softCapsule())
         .padding(.horizontal, Space.l)
-        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
     }
 }
