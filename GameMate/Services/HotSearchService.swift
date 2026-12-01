@@ -159,7 +159,7 @@ final class HotListViewModel {
 
         let key = "hot.\(source.rawValue)"
         if topics.isEmpty, let cached = FeedCache.load([HotTopic].self, key: key) {
-            topics = cached.value
+            topics = Array(cached.value.prefix(10))
             lastUpdated = cached.savedAt
         }
 
@@ -170,7 +170,8 @@ final class HotListViewModel {
         defer { isLoading = false }
 
         do {
-            topics = try await HotSearchService.fetch(source)
+            let fetched = try await HotSearchService.fetch(source)
+            topics = Array(fetched.prefix(10))
             hasLoadedFromNetwork = true
             lastUpdated = Date()
             FeedCache.save(topics, key: key)

@@ -70,7 +70,7 @@ struct DiscoverView: View {
         NavigationStack {
             ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.m) {
+                LazyVStack(alignment: .leading, spacing: Space.m) {
                     header
                         .id("tabTop")
                     ChipBar(items: DiscoverSource.allCases, title: { $0.rawValue }, selection: $source)
@@ -122,7 +122,7 @@ struct DiscoverView: View {
         case .grossing: return Theme.accentAlt
         case .steam: return Theme.journal
         case .news: return Theme.deepBlue
-        case .weibo: return Theme.slate
+        case .weibo: return Theme.coral
         case .zhihu: return Theme.slate
         }
     }
@@ -257,7 +257,7 @@ struct DiscoverView: View {
                     }
                     .card(padding: 12, tint: sourceTint)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableCardStyle())
             }
         }
     }
@@ -307,7 +307,7 @@ struct DiscoverView: View {
                     }
                     .card(padding: 12, tint: sourceTint)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableCardStyle())
             }
         }
     }
@@ -371,7 +371,7 @@ struct DiscoverView: View {
                     }
                     .card(padding: 12, tint: sourceTint)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableCardStyle())
             }
         }
     }

@@ -235,12 +235,12 @@ struct DashboardView: View {
         LinearGradient(
             colors: [
                 porcelainColor(
-                    light: UIColor(red: 0.910, green: 0.957, blue: 0.984, alpha: 1),
-                    dark: UIColor(red: 0.078, green: 0.133, blue: 0.161, alpha: 1)
+                    light: UIColor(red: 0.976, green: 0.953, blue: 0.914, alpha: 1),
+                    dark: UIColor(red: 0.129, green: 0.106, blue: 0.082, alpha: 1)
                 ),
                 porcelainColor(
-                    light: UIColor(red: 0.831, green: 0.925, blue: 0.969, alpha: 1),
-                    dark: UIColor(red: 0.059, green: 0.102, blue: 0.125, alpha: 1)
+                    light: UIColor(red: 0.957, green: 0.914, blue: 0.843, alpha: 1),
+                    dark: UIColor(red: 0.102, green: 0.082, blue: 0.063, alpha: 1)
                 )
             ],
             startPoint: .topLeading,

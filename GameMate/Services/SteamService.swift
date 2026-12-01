@@ -87,7 +87,7 @@ final class SteamViewModel {
 
         let key = "steam.\(region)"
         if sections.isEmpty, let cached = FeedCache.load([SteamCategory: [SteamItem]].self, key: key) {
-            sections = cached.value
+            sections = cached.value.mapValues { Array($0.prefix(10)) }
             lastUpdated = cached.savedAt
             if !sections.keys.contains(selected),
                let first = SteamCategory.allCases.first(where: { sections[$0] != nil }) {
@@ -102,7 +102,8 @@ final class SteamViewModel {
         defer { isLoading = false }
 
         do {
-            sections = try await SteamService.fetchAll(region: region)
+            let fetched = try await SteamService.fetchAll(region: region)
+            sections = fetched.mapValues { Array($0.prefix(10)) }
             loadedRegion = region
             hasLoadedFromNetwork = true
             lastUpdated = Date()

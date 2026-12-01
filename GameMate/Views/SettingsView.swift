@@ -426,94 +426,140 @@ struct SettingsView: View {
     private var placeSection: some View {
         Section {
             DisclosureGroup(isExpanded: $showPlace) {
-                HStack(spacing: Space.s) {
-                    TextField("搜索城市，如 上海 / Tokyo", text: $query)
-                        .autocorrectionDisabled()
-                        .onSubmit { Task { await searchCity() } }
-                    Button("搜索") { Task { await searchCity() } }
+                Picker("定位方式", selection: locationModeBinding) {
+                    Text("实时定位").tag(true)
+                    Text("搜索定位").tag(false)
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
 
-                if searching {
-                    HStack(spacing: 6) {
-                        ProgressView().controlSize(.small)
-                        Text("搜索中…").font(.caption).foregroundStyle(.secondary)
+                if settings.useCurrentLocation {
+                    HStack {
+                        Text("定位权限")
+                        Spacer()
+                        Text(locationStatusText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                }
 
-                if let searchError {
-                    Text(searchError)
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
+                    HStack {
+                        Text("当前位置")
+                        Spacer()
+                        Text(location.location == nil ? "获取中…" : "已获取")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
 
-                ForEach(results) { hit in
-                    Button {
-                        settings.place = hit.place
-                        settings.save()
-                        results = []
-                        query = ""
-                        hideKeyboard()
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(hit.place.name)
-                                if !hit.subtitle.isEmpty {
-                                    Text(hit.subtitle)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                    if let error = location.errorMessage {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+
+                    if location.authorizationStatus == .denied || location.authorizationStatus == .restricted {
+                        Button("去系统设置开启定位") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        }
+                    } else if location.authorizationStatus == .notDetermined {
+                        Button("请求定位授权") {
+                            location.request()
+                        }
+                    }
+
+                    Text("使用设备实时定位；未授权时会退回搜索定位里选择的城市。")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.tertiaryText)
+                } else {
+                    HStack(spacing: Space.s) {
+                        TextField("搜索城市，如 上海 / Tokyo", text: $query)
+                            .autocorrectionDisabled()
+                            .onSubmit { Task { await searchCity() } }
+                        Button("搜索") { Task { await searchCity() } }
+                    }
+
+                    if searching {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("搜索中…").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+
+                    if let searchError {
+                        Text(searchError)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+
+                    ForEach(results) { hit in
+                        Button {
+                            settings.place = hit.place
+                            settings.save()
+                            results = []
+                            query = ""
+                            hideKeyboard()
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(hit.place.name)
+                                    if !hit.subtitle.isEmpty {
+                                        Text(hit.subtitle)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                if hit.place == settings.place {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(Theme.accentAlt)
                                 }
                             }
-                            Spacer()
-                            if hit.place == settings.place {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(Theme.accentAlt)
-                            }
                         }
                     }
-                }
 
-                HStack {
-                    Text("定位权限")
-                    Spacer()
-                    Text(locationStatusText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                if location.authorizationStatus == .denied || location.authorizationStatus == .restricted {
-                    Button("去系统设置开启定位") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
-                        }
+                    HStack {
+                        Text("当前城市")
+                        Spacer()
+                        Text(settings.place.isSet ? settings.place.name : "未选择")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                }
 
-                Toggle("使用当前位置", isOn: settings.binding(\.useCurrentLocation))
-                    .onChange(of: settings.useCurrentLocation) { _, enabled in
-                        if enabled { location.request() }
-                    }
-                Text("开启后由系统弹出定位授权；关掉则使用手动选择的城市。")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.tertiaryText)
+                    Text("搜索城市后，天气和附近地点都会使用这个位置。")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.tertiaryText)
+                }
             } label: {
                 sectionLabel("位置", icon: "location", summary: placeSummary)
             }
         }
     }
 
+    private var locationModeBinding: Binding<Bool> {
+        Binding(
+            get: { settings.useCurrentLocation },
+            set: { realtime in
+                settings.useCurrentLocation = realtime
+                settings.save()
+                if realtime { location.request() }
+            }
+        )
+    }
+
     private var placeSummary: String {
         guard settings.useCurrentLocation else {
-            return settings.place.isSet ? settings.place.name : "未选择"
+            return settings.place.isSet ? settings.place.name : "搜索定位"
         }
         switch location.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
-            return "当前位置"
+            return location.location == nil ? "实时定位（获取中）" : "实时定位"
         case .denied, .restricted:
-            return "定位未授权"
+            return "实时定位（未授权）"
         case .notDetermined:
-            return "等待定位授权"
+            return "实时定位（待授权）"
         @unknown default:
-            return "当前位置"
+            return "实时定位"
         }
     }
 

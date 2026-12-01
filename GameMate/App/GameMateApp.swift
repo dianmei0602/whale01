@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import Foundation
 
 @main
 struct GameMateApp: App {
@@ -12,6 +13,12 @@ struct GameMateApp: App {
     @State private var assistant = AssistantViewModel()
 
     init() {
+        // 让资讯/榜单封面在滚动和再次进入时命中缓存，减少重复解码造成的卡顿
+        URLCache.shared = URLCache(
+            memoryCapacity: 64 * 1024 * 1024,
+            diskCapacity: 256 * 1024 * 1024,
+            diskPath: "gm.urlcache"
+        )
         // CI 端到端测试用：只有带 -seedAPIKey 时才从环境变量读 Key
         AssistantViewModel.seedKeyFromEnvironmentIfNeeded()
         UNUserNotificationCenter.current().delegate = NotificationPresenter.shared

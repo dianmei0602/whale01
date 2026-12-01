@@ -25,10 +25,12 @@ struct RealtimeCallScreen: View {
                 topBar
 
                 orb
-                    .padding(.top, 54)
+                    .padding(.top, 32)
+
+                Spacer(minLength: 24)
 
                 statusView
-                    .padding(.top, 26)
+                    .padding(.top, 18)
 
                 captions
 
@@ -44,10 +46,8 @@ struct RealtimeCallScreen: View {
 
                 if isIdle {
                     startButton
-                        .padding(.top, 32)
+                        .padding(.top, 24)
                 }
-
-                Spacer(minLength: 16)
 
                 if case .failed(let message) = service.phase {
                     failureCard(message)
@@ -187,8 +187,9 @@ struct RealtimeCallScreen: View {
     // MARK: - 光球
 
     private var orb: some View {
-        VoiceOrb(level: service.level, isActive: service.isActive, pitch: service.pitch)
-            .frame(width: 190, height: 190)
+        let size = min(300, UIScreen.main.bounds.width - 72)
+        return VoiceOrb(level: service.level, isActive: service.isActive, pitch: service.pitch)
+            .frame(width: size, height: size)
         .contentShape(Circle())
         .onTapGesture {
             if service.isSpeaking {

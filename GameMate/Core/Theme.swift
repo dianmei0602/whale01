@@ -76,10 +76,15 @@ enum Theme {
         UIColor(red: 0.247, green: 0.576, blue: 0.831, alpha: 1),
         UIColor(red: 0.435, green: 0.714, blue: 0.918, alpha: 1)
     )
-    /// 记事页的日记色：石墨蓝，和待办的亮蓝拉开距离
+    /// 记事页的日记色：暖金，和待办的亮蓝拉开距离
     static let journal = dynamic(
-        UIColor(red: 0.353, green: 0.420, blue: 0.533, alpha: 1),
-        UIColor(red: 0.651, green: 0.722, blue: 0.827, alpha: 1)
+        UIColor(red: 0.659, green: 0.467, blue: 0.251, alpha: 1),
+        UIColor(red: 0.824, green: 0.651, blue: 0.443, alpha: 1)
+    )
+    /// 热搜/直播类暖红，不含紫色
+    static let coral = dynamic(
+        UIColor(red: 0.722, green: 0.361, blue: 0.290, alpha: 1),
+        UIColor(red: 0.878, green: 0.541, blue: 0.471, alpha: 1)
     )
     /// AI 资讯卡：深蓝
     static let deepBlue = dynamic(
@@ -214,6 +219,16 @@ struct CardStyle: ViewModifier {
                     .strokeBorder(tint?.opacity(0.24) ?? Theme.stroke, lineWidth: 1)
             )
             .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
+    }
+}
+
+/// 给卡片按钮一点按压反馈，滑动和点击更接近系统手感
+struct PressableCardStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .brightness(configuration.isPressed ? -0.02 : 0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

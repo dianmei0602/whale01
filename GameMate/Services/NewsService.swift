@@ -378,7 +378,7 @@ final class NewsFeedViewModel {
 
         // 冷启动先用磁盘上的上一份顶着，别让用户对着空屏等网络
         if items.isEmpty, let cached = FeedCache.load([NewsItem].self, key: cacheKey(for: keywords)) {
-            items = cached.value
+            items = Array(cached.value.prefix(10))
             lastUpdated = cached.savedAt
         }
 
@@ -431,11 +431,12 @@ final class NewsFeedViewModel {
             return
         }
 
-        items = loaded
+        let limited = Array(loaded.prefix(10))
+        items = limited
         loadedKeywords = keywords
         hasLoadedFromNetwork = true
         lastUpdated = Date()
-        FeedCache.save(loaded, key: cacheKey(for: keywords))
+        FeedCache.save(limited, key: cacheKey(for: keywords))
     }
 
     private func cacheKey(for keywords: String) -> String {

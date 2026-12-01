@@ -147,7 +147,7 @@ final class AppRankViewModel {
 
         let key = "apprank.\(chart.rawValue).\(region)"
         if items.isEmpty, let cached = FeedCache.load([AppRankItem].self, key: key) {
-            items = cached.value
+            items = Array(cached.value.prefix(10))
             lastUpdated = cached.savedAt
         }
 
@@ -161,7 +161,8 @@ final class AppRankViewModel {
         }
 
         do {
-            let loaded = try await AppStoreRankingService.fetch(chart: chart, region: region)
+            let fetched = try await AppStoreRankingService.fetch(chart: chart, region: region)
+            let loaded = Array(fetched.prefix(10))
             guard token == loadToken else { return }
             items = loaded
             loadedRegion = region
