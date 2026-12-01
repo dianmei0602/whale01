@@ -384,9 +384,9 @@ struct SoftInset<S: InsettableShape>: ViewModifier {
             .background {
                 ZStack {
                     shape.fill(reduceTransparency ? GlassSoft.cardOpaque : GlassSoft.glassFill)
-                    // 内凹底色：不要再叠一层 Material，嵌套模糊在 iOS 上会发灰
+                    // 只留很轻的内凹，避免小输入框被阴影压成深灰
                     if !reduceTransparency {
-                        shape.fill(GlassSoft.insetShadow.opacity(0.10))
+                        shape.fill(GlassSoft.insetShadow.opacity(0.035))
                     }
                 }
             }
@@ -394,14 +394,39 @@ struct SoftInset<S: InsettableShape>: ViewModifier {
             .modifier(
                 InnerShadow(
                     shape: shape,
-                    color: GlassSoft.insetShadow,
-                    radius: 6, x: 3, y: 4
+                    color: GlassSoft.insetShadow.opacity(0.18),
+                    radius: 2.5, x: 1, y: 2
                 )
             )
     }
 }
 
+/// 纯玻璃胶囊：不叠 Material，颜色更接近 HTML 的 --glass
+struct GlassPill: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    var tint: Color? = nil
+
+    func body(content: Content) -> some View {
+        let shape = Capsule()
+        return content
+            .background {
+                ZStack {
+                    shape.fill(reduceTransparency ? GlassSoft.cardOpaque : GlassSoft.glassFill)
+                    if let tint { shape.fill(tint.opacity(0.08)) }
+                }
+            }
+            .overlay {
+                shape.strokeBorder(tint?.opacity(0.30) ?? GlassSoft.glassBorder, lineWidth: 1)
+            }
+            .shadow(color: GlassSoft.softShadow, radius: 6, x: 0, y: 2)
+    }
+}
+
 extension View {
+    func glassPill(tint: Color? = nil) -> some View {
+        modifier(GlassPill(tint: tint))
+    }
+
     func glassCard(
         corner: CGFloat = GlassSoft.rCard,
         padding: CGFloat = 18,

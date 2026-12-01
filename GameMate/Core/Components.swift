@@ -195,12 +195,12 @@ struct ChipBar<Item: Hashable>: View {
                             .background {
                                 if selection == item {
                                     Capsule().fill(LinearGradient(
-                                        colors: [Theme.accent, Theme.accentAlt],
+                                        colors: [Theme.accentAlt, Theme.accent],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     ))
                                 } else {
-                                    Capsule().softCapsule()
+                                    Capsule().glassPill()
                                 }
                             }
                             .foregroundStyle(selection == item ? Color.white : Theme.secondaryText)

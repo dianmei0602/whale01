@@ -732,7 +732,7 @@ struct AssistantView: View {
             .foregroundStyle(Theme.secondaryText)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
-            .background(Capsule().softCapsule())
+            .background(Capsule().glassPill())
         }
         .accessibilityLabel("引用来源")
     }
