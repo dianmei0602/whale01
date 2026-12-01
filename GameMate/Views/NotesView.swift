@@ -243,7 +243,7 @@ struct NotesView: View {
 
             Spacer(minLength: 0)
         }
-        .glassCard(padding: Space.m, corner: 20, tint: Theme.accent)
+        .glassCard(corner: 20, padding: Space.m, tint: Theme.accent)
     }
 
     private func metric(_ title: String, value: Int, color: Color) -> some View {
@@ -362,7 +362,7 @@ struct NotesView: View {
             .background(Capsule().fill(color.opacity(0.13)))
 
             content()
-                .glassCard(padding: 0, corner: 16, tint: color)
+                .glassCard(corner: 16, padding: 0, tint: color)
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
                         .fill(color.opacity(0.62))
@@ -663,7 +663,7 @@ struct NotesView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent)
         }
-        .glassCard(padding: Space.m, corner: 12)
+        .glassCard(corner: 12, padding: Space.m)
         .shadow(color: Theme.cardShadow, radius: 6, x: 0, y: 2)
     }
 

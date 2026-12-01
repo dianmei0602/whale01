@@ -224,7 +224,7 @@ struct GroupCard<Content: View>: View {
         VStack(spacing: 0) {
             content
         }
-        .glassCard(padding: 0, corner: 18)
+        .glassCard(corner: 18, padding: 0)
     }
 }
 

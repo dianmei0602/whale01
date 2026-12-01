@@ -347,7 +347,7 @@ struct GlassRow: ViewModifier {
 }
 
 /// Soft UI 外凸控件：chip / 圆形图标按钮 / 分段控件选中块 / 主按钮
-struct SoftControl<S: Shape>: ViewModifier {
+struct SoftControl<S: InsettableShape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let shape: S
 
@@ -375,7 +375,7 @@ struct SoftControl<S: Shape>: ViewModifier {
 }
 
 /// Soft UI 内凹控件：输入框 / 分段控件轨道 / 开关轨道 / 勾选圈
-struct SoftInset<S: Shape>: ViewModifier {
+struct SoftInset<S: InsettableShape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let shape: S
 
@@ -410,11 +410,11 @@ extension View {
         modifier(GlassCard(corner: corner, padding: padding, tint: tint))
     }
 
-    func softControl<S: Shape>(in shape: S) -> some View {
+    func softControl<S: InsettableShape>(in shape: S) -> some View {
         modifier(SoftControl(shape: shape))
     }
 
-    func softInset<S: Shape>(in shape: S) -> some View {
+    func softInset<S: InsettableShape>(in shape: S) -> some View {
         modifier(SoftInset(shape: shape))
     }
 

@@ -40,7 +40,7 @@ struct StockCardView: View {
             }
         }
         .padding(.bottom, Space.xs)
-        .glassCard(padding: 0, corner: 14)
+        .glassCard(corner: 14, padding: 0)
     }
 
     private func rowView(_ row: StockCardRow) -> some View {
@@ -166,7 +166,7 @@ struct TodoCardView: View {
             }
         }
         .padding(Space.m)
-        .glassCard(padding: 0, corner: 14)
+        .glassCard(corner: 14, padding: 0)
     }
 
     private func toggle() {
@@ -235,7 +235,7 @@ struct DiaryCardView: View {
             .accessibilityLabel("在足迹中查看")
         }
         .padding(Space.m)
-        .glassCard(padding: 0, corner: 14)
+        .glassCard(corner: 14, padding: 0)
     }
 }
 
@@ -299,7 +299,7 @@ struct WeatherCardView: View {
                 .font(.caption2)
             }
         }
-        .glassCard(padding: Space.m, corner: 14)
+        .glassCard(corner: 14, padding: Space.m)
         .frame(maxWidth: 300, alignment: .leading)
     }
 

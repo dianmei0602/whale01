@@ -631,7 +631,7 @@ struct AssistantView: View {
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(padding: 0, corner: 12)
+        .glassCard(corner: 12, padding: 0)
     }
 
     private var streamingBubble: some View {
@@ -793,7 +793,7 @@ struct AssistantView: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(padding: 0, corner: 14)
+        .glassCard(corner: 14, padding: 0)
         .padding(.horizontal, Space.s)
         .padding(.top, Space.s)
     }
