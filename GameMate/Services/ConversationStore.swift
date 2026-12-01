@@ -20,6 +20,7 @@ final class ConversationStore {
     private(set) var currentID: UUID?
 
     private let root: URL
+    private static let currentKey = "gm.conversations.currentID"
 
     init(root: URL? = nil) {
         let base = root
@@ -29,7 +30,11 @@ final class ConversationStore {
         try? FileManager.default.createDirectory(at: self.root, withIntermediateDirectories: true)
         loadIndex()
         migrateLegacyIfNeeded()
-        if currentID == nil {
+        if let raw = UserDefaults.standard.string(forKey: Self.currentKey),
+           let saved = UUID(uuidString: raw),
+           metas.contains(where: { $0.id == saved }) {
+            currentID = saved
+        } else if currentID == nil {
             currentID = metas.first?.id
         }
     }
@@ -61,6 +66,7 @@ final class ConversationStore {
         )
         metas.insert(meta, at: 0)
         currentID = meta.id
+        rememberCurrent()
         saveIndex()
         return meta.id
     }
@@ -95,6 +101,7 @@ final class ConversationStore {
     func select(_ id: UUID) {
         guard metas.contains(where: { $0.id == id }) else { return }
         currentID = id
+        rememberCurrent()
     }
 
     func delete(_ id: UUID) {
@@ -102,6 +109,7 @@ final class ConversationStore {
         metas.removeAll { $0.id == id }
         if currentID == id {
             currentID = metas.first?.id
+            rememberCurrent()
         }
         saveIndex()
     }
@@ -130,6 +138,10 @@ final class ConversationStore {
             return
         }
         metas = list
+    }
+
+    private func rememberCurrent() {
+        UserDefaults.standard.set(currentID?.uuidString, forKey: Self.currentKey)
     }
 
     private func saveIndex() {
