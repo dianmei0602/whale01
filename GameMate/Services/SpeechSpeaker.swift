@@ -1,9 +1,11 @@
 import Foundation
 import AVFoundation
+import Observation
 
 /// 有讯飞密钥就用讯飞在线合成（默认发音人 x4_yezi），没有就退回系统朗读。
 /// 长回答按句合成、边合成边播，第一句不用等整段。
 @MainActor
+@Observable
 final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?
@@ -19,6 +21,9 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
     private var streamToken = 0
 
     private(set) var isSpeaking = false
+    /// 已请求朗读、但第一段音频还没开始
+    private(set) var isPreparing = false
+    private(set) var isPaused = false
     /// 当前在读的原文，用来判断长按的是不是同一条
     private(set) var currentText = ""
 
@@ -40,6 +45,8 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
         }
 
         isSpeaking = true
+        isPreparing = true
+        isPaused = false
         synthesis = Task { [weak self] in
             guard let self else { return }
             var playedAny = false
@@ -49,10 +56,13 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
                 do {
                     let audio = try await IFlytekTTS.synthesize(chunk, credentials: credentials)
                     if Task.isCancelled { return }
+                    self.isPreparing = false
                     let finished = await self.playAndWait(audio)
                     playedAny = true
                     if !finished {
                         self.isSpeaking = false
+                        self.isPreparing = false
+                        self.isPaused = false
                         return
                     }
                     if Task.isCancelled { return }
@@ -61,7 +71,12 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
                     // 第一句就失败：整段退回系统朗读，别让用户什么都听不到
                     if !playedAny {
                         self.isSpeaking = false
+                        self.isPreparing = false
                         self.speakWithSystem(text)
+                    } else {
+                        self.isSpeaking = false
+                        self.isPreparing = false
+                        self.isPaused = false
                     }
                     return
                 }
@@ -69,6 +84,8 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
 
             if !Task.isCancelled {
                 self.isSpeaking = false
+                self.isPreparing = false
+                self.isPaused = false
             }
         }
     }
@@ -172,6 +189,11 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
     }
 
     private func playAndWait(_ data: Data) async -> Bool {
+        while isPaused {
+            if Task.isCancelled { return false }
+            try? await Task.sleep(nanoseconds: 150_000_000)
+        }
+
         do {
             let player = try AVAudioPlayer(data: data)
             player.delegate = self
@@ -188,6 +210,8 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
 
     private func speakWithSystem(_ text: String) {
         isSpeaking = true
+        isPreparing = false
+        isPaused = false
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: "zh-CN")
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
@@ -209,7 +233,26 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
         synthesizer.stopSpeaking(at: .immediate)
         resumePlayback(finished: false)
         isSpeaking = false
+        isPreparing = false
+        isPaused = false
         currentText = ""
+    }
+
+    func pause() {
+        guard isSpeaking, !isPaused else { return }
+        isPaused = true
+        player?.pause()
+        synthesizer.pauseSpeaking(at: .immediate)
+    }
+
+    func resume() {
+        guard isPaused else { return }
+        isPaused = false
+        if let player {
+            player.play()
+        } else if synthesizer.isPaused {
+            synthesizer.continueSpeaking()
+        }
     }
 
     private func resumePlayback(finished: Bool) {

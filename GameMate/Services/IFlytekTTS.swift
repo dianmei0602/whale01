@@ -188,6 +188,13 @@ enum IFlytekTTS {
             }
         }
         if !current.isEmpty { result.append(current) }
+
+        // 第一段先切短，长文朗读时能更快听到声音
+        if let first = result.first, first.count > 80 {
+            result.removeFirst()
+            result.insert(String(first.dropFirst(80)), at: 0)
+            result.insert(String(first.prefix(80)), at: 0)
+        }
         return result.isEmpty ? [text] : result
     }
 }

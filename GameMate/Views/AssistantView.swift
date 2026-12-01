@@ -468,9 +468,9 @@ struct AssistantView: View {
 
             if !isUser, !message.text.isEmpty {
                 Button {
-                    speaker.speak(message.text)
+                    readAction(message.text)
                 } label: {
-                    Label("朗读", systemImage: "waveform")
+                    Label(readLabel(message.text), systemImage: readIcon(message.text))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.secondaryText)
                 }
@@ -580,9 +580,9 @@ struct AssistantView: View {
                 Label("复制全文", systemImage: "doc.on.doc")
             }
             Button {
-                speaker.speak(message.text)
+                readAction(message.text)
             } label: {
-                Label("朗读", systemImage: "waveform")
+                Label(readLabel(message.text), systemImage: readIcon(message.text))
             }
             Divider()
             Button {
@@ -886,6 +886,38 @@ struct AssistantView: View {
     }
 
     // MARK: - 动作
+
+    private func readAction(_ text: String) {
+        if speaker.currentText == text {
+            if speaker.isPreparing {
+                speaker.stop()
+            } else if speaker.isPaused {
+                speaker.resume()
+            } else if speaker.isSpeaking {
+                speaker.pause()
+            } else {
+                speaker.speak(text)
+            }
+        } else {
+            speaker.speak(text)
+        }
+    }
+
+    private func readLabel(_ text: String) -> String {
+        guard speaker.currentText == text else { return "朗读" }
+        if speaker.isPreparing { return "准备中" }
+        if speaker.isPaused { return "继续" }
+        if speaker.isSpeaking { return "暂停" }
+        return "朗读"
+    }
+
+    private func readIcon(_ text: String) -> String {
+        guard speaker.currentText == text else { return "waveform" }
+        if speaker.isPreparing { return "hourglass" }
+        if speaker.isPaused { return "play.fill" }
+        if speaker.isSpeaking { return "pause.fill" }
+        return "waveform"
+    }
 
     /// 把这条回答直接记进今天的日记，四秒内可以撤销
     private func saveMessageToDiary(_ message: ChatMessage) {

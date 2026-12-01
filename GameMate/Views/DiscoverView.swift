@@ -116,15 +116,17 @@ struct DiscoverView: View {
         }
     }
 
-    private var sourceTint: Color {
-        switch source {
-        case .games: return Theme.accent
-        case .grossing: return Theme.accentAlt
-        case .steam: return Theme.journal
-        case .news: return Theme.deepBlue
-        case .weibo: return Theme.coral
-        case .zhihu: return Theme.slate
-        }
+    /// 同一页里按顺序轮换的卡片色，既有区分又不会每次重绘随机跳色
+    private func cardTint(_ index: Int) -> Color {
+        let palette: [Color] = [
+            Theme.accent,
+            Theme.accentAlt,
+            Theme.deepBlue,
+            Theme.journal,
+            Theme.coral,
+            Theme.slate
+        ]
+        return palette[index % palette.count]
     }
 
     private var header: some View {
@@ -201,7 +203,7 @@ struct DiscoverView: View {
         } else {
             // 第一条做头条大卡，其余两列，形成主次
             if let first = vm.items.first {
-                NewsCard(item: first, store: translations, featured: true, tint: sourceTint) { url in
+                NewsCard(item: first, store: translations, featured: true, tint: cardTint(0)) { url in
                     sheet = .reading(ReadingLink(url))
                 }
             }
@@ -213,8 +215,8 @@ struct DiscoverView: View {
                 ],
                 spacing: Space.m
             ) {
-                ForEach(Array(vm.items.dropFirst())) { item in
-                    NewsCard(item: item, store: translations, tint: sourceTint) { url in
+                ForEach(Array(vm.items.dropFirst().enumerated()), id: \.element.id) { index, item in
+                    NewsCard(item: item, store: translations, tint: cardTint(index + 1)) { url in
                         sheet = .reading(ReadingLink(url))
                     }
                 }
@@ -236,7 +238,7 @@ struct DiscoverView: View {
         } else {
             infoLine(icon: "globe.asia.australia.fill", text: "App Store \(regionName) · 游戏类畅销榜")
 
-            ForEach(vm.items) { item in
+            ForEach(Array(vm.items.enumerated()), id: \.element.id) { index, item in
                 Button {
                     sheet = .app(item)
                 } label: {
@@ -255,7 +257,7 @@ struct DiscoverView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .card(padding: 12, tint: sourceTint)
+                    .card(padding: 12, tint: cardTint(index))
                 }
                 .buttonStyle(PressableCardStyle())
             }
@@ -287,7 +289,7 @@ struct DiscoverView: View {
             EmptyStateView(icon: "gamecontroller", title: "这个分类暂时没有数据")
                 .card()
         } else {
-            ForEach(steam.items) { item in
+            ForEach(Array(steam.items.enumerated()), id: \.element.id) { index, item in
                 Button {
                     if let url = URL(string: "https://store.steampowered.com/app/\(item.id)") {
                         sheet = .reading(ReadingLink(url))
@@ -305,7 +307,7 @@ struct DiscoverView: View {
                             steamPrice(item)
                         }
                     }
-                    .card(padding: 12, tint: sourceTint)
+                    .card(padding: 12, tint: cardTint(index))
                 }
                 .buttonStyle(PressableCardStyle())
             }
@@ -344,7 +346,7 @@ struct DiscoverView: View {
             EmptyStateView(icon: "flame", title: "暂时没有热搜")
                 .card()
         } else {
-            ForEach(vm.topics) { topic in
+            ForEach(Array(vm.topics.enumerated()), id: \.element.id) { index, topic in
                 Button {
                     if let link = topic.link { sheet = .reading(ReadingLink(link)) }
                 } label: {
@@ -369,7 +371,7 @@ struct DiscoverView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .card(padding: 12, tint: sourceTint)
+                    .card(padding: 12, tint: cardTint(index))
                 }
                 .buttonStyle(PressableCardStyle())
             }

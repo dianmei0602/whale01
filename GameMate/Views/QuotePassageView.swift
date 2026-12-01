@@ -43,15 +43,27 @@ struct QuotePassageView: View {
                 Spacer(minLength: 0)
 
                 Button {
-                    if speaker.isSpeaking {
+                    if speaker.isPreparing {
                         speaker.stop()
+                    } else if speaker.isPaused {
+                        speaker.resume()
+                    } else if speaker.isSpeaking {
+                        speaker.pause()
                     } else {
                         speaker.speak(passage.text)
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: speaker.isSpeaking ? "stop.circle.fill" : "speaker.wave.2.fill")
-                        Text(speaker.isSpeaking ? "停止" : "朗读")
+                        if speaker.isPreparing {
+                            ProgressView()
+                                .controlSize(.mini)
+                                .tint(Theme.accent)
+                        } else {
+                            Image(systemName: speaker.isPaused ? "play.fill"
+                                  : (speaker.isSpeaking ? "pause.fill" : "speaker.wave.2.fill"))
+                        }
+                        Text(speaker.isPreparing ? "准备中"
+                             : (speaker.isPaused ? "继续" : (speaker.isSpeaking ? "暂停" : "朗读")))
                     }
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.accent)
@@ -60,7 +72,9 @@ struct QuotePassageView: View {
                     .background(Capsule().fill(Theme.accent.opacity(0.10)))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(speaker.isSpeaking ? "停止朗读" : "朗读这段摘抄")
+                .accessibilityLabel(speaker.isPreparing ? "取消准备"
+                                     : (speaker.isPaused ? "继续朗读"
+                                        : (speaker.isSpeaking ? "暂停朗读" : "朗读这段摘抄")))
 
                 Text("经典")
                     .font(.system(size: 11, weight: .medium))
