@@ -174,25 +174,8 @@ enum Theme {
 }
 
 struct AppBackground: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        ZStack {
-            Theme.bg
-            RadialGradient(
-                colors: [Theme.accent.opacity(scheme == .dark ? 0.16 : 0.12), .clear],
-                center: .topLeading,
-                startRadius: 0,
-                endRadius: 460
-            )
-            RadialGradient(
-                colors: [Theme.accentAlt.opacity(scheme == .dark ? 0.12 : 0.10), .clear],
-                center: .bottomTrailing,
-                startRadius: 0,
-                endRadius: 420
-            )
-        }
-        .ignoresSafeArea()
+        AuroraBackground()
     }
 }
 
@@ -202,23 +185,8 @@ struct CardStyle: ViewModifier {
     var tint: Color? = nil
 
     func body(content: Content) -> some View {
-        content
-            .padding(padding)
-            .background(
-                ZStack {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(fill)
-                    if let tint {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .fill(tint.opacity(0.08))
-                    }
-                }
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(tint?.opacity(0.24) ?? Theme.stroke, lineWidth: 1)
-            )
-            .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
+        // fill 保留在签名里，避免 39 个调用点改动；玻璃层由 GlassCard 统一负责
+        content.glassCard(padding: padding, tint: tint)
     }
 }
 
