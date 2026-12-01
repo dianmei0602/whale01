@@ -35,6 +35,7 @@ struct NotesView: View {
     @Environment(TodoStore.self) private var todos
     @Environment(DiaryStore.self) private var diary
 
+    @State private var router = AppRouter.shared
     @State private var mode: Mode = NotesView.initialMode
     @State private var editor: EditorTarget?
     @State private var draft = ""
@@ -56,6 +57,8 @@ struct NotesView: View {
     @ScaledMetric(relativeTo: .title2) private var ringSize: CGFloat = 58
     @ScaledMetric(relativeTo: .title2) private var ringLine: CGFloat = 6
 
+    private static let modeKey = "gm.notes.mode"
+
     /// CI 截图仍可以用 `-startSegment diary` 直接落在日记模式
     private static var initialMode: Mode {
         let arguments = ProcessInfo.processInfo.arguments
@@ -64,14 +67,20 @@ struct NotesView: View {
            arguments[arguments.index(after: index)] == "diary" {
             return .diary
         }
+        if let raw = UserDefaults.standard.string(forKey: modeKey),
+           let saved = Mode(rawValue: raw) {
+            return saved
+        }
         return .todo
     }
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Space.m) {
                     header
+                        .id("tabTop")
 
                     if let error = todos.loadError {
                         loadErrorBanner(error) { todos.dismissLoadError() }
@@ -109,6 +118,15 @@ struct NotesView: View {
             .dismissKeyboardOnTap()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: router.tabReselect) { _, _ in
+                guard router.tab == .notes else { return }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo("tabTop", anchor: .top)
+                }
+            }
+            .onChange(of: mode) { _, newMode in
+                UserDefaults.standard.set(newMode.rawValue, forKey: Self.modeKey)
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 composer
             }
@@ -156,6 +174,7 @@ struct NotesView: View {
                         }
                     }
                 }
+            }
             }
         }
     }

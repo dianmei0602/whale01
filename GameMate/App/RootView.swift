@@ -35,6 +35,16 @@ struct RootView: View {
                 .tabItem { Label("足迹", systemImage: "note.text") }
                 .tag(AppTab.notes)
         }
+        .background {
+            TabBarReselectObserver { index in
+                let tabs: [AppTab] = [.home, .assistant, .discover, .notes]
+                guard tabs.indices.contains(index) else { return }
+                if tabs[index] == router.tab {
+                    router.tabReselect += 1
+                }
+            }
+            .frame(width: 0, height: 0)
+        }
         .onChange(of: router.tab) { _, _ in
             router.rememberTab()
             hideKeyboard()

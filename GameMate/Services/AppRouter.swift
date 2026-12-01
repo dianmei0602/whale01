@@ -22,6 +22,8 @@ final class AppRouter {
     var callRequest = 0
     /// 点任务结果通知后，切到今天并打开主动消息中心
     var pendingProactiveOpen = false
+    /// 重复点击当前 Tab 时递增，页面据此滚回顶部
+    var tabReselect = 0
 
     private static let lastTabKey = "app.lastTab"
 

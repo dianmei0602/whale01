@@ -191,6 +191,10 @@ struct AssistantView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: Space.s) {
+                        Color.clear
+                            .frame(height: 0)
+                            .id("tabTop")
+
                         if !hasKey {
                             keyPrompt
                         } else if model.messages.isEmpty {
@@ -230,6 +234,12 @@ struct AssistantView: View {
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
+                .onChange(of: router.tabReselect) { _, _ in
+                    guard router.tab == .assistant else { return }
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        proxy.scrollTo("tabTop", anchor: .top)
+                    }
+                }
                 // 不要在这里加全局点按手势：它会抢走文字长按拖选
                 .trackNearBottom($isNearBottom)
                 .onChange(of: model.messages.count) { _, _ in scrollToBottom(proxy) }

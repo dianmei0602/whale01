@@ -30,9 +30,11 @@ struct DashboardView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
                     header
+                        .id("tabTop")
                     proactiveCard
                     weatherCard
                     stockCard
@@ -46,6 +48,12 @@ struct DashboardView: View {
             .scrollIndicators(.hidden)
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: router.tabReselect) { _, _ in
+                guard router.tab == .home else { return }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo("tabTop", anchor: .top)
+                }
+            }
             .sheet(item: $sheet) { target in
                 switch target {
                 case .player:
@@ -66,6 +74,7 @@ struct DashboardView: View {
                 case .settings:
                     SettingsView()
                 }
+            }
             }
         }
         .task {

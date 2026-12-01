@@ -14,6 +14,7 @@ enum DiscoverSource: String, CaseIterable, Identifiable {
 
 struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
+    @State private var router = AppRouter.shared
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
 
@@ -41,29 +42,37 @@ struct DiscoverView: View {
         }
     }
 
+    private static let sourceKey = "gm.discover.source"
+
     // 允许 `-startSource steam` 直接打开某个页，方便截图与调试
     private static var initialSource: DiscoverSource {
         let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "-startSource"),
-              arguments.index(after: index) < arguments.endIndex else {
-            return .games
+        if let index = arguments.firstIndex(of: "-startSource"),
+           arguments.index(after: index) < arguments.endIndex {
+            switch arguments[arguments.index(after: index)] {
+            case "games": return .games
+            case "grossing": return .grossing
+            case "steam": return .steam
+            case "news": return .news
+            case "weibo": return .weibo
+            case "zhihu": return .zhihu
+            default: return .games
+            }
         }
-        switch arguments[arguments.index(after: index)] {
-        case "games": return .games
-        case "grossing": return .grossing
-        case "steam": return .steam
-        case "news": return .news
-        case "weibo": return .weibo
-        case "zhihu": return .zhihu
-        default: return .games
+        if let raw = UserDefaults.standard.string(forKey: sourceKey),
+           let saved = DiscoverSource(rawValue: raw) {
+            return saved
         }
+        return .games
     }
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.m) {
                     header
+                        .id("tabTop")
                     ChipBar(items: DiscoverSource.allCases, title: { $0.rawValue }, selection: $source)
                     content
                 }
@@ -76,13 +85,20 @@ struct DiscoverView: View {
             .dismissKeyboardOnTap()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: router.tabReselect) { _, _ in
+                guard router.tab == .discover else { return }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo("tabTop", anchor: .top)
+                }
+            }
             .refreshable {
                 await loadCurrent(force: true)
             }
             .task {
                 await loadCurrent(force: false)
             }
-            .onChange(of: source) { _, _ in
+            .onChange(of: source) { _, newSource in
+                UserDefaults.standard.set(newSource.rawValue, forKey: Self.sourceKey)
                 Task { await loadCurrent(force: false) }
             }
             .sheet(item: $sheet) { target in
@@ -95,6 +111,7 @@ struct DiscoverView: View {
                 case .settings:
                     SettingsView()
                 }
+            }
             }
         }
     }
