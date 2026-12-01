@@ -548,7 +548,7 @@ struct DashboardView: View {
             }
             .opacity(player.source == .file ? 1 : 0.45)
         }
-        .glassCard(padding: 16, corner: 24)
+        .glassCard(corner: 24, padding: 16)
     }
 
     private func transportButton(_ icon: String, size: CGFloat, action: @escaping () -> Void) -> some View {
