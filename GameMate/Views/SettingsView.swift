@@ -448,7 +448,7 @@ struct SettingsView: View {
                     .font(.caption)
                 }
 
-                Text("到点会发系统通知；打开 App 时由独立执行器生成结果，不占用当前聊天，结果显示在下面的「最近结果」。")
+                Text("到点会发系统通知；打开 App 时由独立执行器生成结果，不占用当前聊天，结果显示在下面的「最近结果」。定时任务只做查询和总结，不会自动改待办、日记或持仓。")
                     .font(.caption2)
                     .foregroundStyle(Theme.tertiaryText)
             } label: {
