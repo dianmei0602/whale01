@@ -94,6 +94,57 @@ struct ScheduledTask: Identifiable, Codable, Hashable {
     var lastRunKey: String?
 }
 
+/// 定时任务的「今天该不该跑」规则，抽出来便于单测。
+enum ScheduledTaskRules {
+    /// 错过时间后最多补跑 3 小时，避免深夜打开 App 收到早间新闻
+    static let lateWindow: TimeInterval = 3 * 60 * 60
+
+    static func slot(hour: Int, minute: Int, on date: Date, calendar: Calendar = .current) -> Date? {
+        var components = calendar.dateComponents([.year, .month, .day], from: date)
+        components.hour = min(max(hour, 0), 23)
+        components.minute = min(max(minute, 0), 59)
+        components.second = 0
+        return calendar.date(from: components)
+    }
+
+    static func matchesWeekday(_ task: ScheduledTask, on date: Date, calendar: Calendar = .current) -> Bool {
+        guard let weekdays = task.weekdays, !weekdays.isEmpty else { return true }
+        return weekdays.contains(calendar.component(.weekday, from: date))
+    }
+
+    static func isDue(_ task: ScheduledTask, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard task.lastRunKey != dayKey(now, calendar: calendar) else { return false }
+        guard matchesWeekday(task, on: now, calendar: calendar) else { return false }
+        guard let slot = slot(hour: task.hour, minute: task.minute, on: now, calendar: calendar) else {
+            return false
+        }
+        let elapsed = now.timeIntervalSince(slot)
+        return elapsed >= 0 && elapsed <= lateWindow
+    }
+
+    /// 创建时今天的时间点已经过了：标记今天已跑，等下一个周期，别立刻补跑
+    static func shouldStartNextCycle(
+        _ task: ScheduledTask,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Bool {
+        guard matchesWeekday(task, on: now, calendar: calendar),
+              let slot = slot(hour: task.hour, minute: task.minute, on: now, calendar: calendar) else {
+            return false
+        }
+        return now >= slot
+    }
+
+    static func dayKey(_ date: Date, calendar: Calendar = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+}
+
 @MainActor
 @Observable
 final class ScheduledTaskStore {
@@ -110,14 +161,19 @@ final class ScheduledTaskStore {
         load()
     }
 
-    func add(prompt: String, hour: Int, minute: Int, weekdays: [Int]?) {
+    func add(prompt: String, hour: Int, minute: Int, weekdays: [Int]?, now: Date = Date()) {
         let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let duplicate = tasks.contains {
             $0.prompt == trimmed && $0.hour == hour && $0.minute == minute && $0.weekdays == weekdays
         }
         guard !duplicate else { return }
-        tasks.append(ScheduledTask(prompt: trimmed, hour: hour, minute: minute, weekdays: weekdays))
+
+        var task = ScheduledTask(prompt: trimmed, hour: hour, minute: minute, weekdays: weekdays)
+        if ScheduledTaskRules.shouldStartNextCycle(task, now: now) {
+            task.lastRunKey = ScheduledTaskRules.dayKey(now)
+        }
+        tasks.append(task)
         save()
         Task { await syncNotifications() }
     }
@@ -130,23 +186,12 @@ final class ScheduledTaskStore {
 
     func markRun(id: UUID, at date: Date = Date()) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
-        tasks[index].lastRunKey = Self.dayKey(date)
+        tasks[index].lastRunKey = ScheduledTaskRules.dayKey(date)
         save()
     }
 
     func dueTasks(now: Date = Date()) -> [ScheduledTask] {
-        let calendar = Calendar.current
-        let key = Self.dayKey(now)
-        let components = calendar.dateComponents([.hour, .minute, .weekday], from: now)
-        let hour = components.hour ?? 0
-        let minute = components.minute ?? 0
-        let weekday = components.weekday ?? 1
-
-        return tasks.filter { task in
-            guard task.lastRunKey != key else { return false }
-            if let weekdays = task.weekdays, !weekdays.contains(weekday) { return false }
-            return hour > task.hour || (hour == task.hour && minute >= task.minute)
-        }
+        tasks.filter { ScheduledTaskRules.isDue($0, now: now) }
     }
 
     func describe(_ task: ScheduledTask) -> String {
@@ -213,13 +258,6 @@ final class ScheduledTaskStore {
             return weekdays.map { "task-\(task.id.uuidString)-\($0)" } + ["task-\(task.id.uuidString)-daily"]
         }
         return ["task-\(task.id.uuidString)-daily"]
-    }
-
-    private static func dayKey(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
     }
 
     private func load() {

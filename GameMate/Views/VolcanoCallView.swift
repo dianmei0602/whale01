@@ -31,6 +31,11 @@ struct RealtimeCallScreen: View {
 
                 captions
 
+                if service.canRetryCommand {
+                    retryCommandChip
+                        .padding(.top, 10)
+                }
+
                 if isIdle {
                     startButton
                         .padding(.top, 32)
@@ -214,6 +219,26 @@ struct RealtimeCallScreen: View {
             .padding(.top, 26)
             .animation(.easeOut(duration: 0.2), value: service.replyText)
         }
+    }
+
+    private var retryCommandChip: some View {
+        Button {
+            service.retryLastAsCommand()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 10, weight: .semibold))
+                Text("没执行？交给 App 再试一次")
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(secondaryText)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(glassFill))
+            .overlay(Capsule().strokeBorder(glassStroke, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("让 App 重新执行刚才那句")
     }
 
     private var statusView: some View {

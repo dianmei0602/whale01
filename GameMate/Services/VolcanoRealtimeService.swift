@@ -91,6 +91,18 @@ final class VolcanoRealtimeService {
     private(set) var pitch: Double = 0.5
     private(set) var isMuted = false
     private(set) var errorMessage: String?
+    /// 最近一句被识别出来的用户原话，供「没执行？重试」使用
+    private(set) var lastUtterance = ""
+    /// 这句是否已经交给本地工具链处理过
+    private(set) var lastWasCommand = false
+
+    var canRetryCommand: Bool {
+        guard !lastUtterance.isEmpty, !lastWasCommand else { return false }
+        switch phase {
+        case .listening, .speaking: return true
+        default: return false
+        }
+    }
 
     /// 语音里下的指令交给本地工具链处理，返回要念给用户的回答
     var onVoiceQuery: (@MainActor (String) async -> String?)?
@@ -104,6 +116,9 @@ final class VolcanoRealtimeService {
     private var connectTimeout: Task<Void, Never>?
     private var idleTask: Task<Void, Never>?
     private var commandTask: Task<Void, Never>?
+    /// 用户主动打断后，先压住服务端这一轮剩下的 TTS
+    private var userInterrupted = false
+    private var interruptTimeout: Task<Void, Never>?
 
     private var sessionID = UUID().uuidString
     private var sessionStarted = false
@@ -273,11 +288,27 @@ final class VolcanoRealtimeService {
     }
 
     func interrupt() {
+        // 服务端不会因为本地停止播放就停止生成；在它这一轮结束前
+        // 持续压住 550/350/352，否则打断后 TTS 马上又会续上。
+        userInterrupted = true
+        commandTask?.cancel()
+        commandTask = nil
+        commandMode = false
+        awaitingSayHello = false
+        sayHelloTimeout?.cancel()
+        sayHelloTimeout = nil
         suppressAudio = true
         sentenceAudio.removeAll()
         audio.stopPlayback()
-        if phase == .speaking {
+        if phase == .speaking || phase == .thinking {
             phase = .listening
+        }
+
+        interruptTimeout?.cancel()
+        interruptTimeout = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.userInterrupted = false
         }
     }
 
@@ -285,6 +316,13 @@ final class VolcanoRealtimeService {
         UIApplication.shared.isIdleTimerDisabled = false
         commandTask?.cancel()
         commandTask = nil
+        commandMode = false
+        awaitingSayHello = false
+        userInterrupted = false
+        interruptTimeout?.cancel()
+        interruptTimeout = nil
+        sayHelloTimeout?.cancel()
+        sayHelloTimeout = nil
         connectTimeout?.cancel()
         connectTimeout = nil
         idleTask?.cancel()
@@ -402,6 +440,9 @@ final class VolcanoRealtimeService {
             commandTask = nil
             commandMode = false
             awaitingSayHello = false
+            userInterrupted = false
+            interruptTimeout?.cancel()
+            interruptTimeout = nil
             sayHelloTimeout?.cancel()
             sayHelloTimeout = nil
             suppressAudio = true
@@ -422,6 +463,10 @@ final class VolcanoRealtimeService {
 
         case 459: // ASREnded
             let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty {
+                lastUtterance = text
+                lastWasCommand = false
+            }
             if !text.isEmpty, onVoiceQuery != nil, VoiceCommandRouter.shouldRoute(text) {
                 runVoiceCommand(text)
             } else if replyText.isEmpty {
@@ -433,7 +478,7 @@ final class VolcanoRealtimeService {
             phase = .thinking
 
         case 550: // 回复文本
-            guard !commandMode else { return }
+            guard !commandMode, !userInterrupted else { return }
             if let object = VolcanoProtocol.json(frame.payload),
                let text = object["content"] as? String {
                 suppressAudio = false
@@ -442,6 +487,7 @@ final class VolcanoRealtimeService {
             }
 
         case 350: // 一句 TTS 开始
+            guard !userInterrupted else { return }
             if awaitingSayHello {
                 awaitingSayHello = false
                 sayHelloTimeout?.cancel()
@@ -456,15 +502,18 @@ final class VolcanoRealtimeService {
             phase = .speaking
 
         case 352: // TTS 音频
-            if !suppressAudio, !commandMode, !frame.payload.isEmpty {
+            if !suppressAudio, !commandMode, !userInterrupted, !frame.payload.isEmpty {
                 sentenceAudio.append(frame.payload)
                 phase = .speaking
             }
 
         case 351: // 一句 TTS 结束，整句交给播放器，避免 20ms 一断
-            if !commandMode { flushSentenceAudio() }
+            if !commandMode, !userInterrupted { flushSentenceAudio() }
 
         case 359: // 这一轮结束
+            userInterrupted = false
+            interruptTimeout?.cancel()
+            interruptTimeout = nil
             guard !commandMode else { return }
             suppressAudio = false
             flushSentenceAudio()
@@ -488,8 +537,17 @@ final class VolcanoRealtimeService {
         }
     }
 
+    /// 用户发现刚才那句其实是要 App 做事时，手动再走一次本地工具链
+    func retryLastAsCommand() {
+        let text = lastUtterance.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, phase != .connecting else { return }
+        runVoiceCommand(text)
+    }
+
     /// 这句是 App 指令：让服务端别自己答，交给本地工具链执行后再用同一套音色念出来
     private func runVoiceCommand(_ text: String) {
+        lastWasCommand = true
+        lastUtterance = text
         commandMode = true
         suppressAudio = true
         sentenceAudio.removeAll()
@@ -503,7 +561,11 @@ final class VolcanoRealtimeService {
             let answer = await self.onVoiceQuery?(text)
             guard !Task.isCancelled, self.isActive else { return }
             let trimmed = answer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let reply = trimmed.isEmpty ? "这个我没处理成功，再说一次？" : trimmed
+            if trimmed.isEmpty {
+                // 处理失败时让「重试」入口重新出现
+                self.lastWasCommand = false
+            }
+            let reply = trimmed.isEmpty ? "这个我没处理成功，可以点上面的按钮再试一次。" : trimmed
             self.speak(reply)
         }
     }
@@ -554,7 +616,7 @@ final class VolcanoRealtimeService {
             "dialog": [
                 "bot_name": "鲸鱼",
                 "system_role": """
-                你是「鲸鱼」，一个自然、简短的中文语音助手。像朋友打电话一样聊天，一次只说一两句，不要复述用户的话，不要列清单，不要念来源，不要用 Markdown。普通聊天直接回答；只有用户明确要查天气、股价、新闻、榜单、待办或附近地点时才调用工具。拿不准就说拿不准。
+                你是「鲸鱼」，一个自然、简短的中文语音助手。像朋友打电话一样聊天，一次只说一两句，不要复述用户的话，不要列清单，不要念来源，不要用 Markdown。普通聊天直接回答。你没有工具权限：不能真正设置闹钟、记待办、写日记或创建定时任务，也拿不到实时天气、股价和新闻；遇到这类请求，只简短说明需要 App 处理，绝对不要声称已经完成，也不要编造数据。拿不准就说拿不准。
                 """,
                 "speaking_style": "自然、简短、口语化",
                 "dialog_id": "",
@@ -611,6 +673,11 @@ final class VolcanoRealtimeService {
         commandTask = nil
         commandMode = false
         awaitingSayHello = false
+        userInterrupted = false
+        lastUtterance = ""
+        lastWasCommand = false
+        interruptTimeout?.cancel()
+        interruptTimeout = nil
         sayHelloTimeout?.cancel()
         sayHelloTimeout = nil
         sessionID = UUID().uuidString
@@ -676,6 +743,9 @@ final class VolcanoRealtimeService {
         commandTask = nil
         commandMode = false
         awaitingSayHello = false
+        userInterrupted = false
+        interruptTimeout?.cancel()
+        interruptTimeout = nil
         sayHelloTimeout?.cancel()
         sayHelloTimeout = nil
         errorMessage = message

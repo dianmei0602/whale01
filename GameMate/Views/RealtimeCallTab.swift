@@ -37,10 +37,11 @@ struct RealtimeCallTab: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
-                started = false
-                service.stop()
-            }
+            // 只有真正进后台才挂断。系统权限弹窗、控制中心、通知中心都会让
+            // App 进入 inactive，之前在这里挂断会打断正在执行的语音指令。
+            guard phase == .background else { return }
+            started = false
+            service.stop()
         }
         .fullScreenCover(isPresented: $showLegacy) {
             LegacyVoiceCallView()
