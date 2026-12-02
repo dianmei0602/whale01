@@ -195,7 +195,12 @@ struct ProactiveCenterContent: View {
             set: { value in
                 settings[keyPath: keyPath] = value
                 settings.save()
-                syncBriefs()
+                Task {
+                    if value {
+                        _ = await DailyBriefs.requestAuthorizationIfNeeded()
+                    }
+                    await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
+                }
             }
         )
     }

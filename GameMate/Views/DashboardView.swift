@@ -6,7 +6,6 @@ struct DashboardView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
     @Environment(StockStore.self) private var stock
-    @Environment(AudioPlayerService.self) private var player
 
     private enum SheetTarget: String, Identifiable {
         case player
@@ -38,7 +37,7 @@ struct DashboardView: View {
                     proactiveCard
                     weatherCard
                     stockCard
-                    musicCard
+                    MusicCardView { sheet = .player }
                     dailySection
                 }
                 .padding(.horizontal, Space.l)
@@ -438,10 +437,81 @@ struct DashboardView: View {
         .presentationDetents([.large])
     }
 
-    // MARK: - 音乐
+    // MARK: - 醍醐灌顶
 
-    /// 迷你播放器：瓷白底，封面 + 标题 + 进度条 + 播放控制
-    private var musicCard: some View {
+    private var dailySection: some View {
+        // 每天两段：中午和午夜各换一次，标题里的「下次」跟着一起更新
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            SectionBox(
+                "醍醐灌顶",
+                note: "每天两段 · 下次 \(clockText(DailyPassages.nextChange(now: context.date)))",
+                actionTitle: "文库",
+                action: { sheet = .library }
+            ) {
+                QuotePassageView(passage: DailyPassages.passage(now: context.date))
+            }
+        }
+    }
+
+    private func clockText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
+    }
+
+    // MARK: - 数据
+
+    private func refreshAll() async {
+        if settings.useCurrentLocation {
+            location.request()
+        }
+        let weatherTask = Task { await weather.load(place: settings.place) }
+        let quotesTask = Task { await loadWatchQuotes() }
+        _ = await weatherTask.value
+        _ = await quotesTask.value
+    }
+
+    private func loadWatchQuotes() async {
+        guard !stock.codes.isEmpty else {
+            watchQuotes = []
+            watchTrends = [:]
+            return
+        }
+
+        let codes = Array(stock.codes.prefix(4))
+        do {
+            watchQuotes = try await StockService.quotes(for: codes)
+            quoteError = nil
+        } catch {
+            quoteError = FriendlyError.text(error)
+            return
+        }
+
+        await withTaskGroup(of: (String, [Double]).self) { group in
+            for code in codes {
+                group.addTask {
+                    let points = (try? await StockService.trend(code: code, points: 24, timeout: 6)) ?? []
+                    return (code, points)
+                }
+            }
+
+            var result: [String: [Double]] = [:]
+            for await (code, points) in group {
+                result[code] = points
+            }
+            watchTrends = result
+        }
+    }
+}
+
+/// 迷你播放器独立成 View：只有它订阅 currentTime，避免 0.5 秒一次的进度
+/// 更新把整个 Today 页 body 一起失效。
+private struct MusicCardView: View {
+    @Environment(AudioPlayerService.self) private var player
+    let openPlayer: () -> Void
+
+    var body: some View {
         let hasMusic = player.source != .none
         let progress = Binding<Double>(
             get: { player.duration > 0 ? min(1, max(0, player.currentTime / player.duration)) : 0 },
@@ -455,10 +525,10 @@ struct DashboardView: View {
             set: { player.volume = $0 }
         )
 
-        return VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 14) {
                 Button {
-                    sheet = .player
+                    openPlayer()
                 } label: {
                     musicArtwork
                 }
@@ -466,7 +536,7 @@ struct DashboardView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Button {
-                        sheet = .player
+                        openPlayer()
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(player.source == .none ? "听点什么" : (player.title.isEmpty ? "正在播放" : player.title))
@@ -494,7 +564,7 @@ struct DashboardView: View {
                             if hasMusic {
                                 player.togglePlayPause()
                             } else {
-                                sheet = .player
+                                openPlayer()
                             }
                         } label: {
                             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
@@ -579,73 +649,6 @@ struct DashboardView: View {
                     .foregroundStyle(Theme.accent)
             }
             .frame(width: 78, height: 78)
-        }
-    }
-
-    // MARK: - 醍醐灌顶
-
-    private var dailySection: some View {
-        // 每天两段：中午和午夜各换一次，标题里的「下次」跟着一起更新
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            SectionBox(
-                "醍醐灌顶",
-                note: "每天两段 · 下次 \(clockText(DailyPassages.nextChange(now: context.date)))",
-                actionTitle: "文库",
-                action: { sheet = .library }
-            ) {
-                QuotePassageView(passage: DailyPassages.passage(now: context.date))
-            }
-        }
-    }
-
-    private func clockText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
-    }
-
-    // MARK: - 数据
-
-    private func refreshAll() async {
-        if settings.useCurrentLocation {
-            location.request()
-        }
-        let weatherTask = Task { await weather.load(place: settings.place) }
-        let quotesTask = Task { await loadWatchQuotes() }
-        _ = await weatherTask.value
-        _ = await quotesTask.value
-    }
-
-    private func loadWatchQuotes() async {
-        guard !stock.codes.isEmpty else {
-            watchQuotes = []
-            watchTrends = [:]
-            return
-        }
-
-        let codes = Array(stock.codes.prefix(4))
-        do {
-            watchQuotes = try await StockService.quotes(for: codes)
-            quoteError = nil
-        } catch {
-            quoteError = FriendlyError.text(error)
-            return
-        }
-
-        await withTaskGroup(of: (String, [Double]).self) { group in
-            for code in codes {
-                group.addTask {
-                    let points = (try? await StockService.trend(code: code, points: 24, timeout: 6)) ?? []
-                    return (code, points)
-                }
-            }
-
-            var result: [String: [Double]] = [:]
-            for await (code, points) in group {
-                result[code] = points
-            }
-            watchTrends = result
         }
     }
 }

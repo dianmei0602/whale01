@@ -16,12 +16,9 @@ enum DailyBriefs {
         // 用户说了今天别打扰，通知也一起停
         guard !ProactiveBrief.isMutedToday() else { return }
 
+        // 启动时不要弹系统授权框；等用户在提醒设置里主动开启时再请求
         let status = await authorizationStatus(center)
-        var allowed = status == .authorized || status == .provisional
-        if status == .notDetermined {
-            allowed = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-        }
-        guard allowed else { return }
+        guard status == .authorized || status == .provisional else { return }
 
         let now = Date()
 
@@ -102,6 +99,19 @@ enum DailyBriefs {
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
         try? await center.add(request)
+    }
+
+    /// 用户主动开启早晚提醒时再请求系统授权，避免首次启动就被弹框打断
+    static func requestAuthorizationIfNeeded() async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        switch await authorizationStatus(center) {
+        case .authorized, .provisional:
+            return true
+        case .notDetermined:
+            return (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        default:
+            return false
+        }
     }
 
     private static func authorizationStatus(_ center: UNUserNotificationCenter) async -> UNAuthorizationStatus {

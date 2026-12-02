@@ -25,6 +25,9 @@ struct AssistantView: View {
     @State private var isSending = false
     /// 用户是不是正停在最新一条附近；回前台时据此决定要不要跳底
     @State private var isNearBottom = true
+    /// 流式输出时给滚动降温，避免每个 delta 都触发一次滚动动画
+    @State private var lastStreamScrollAt = Date.distantPast
+    @State private var scrollProxy: ScrollViewProxy?
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
@@ -237,7 +240,12 @@ struct AssistantView: View {
                 }
                 // 不要在这里加全局点按手势：它会抢走文字长按拖选
                 .trackNearBottom($isNearBottom)
-                .onChange(of: model.messages.count) { _, _ in scrollToBottom(proxy) }
+                .onChange(of: model.messages.count) { _, _ in
+                    // 新消息只有在用户本来就贴着底部，或自己刚发出去时才自动跳
+                    if isNearBottom || model.messages.last?.role == .user {
+                        scrollToBottom(proxy)
+                    }
+                }
                 // 流式输出时如果用户已经往上翻，就别再把他拽回底部
                 .onChange(of: model.isThinking) { _, _ in
                     if isNearBottom { scrollToBottom(proxy) }
@@ -246,7 +254,12 @@ struct AssistantView: View {
                     if isNearBottom { scrollToBottom(proxy) }
                 }
                 .onChange(of: model.streamingText) { _, _ in
-                    if isNearBottom { scrollToBottom(proxy) }
+                    guard isNearBottom else { return }
+                    let now = Date()
+                    guard now.timeIntervalSince(lastStreamScrollAt) > 0.15 else { return }
+                    lastStreamScrollAt = now
+                    // 流式增长时不做动画，避免 12.5Hz 的滚动动画互相叠加
+                    proxy.scrollTo("bottom", anchor: .bottom)
                 }
                 .onChange(of: model.activeConversationID) { _, _ in
                     // 等列表换完再跳，否则可能跳到上一段对话的底部
@@ -260,6 +273,7 @@ struct AssistantView: View {
                     if phase == .active, isNearBottom { jumpToBottom(proxy) }
                 }
                 .task {
+                    scrollProxy = proxy
                     // 等布局稳定再跳：恢复的对话第一次显示时容易停在最上面
                     try? await Task.sleep(nanoseconds: 120_000_000)
                     jumpToBottom(proxy)
@@ -305,14 +319,34 @@ struct AssistantView: View {
                     .ignoresSafeArea()
             }
             .overlay(alignment: .bottom) {
-                if let undoItem {
-                    UndoBanner(text: undoItem.text) {
-                        undoItem.restore()
-                        withAnimation(.snappy) { self.undoItem = nil }
+                VStack(spacing: Space.s) {
+                    if !isNearBottom {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                scrollProxy?.scrollTo("bottom", anchor: .bottom)
+                            }
+                        } label: {
+                            Label("回到最新", systemImage: "arrow.down")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.textPrimary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .glassPill()
+                        }
+                        .buttonStyle(PressableCardStyle())
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    .padding(.bottom, 84)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+
+                    if let undoItem {
+                        UndoBanner(text: undoItem.text) {
+                            undoItem.restore()
+                            withAnimation(.snappy) { self.undoItem = nil }
+                        }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
+                .padding(.bottom, 84)
+                .animation(.easeOut(duration: 0.2), value: isNearBottom)
             }
         }
         .task {
@@ -636,10 +670,9 @@ struct AssistantView: View {
 
     private var streamingBubble: some View {
         HStack(alignment: .top, spacing: 0) {
-            TimelineView(.periodic(from: .now, by: 0.55)) { context in
-                let showCaret = Int(context.date.timeIntervalSinceReferenceDate / 0.55) % 2 == 0
-                Text(LinkText.attributed(model.streamingText) + AttributedString(showCaret ? "▍" : " "))
-            }
+            // 流式阶段不解析链接：最终消息由 UITextView 的 dataDetectorTypes 负责，
+            // 这里只做纯文本渲染，避免每 80ms 对整个增长中的文本做一次 URL 扫描。
+            Text(model.streamingText + "▍")
                 .font(.body)
                 .lineSpacing(2)
                 .foregroundStyle(Theme.textPrimary)
@@ -680,13 +713,31 @@ struct AssistantView: View {
 
     // MARK: - 输入条
 
-    private var exportText: String {
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+        return formatter
+    }()
+
+    private static let exportFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        return model.messages.map { message in
+        return formatter
+    }()
+
+    private var exportText: String {
+        model.messages.map { message in
             let who = message.role == .user ? "我" : "鲸鱼"
-            return "[\(formatter.string(from: message.date))] \(who)：\(message.text)"
+            return "[\(Self.exportFormatter.string(from: message.date))] \(who)：\(message.text)"
         }
         .joined(separator: "\n\n")
     }
@@ -703,10 +754,7 @@ struct AssistantView: View {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return "今天" }
         if calendar.isDateInYesterday(date) { return "昨天" }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月d日"
-        return formatter.string(from: date)
+        return Self.dayFormatter.string(from: date)
     }
 
     /// 来源折叠成一个入口：点开才看到具体网页，避免一排链接占地方、误触
@@ -1008,9 +1056,6 @@ struct AssistantView: View {
     }
 
     private func timeText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
+        Self.timeFormatter.string(from: date)
     }
 }

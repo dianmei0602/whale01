@@ -36,7 +36,7 @@ struct SelectableMessageText: UIViewRepresentable {
         // 内容没变就别重设，避免用户正在拖选时被刷新打断
         if view.text != text || context.coordinator.color != textColor {
             context.coordinator.color = textColor
-            view.attributedText = attributed
+            view.attributedText = attributed(coordinator: context.coordinator)
         }
     }
 
@@ -44,40 +44,79 @@ struct SelectableMessageText: UIViewRepresentable {
         let available = min(proposal.width ?? maxWidth, maxWidth)
         guard available > 0 else { return nil }
 
+        let attr = attributed(coordinator: context.coordinator)
+
         // 单行能放下就用文字的自然宽度，别把短消息撑成整行
-        let singleLine = attributed.size()
+        let singleLine: CGSize
+        if let cached = context.coordinator.cachedSingleLine {
+            singleLine = cached
+        } else {
+            let size = attr.size()
+            context.coordinator.cachedSingleLine = size
+            singleLine = size
+        }
         if ceil(singleLine.width) <= available {
             return CGSize(width: ceil(singleLine.width) + 1, height: ceil(singleLine.height) + 1)
         }
 
-        let bounds = attributed.boundingRect(
+        if let hit = context.coordinator.cachedWrapped[available] {
+            return hit
+        }
+
+        let bounds = attr.boundingRect(
             with: CGSize(width: available, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
             context: nil
         )
-        return CGSize(width: available, height: ceil(bounds.height) + 1)
+        let result = CGSize(width: available, height: ceil(bounds.height) + 1)
+        if context.coordinator.cachedWrapped.count > 8 {
+            context.coordinator.cachedWrapped.removeAll()
+        }
+        context.coordinator.cachedWrapped[available] = result
+        return result
     }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(openURL: openURL)
     }
 
-    private var attributed: NSAttributedString {
+    private func attributed(coordinator: Coordinator) -> NSAttributedString {
+        let font = UIFont.preferredFont(forTextStyle: .body)
+        if coordinator.cachedText == text,
+           coordinator.cachedColor == textColor,
+           coordinator.cachedFontSize == font.pointSize,
+           let cached = coordinator.cachedAttributed {
+            return cached
+        }
+
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 2
-        return NSAttributedString(
+        let result = NSAttributedString(
             string: text,
             attributes: [
-                .font: UIFont.preferredFont(forTextStyle: .body),
+                .font: font,
                 .foregroundColor: textColor,
                 .paragraphStyle: paragraph
             ]
         )
+        coordinator.cachedText = text
+        coordinator.cachedColor = textColor
+        coordinator.cachedFontSize = font.pointSize
+        coordinator.cachedAttributed = result
+        coordinator.cachedSingleLine = nil
+        coordinator.cachedWrapped.removeAll()
+        return result
     }
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var openURL: OpenURLAction
         var color: UIColor?
+        var cachedText: String?
+        var cachedColor: UIColor?
+        var cachedFontSize: CGFloat?
+        var cachedAttributed: NSAttributedString?
+        var cachedSingleLine: CGSize?
+        var cachedWrapped: [CGFloat: CGSize] = [:]
 
         init(openURL: OpenURLAction) {
             self.openURL = openURL

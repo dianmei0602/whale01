@@ -16,8 +16,12 @@ struct DiaryEditorView: View {
     /// 本次新加进来的图片，取消时要删掉，别在磁盘上留垃圾
     @State private var addedImages: [String] = []
     @State private var saved = false
+    @State private var confirmDiscard = false
 
     private let original: DiaryEntry?
+    private let initialTitle: String
+    private let initialBody: String
+    private let initialImages: [String]
 
     init(entry: DiaryEntry?) {
         let base = entry ?? DiaryEntry()
@@ -25,23 +29,32 @@ struct DiaryEditorView: View {
         let titleIndex = lines.firstIndex { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
 
         if let titleIndex {
-            _title = State(initialValue: lines[titleIndex])
-            _bodyText = State(
-                initialValue: lines
-                    .dropFirst(titleIndex + 1)
-                    .joined(separator: "\n")
-                    .trimmingCharacters(in: .newlines)
-            )
+            let titleValue = lines[titleIndex]
+            let bodyValue = lines
+                .dropFirst(titleIndex + 1)
+                .joined(separator: "\n")
+                .trimmingCharacters(in: .newlines)
+            _title = State(initialValue: titleValue)
+            _bodyText = State(initialValue: bodyValue)
+            initialTitle = titleValue
+            initialBody = bodyValue
         } else {
             _title = State(initialValue: "")
             _bodyText = State(initialValue: "")
+            initialTitle = ""
+            initialBody = ""
         }
 
         _images = State(initialValue: base.images)
+        initialImages = base.images
         original = entry
     }
 
     private var isEditing: Bool { original != nil }
+
+    private var isDirty: Bool {
+        title != initialTitle || bodyText != initialBody || images != initialImages
+    }
 
     private var trimmedTitle: String {
         title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -107,8 +120,12 @@ struct DiaryEditorView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") {
-                        discardUnsavedImages()
-                        dismiss()
+                        if isDirty {
+                            confirmDiscard = true
+                        } else {
+                            discardUnsavedImages()
+                            dismiss()
+                        }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -128,6 +145,13 @@ struct DiaryEditorView: View {
             }
             .onDisappear {
                 if !saved { discardUnsavedImages() }
+            }
+            .interactiveDismissDisabled(isDirty)
+            .alert("放弃未保存的修改？", isPresented: $confirmDiscard) {
+                Button("继续编辑", role: .cancel) {}
+                Button("放弃", role: .destructive) { dismiss() }
+            } message: {
+                Text("关闭后这次的文字和照片不会保存。")
             }
         }
     }

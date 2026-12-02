@@ -563,6 +563,7 @@ struct StockView: View {
 
     // MARK: - 数据
 
+    @MainActor
     private func reload() async {
         isLoading = true
         errorMessage = nil
@@ -655,6 +656,33 @@ private struct Sparkline: View {
 }
 
 // MARK: - 个股详情
+/// 个股资料 5 分钟缓存：同一只股票反复打开时先出内容，再后台刷新
+@MainActor
+private final class StockDetailCache {
+    static let shared = StockDetailCache()
+    private var entries: [String: (data: StockDetailData, at: Date)] = [:]
+    private let ttl: TimeInterval = 300
+
+    func get(_ code: String) -> StockDetailData? {
+        guard let entry = entries[code], Date().timeIntervalSince(entry.at) < ttl else {
+            entries[code] = nil
+            return nil
+        }
+        return entry.data
+    }
+
+    func set(_ code: String, _ data: StockDetailData) {
+        entries[code] = (data, Date())
+        if entries.count > 20 {
+            entries = entries.filter { Date().timeIntervalSince($0.value.at) < ttl }
+        }
+    }
+
+    func remove(_ code: String) {
+        entries[code] = nil
+    }
+}
+
 
 struct StockDetailView: View {
     private enum DetailTab: String, CaseIterable, Identifiable, Hashable {
@@ -669,61 +697,116 @@ struct StockDetailView: View {
     let quote: StockQuote
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(StockStore.self) private var stockStore
     @State private var flow: StockService.MoneyFlow?
     @State private var details: StockDetailData?
     @State private var loadingDetails = true
     @State private var tab: DetailTab = .overview
+    @State private var detent: PresentationDetent = .large
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    header
-                    if let flow {
-                        flowCard(flow)
-                    }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        header
+                        if let flow {
+                            flowCard(flow)
+                        }
 
-                    if loadingDetails {
-                        LoadingView().card()
-                    } else if let details {
-                        if hasDetailContent(details) {
+                        if loadingDetails {
+                            LoadingView().card()
+                        } else if let details, hasDetailContent(details) {
                             SegmentedBar(
                                 items: DetailTab.allCases,
                                 title: { $0.rawValue },
                                 selection: $tab
                             )
+                            .id("detailTabs")
                             detailTabContent(details)
                         } else {
-                            Text("公司资料暂时没有拿到，稍后再试")
-                                .font(.gmBody)
-                                .foregroundStyle(Theme.tertiaryText)
-                                .card()
+                            ErrorCard(message: "公司资料暂时没有拿到，稍后再试") {
+                                Task { await reload() }
+                            }
                         }
-                    }
 
-                    Text("行情与资金数据来自腾讯财经、新浪财经，公司资料来自东方财富，可能有延迟")
-                        .font(.gmMeta)
-                        .foregroundStyle(Theme.tertiaryText)
-                        .padding(.top, Space.xs)
+                        Text("行情与资金数据来自腾讯财经、新浪财经，公司资料来自东方财富，可能有延迟")
+                            .font(.gmMeta)
+                            .foregroundStyle(Theme.tertiaryText)
+                            .padding(.top, Space.xs)
+                    }
+                    .padding(Space.l)
                 }
-                .padding(Space.l)
-            }
-            .scrollIndicators(.hidden)
-            .background(AppBackground())
-            .navigationTitle(quote.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("关闭") { dismiss() }
+                .scrollIndicators(.hidden)
+                .refreshable { await reload() }
+                .onChange(of: tab) { _, _ in
+                    // 切换页签时回到页签栏，避免停在上一页的滚动位置
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        proxy.scrollTo("detailTabs", anchor: .top)
+                    }
                 }
-            }
-            .task {
-                flow = try? await StockService.moneyFlow(code: quote.code)
-                details = await StockService.detail(code: quote.code)
-                loadingDetails = false
+                .background(AppBackground())
+                .navigationTitle(quote.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            toggleWatch()
+                        } label: {
+                            Image(systemName: isWatched ? "star.fill" : "star")
+                                .foregroundStyle(isWatched ? Theme.orange : Theme.accent)
+                        }
+                        .accessibilityLabel(isWatched ? "移出自选" : "加入自选")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("关闭") { dismiss() }
+                    }
+                }
+                .task { await loadFlow() }
+                .task { await loadDetails() }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDragIndicator(.visible)
+    }
+
+    private var isWatched: Bool {
+        stockStore.codes.contains(quote.code)
+    }
+
+    @MainActor
+    private func toggleWatch() {
+        if isWatched {
+            stockStore.remove(quote.code)
+        } else {
+            _ = stockStore.add(quote.code)
+        }
+    }
+
+    @MainActor
+    private func loadFlow() async {
+        flow = try? await StockService.moneyFlow(code: quote.code)
+    }
+
+    @MainActor
+    private func loadDetails(force: Bool = false) async {
+        if !force, let cached = StockDetailCache.shared.get(quote.code) {
+            details = cached
+            loadingDetails = false
+            return
+        }
+        loadingDetails = true
+        let data = await StockService.detail(code: quote.code)
+        details = data
+        StockDetailCache.shared.set(quote.code, data)
+        loadingDetails = false
+    }
+
+    @MainActor
+    private func reload() async {
+        StockDetailCache.shared.remove(quote.code)
+        await loadFlow()
+        await loadDetails(force: true)
     }
 
     private var header: some View {

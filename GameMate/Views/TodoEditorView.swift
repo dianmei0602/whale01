@@ -14,6 +14,7 @@ struct TodoEditorView: View {
     @State private var showVoice = false
     @State private var calendarMessage: String?
     @State private var syncingCalendar = false
+    @State private var confirmDiscard = false
 
     private let original: TodoItem?
 
@@ -30,6 +31,23 @@ struct TodoEditorView: View {
     }
 
     private var isEditing: Bool { original != nil }
+
+    private var isDirty: Bool {
+        let base = original ?? TodoItem()
+        if title != base.title || notes != base.notes
+            || priority != base.priority || isDone != base.isDone {
+            return true
+        }
+        let baseHasDue = original?.dueDate != nil
+        if hasDueDate != baseHasDue { return true }
+        guard hasDueDate else { return false }
+        if repeatRule != base.repeatRule { return true }
+        if let originalDue = original?.dueDate,
+           abs(originalDue.timeIntervalSince(dueDate)) > 1 {
+            return true
+        }
+        return false
+    }
 
     var body: some View {
         NavigationStack {
@@ -117,7 +135,13 @@ struct TodoEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button("取消") {
+                        if isDirty {
+                            confirmDiscard = true
+                        } else {
+                            dismiss()
+                        }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") { save() }
@@ -142,7 +166,17 @@ struct TodoEditorView: View {
         } message: {
             Text(calendarMessage ?? "")
         }
+        .alert(
+            "放弃未保存的修改？",
+            isPresented: $confirmDiscard
+        ) {
+            Button("继续编辑", role: .cancel) {}
+            Button("放弃", role: .destructive) { dismiss() }
+        } message: {
+            Text("关闭后这次的修改不会保存。")
+        }
         .presentationDetents([.large])
+        .interactiveDismissDisabled(isDirty)
     }
 
     private func makeItem() -> TodoItem {
