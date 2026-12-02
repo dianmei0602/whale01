@@ -71,6 +71,7 @@ struct RootView: View {
             routePendingCommand()
             // 先排通知：简报要等模型，不能让它拖住通知
             await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
+            await ScheduledTaskStore.shared.resyncNotifications()
             // 主动消息跟着 App 走，不再依赖用户点开对话页
             await assistant.deliverBriefIfDue(todos: todos, diary: diary, settings: settings)
             await runScheduledTasks()
