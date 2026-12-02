@@ -337,18 +337,26 @@ struct DiscoverView: View {
                 Text("-\(discount)%")
                     .font(.gmMeta.weight(.bold))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(RoundedRectangle(cornerRadius: 5).fill(Theme.accent))
                 Text(Format.price(item.originalPrice, currency: item.currency))
                     .font(.gmMeta)
                     .foregroundStyle(Theme.tertiaryText)
+                    .lineLimit(1)
+                    .fixedSize()
                     .strikethrough()
             }
             Text(Format.price(item.finalPrice, currency: item.currency))
                 .font(.gmMeta.weight(.semibold))
-                .foregroundStyle(Theme.accentAlt)
+                .foregroundStyle(Theme.accent)
+                .lineLimit(1)
+                .fixedSize()
         }
+        .fixedSize(horizontal: true, vertical: false)
+        .layoutPriority(1)
     }
 
     @ViewBuilder
