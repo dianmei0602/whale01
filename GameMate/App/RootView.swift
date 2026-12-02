@@ -115,4 +115,41 @@ struct RootView: View {
     private var preferredScheme: ColorScheme? {
         AppearanceOverride.forced ?? settings.appearance.colorScheme
     }
+
+    /// 快捷指令递进来的命令：待办在这里直接写，问题切到对话页交给 AssistantView
+    private func routePendingCommand() {
+        guard let command = bridge.pending else { return }
+
+        switch command {
+        case .ask, .focusInput, .startCall:
+            router.tab = .assistant
+
+        case .addDiary(let text):
+            bridge.pending = nil
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return }
+            var entry = DiaryEntry()
+            entry.text = trimmed
+            diary.add(entry)
+
+        case .addTodo(let title, let due):
+            bridge.pending = nil
+
+            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return }
+
+            var item = TodoItem()
+            item.title = trimmed
+            if let due, !due.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if let date = NaturalDate.parse(due) {
+                    item.dueDate = date
+                } else {
+                    // 解析不出也别丢：把原话记进备注，用户之后还能手动改
+                    item.notes = "时间：\(due)"
+                }
+            }
+            todos.add(item)
+            router.tab = .notes
+        }
+    }
 }

@@ -674,7 +674,11 @@ private final class StockDetailCache {
     func set(_ code: String, _ data: StockDetailData) {
         entries[code] = (data, Date())
         if entries.count > 20 {
-            entries = entries.filter { Date().timeIntervalSince($0.value.at) < ttl }
+            for key in Array(entries.keys) {
+                if let entry = entries[key], Date().timeIntervalSince(entry.at) >= ttl {
+                    entries[key] = nil
+                }
+            }
         }
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct TagPill: View {
     let text: String
