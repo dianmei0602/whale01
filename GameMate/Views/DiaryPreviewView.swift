@@ -105,15 +105,10 @@ struct DiaryPreviewView: View {
             spacing: Space.s
         ) {
             ForEach(entry.images, id: \.self) { name in
-                if let image = UIImage(contentsOfFile: DiaryImageStore.url(for: name).path) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 140)
-                        .clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
+                LocalThumbnailImage(
+                    path: DiaryImageStore.url(for: name).path,
+                    height: 140
+                )
             }
         }
         .padding(.top, Space.xs)

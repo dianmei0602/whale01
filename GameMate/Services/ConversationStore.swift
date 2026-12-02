@@ -134,6 +134,50 @@ final class ConversationStore {
         saveIndex()
     }
 
+    /// 从备份恢复：只追加本地没有的会话，不覆盖现有对话
+    @discardableResult
+    func importBackup(metas incomingMetas: [ConversationMeta], messages incomingMessages: [UUID: [ChatMessage]]) -> Int {
+        let existingIDs = Set(metas.map(\.id))
+        var added = 0
+
+        for (id, list) in incomingMessages where !existingIDs.contains(id) {
+            let trimmed = Array(list.suffix(100))
+            guard !trimmed.isEmpty else { continue }
+
+            let url = fileURL(id)
+            writeQueue.async {
+                if let data = try? JSONEncoder().encode(trimmed) {
+                    try? data.write(to: url, options: .atomic)
+                }
+            }
+            cacheMessages(trimmed, for: id)
+
+            let source = incomingMetas.first { $0.id == id }
+            let firstText = trimmed.first(where: { $0.role == .user })?.text ?? trimmed.first?.text ?? ""
+            let lastText = trimmed.last?.text ?? ""
+            let title = source?.title.isEmpty == false ? (source?.title ?? "") : firstText
+            let preview = source?.preview.isEmpty == false ? (source?.preview ?? "") : lastText
+
+            metas.append(ConversationMeta(
+                id: id,
+                title: Self.shortTitle(title),
+                preview: Self.shortPreview(preview),
+                createdAt: source?.createdAt ?? trimmed.first?.date ?? Date(),
+                updatedAt: source?.updatedAt ?? trimmed.last?.date ?? Date()
+            ))
+            added += 1
+        }
+
+        guard added > 0 else { return 0 }
+        metas.sort { $0.updatedAt > $1.updatedAt }
+        if currentID == nil {
+            currentID = metas.first?.id
+            rememberCurrent()
+        }
+        saveIndex()
+        return added
+    }
+
     func rename(_ id: UUID, to title: String) {
         guard let index = metas.firstIndex(where: { $0.id == id }) else { return }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)

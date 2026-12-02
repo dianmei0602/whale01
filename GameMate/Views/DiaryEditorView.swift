@@ -184,17 +184,11 @@ struct DiaryEditorView: View {
         ) {
             ForEach(images, id: \.self) { name in
                 ZStack(alignment: .topTrailing) {
-                    if let image = UIImage(contentsOfFile: DiaryImageStore.url(for: name).path) {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 104, height: 104)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    } else {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Theme.cardHigh)
-                            .frame(width: 104, height: 104)
-                    }
+                    LocalThumbnailImage(
+                        path: DiaryImageStore.url(for: name).path,
+                        width: 104,
+                        height: 104
+                    )
 
                     Button {
                         removeImage(name)

@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Environment(TodoStore.self) private var todos
     @Environment(DiaryStore.self) private var diary
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var editing = false
     @State private var showAppearance = true
@@ -57,6 +58,7 @@ struct SettingsView: View {
     @StateObject private var location = LocationProvider()
     @State private var backupURL: URL?
     @State private var exportingBackup = false
+    @State private var restoringBackup = false
     @State private var importingBackup = false
     @State private var backupMessage: String?
     @State private var syncingCalendar = false
@@ -86,6 +88,12 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(AppBackground())
+            .onChange(of: scenePhase) { _, phase in
+                // 从系统设置返回时刷新通知权限状态
+                if phase == .active {
+                    Task { await refreshNotificationStatus() }
+                }
+            }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: chatPhotoItem) { _, item in
@@ -124,11 +132,15 @@ struct SettingsView: View {
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url):
-                do {
-                    let restored = try BackupBuilder.restore(from: url, todos: todos, diary: diary)
-                    backupMessage = "已恢复 \(restored.diaries) 篇日记、\(restored.todos) 条待办、\(restored.scheduledTasks) 个定时任务、\(restored.images) 张图片"
-                } catch {
-                    backupMessage = FriendlyError.text(error)
+                Task {
+                    restoringBackup = true
+                    defer { restoringBackup = false }
+                    do {
+                        let restored = try await BackupBuilder.restore(from: url, todos: todos, diary: diary)
+                        backupMessage = "已恢复 \(restored.diaries) 篇日记、\(restored.todos) 条待办、\(restored.scheduledTasks) 个定时任务、\(restored.images) 张图片、\(restored.memories) 条记忆、\(restored.conversations) 段对话"
+                    } catch {
+                        backupMessage = FriendlyError.text(error)
+                    }
                 }
             case .failure(let error):
                 backupMessage = FriendlyError.text(error)
@@ -442,6 +454,9 @@ struct SettingsView: View {
                 Button("开启通知") {
                     Task {
                         _ = await DailyBriefs.requestAuthorizationIfNeeded()
+                        // 刚拿到权限时，把已开启的简报和已有定时任务立刻排上
+                        await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
+                        await scheduled.resyncNotifications()
                         await refreshNotificationStatus()
                     }
                 }
@@ -657,8 +672,9 @@ struct SettingsView: View {
                     backupMessage = nil
                     importingBackup = true
                 } label: {
-                    Label("从备份恢复", systemImage: "arrow.down.doc")
+                    Label(restoringBackup ? "正在恢复备份…" : "从备份恢复", systemImage: "arrow.down.doc")
                 }
+                .disabled(restoringBackup)
 
                 if let backupMessage {
                     Text(backupMessage)

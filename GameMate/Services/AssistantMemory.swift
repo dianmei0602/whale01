@@ -143,6 +143,37 @@ enum AssistantMemory {
         try? FileManager.default.removeItem(at: legacyFileURL)
     }
 
+    /// 备份恢复：只追加本地没有的 id/文本，不覆盖现有记忆
+    @discardableResult
+    static func merge(_ incoming: [AssistantMemoryFact]) -> Int {
+        var facts = load()
+        var added = 0
+        for fact in incoming {
+            let cleaned = fact.text
+                .replacingOccurrences(of: "\n", with: " ")
+                .replacingOccurrences(of: "\r", with: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty else { continue }
+            if facts.contains(where: { $0.id == fact.id || $0.text.caseInsensitiveCompare(cleaned) == .orderedSame }) {
+                continue
+            }
+            var entry = fact
+            entry.text = String(cleaned.prefix(120))
+            facts.append(entry)
+            added += 1
+        }
+        guard added > 0 else { return 0 }
+        while facts.count > storageLimit {
+            if let index = facts.firstIndex(where: { $0.kind == .event }) {
+                facts.remove(at: index)
+            } else {
+                facts.removeFirst()
+            }
+        }
+        save(facts)
+        return added
+    }
+
     /// 拼进提示词的内容：人物和偏好优先，剩下的按时间从新到旧
     static func promptContext() -> String {
         let facts = load()

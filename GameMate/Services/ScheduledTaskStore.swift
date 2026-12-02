@@ -250,6 +250,11 @@ final class ScheduledTaskStore {
         return labels.joined(separator: "、") + " " + time
     }
 
+    /// 权限从「未决定/拒绝」变成允许后，调用它把已有任务的通知补排一遍
+    func resyncNotifications() async {
+        await syncNotifications()
+    }
+
     private func syncNotifications() async {
         let center = UNUserNotificationCenter.current()
         let settings = await withCheckedContinuation { continuation in
