@@ -46,7 +46,6 @@ struct SwipeRow<Content: View>: View {
                 .background(GlassSoft.glassFill)
                 .offset(x: offset)
                 .gesture(dragGesture)
-                .onTapGesture { close() }
         }
         .clipped()
     }

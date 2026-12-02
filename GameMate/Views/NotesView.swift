@@ -237,7 +237,7 @@ struct NotesView: View {
                 HStack(spacing: Space.m) {
                     metric("完成", value: done, color: Theme.accent)
                     metric("待办", value: remaining, color: Theme.secondaryText)
-                    metric("今日", value: todos.todayItems.count, color: .orange)
+                    metric("今日", value: todos.todayItems.count, color: Theme.orange)
                     metric("日记", value: diary.entries.count, color: Theme.journal)
                 }
             }

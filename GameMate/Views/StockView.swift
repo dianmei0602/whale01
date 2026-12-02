@@ -1169,7 +1169,7 @@ struct StockDetailView: View {
                                 .monospacedDigit()
                             if item.isEstimate {
                                 Text("E")
-                                    .font(.system(size: 9, weight: .bold))
+                                    .font(.caption2.weight(.bold))
                                     .foregroundStyle(Theme.accent)
                                     .padding(.horizontal, 4)
                                     .padding(.vertical, 1)

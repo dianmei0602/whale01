@@ -340,7 +340,7 @@ struct AssistantView: View {
                             }
                         } label: {
                             Label("回到最新", systemImage: "arrow.down")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.footnote.weight(.semibold))
                                 .foregroundStyle(Theme.textPrimary)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
