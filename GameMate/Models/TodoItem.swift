@@ -68,9 +68,9 @@ enum RepeatRule: String, Codable, CaseIterable, Identifiable {
 extension TodoItem.Priority {
     var color: Color {
         switch self {
-        case .low: return Color(red: 0.36, green: 0.72, blue: 1.0)
+        case .low: return Theme.accentAlt
         case .normal: return Theme.accent
-        case .high: return Color(red: 1.0, green: 0.36, blue: 0.55)
+        case .high: return Theme.coral
         }
     }
 }

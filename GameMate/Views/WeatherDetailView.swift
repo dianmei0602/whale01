@@ -48,7 +48,7 @@ struct WeatherDetailView: View {
                 Image(systemName: WeatherCode.symbol(snapshot.current.code, isDay: snapshot.current.isDay))
                     .font(.system(size: 46))
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(WeatherCode.tint(snapshot.current.code))
             }
 
             if let today = snapshot.daily.first {
@@ -108,7 +108,7 @@ struct WeatherDetailView: View {
                                 Image(systemName: WeatherCode.symbol(hour.code, isDay: true))
                                     .font(.system(size: 17))
                                     .symbolRenderingMode(.hierarchical)
-                                    .foregroundStyle(Theme.accent)
+                                    .foregroundStyle(WeatherCode.tint(hour.code))
                                 Text("\(Int(hour.temperature.rounded()))°")
                                     .font(.gmBody.weight(.medium))
                                     .foregroundStyle(Theme.textPrimary)
@@ -145,7 +145,7 @@ struct WeatherDetailView: View {
                                 Image(systemName: WeatherCode.symbol(day.code, isDay: true))
                                     .font(.system(size: 15))
                                     .symbolRenderingMode(.hierarchical)
-                                    .foregroundStyle(Theme.accent)
+                                    .foregroundStyle(WeatherCode.tint(day.code))
                                 if day.precipitation > 0 {
                                     Text("\(Int(day.precipitation))%")
                                         .font(.gmMeta)

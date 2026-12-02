@@ -45,6 +45,7 @@ struct DashboardView: View {
                 .padding(.bottom, 100)
             }
             .scrollIndicators(.hidden)
+            .refreshable { await refreshAll() }
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: router.tabReselect) { _, _ in
@@ -279,7 +280,7 @@ struct DashboardView: View {
                         Image(systemName: WeatherCode.symbol(snapshot.current.code, isDay: snapshot.current.isDay))
                             .font(.system(size: 46, weight: .light))
                             .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(weatherTint(snapshot.current.code))
+                            .foregroundStyle(WeatherCode.tint(snapshot.current.code))
                     }
                 }
             }
@@ -297,18 +298,6 @@ struct DashboardView: View {
         .buttonStyle(.plain)
     }
 
-    private func weatherTint(_ code: Int) -> Color {
-        switch code {
-        case 0, 1: return Theme.journal
-        case 2: return Theme.accent
-        case 3: return Theme.deepBlue
-        case 45, 48: return Theme.slate
-        case 51...67, 80...82: return Theme.accent
-        case 71...77, 85, 86: return Theme.accentAlt
-        case 95...99: return Theme.deepBlue
-        default: return Theme.secondaryText
-        }
-    }
 
     private func weatherMetaLine(_ snapshot: WeatherSnapshot) -> String {
         var parts: [String] = ["体感 \(Int(snapshot.current.apparent.rounded()))°"]
@@ -353,7 +342,7 @@ struct DashboardView: View {
                     if let quoteError {
                         Text(quoteError)
                             .font(.gmMeta)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.warning)
                     } else {
                         ProgressView()
                             .tint(Theme.accent)
@@ -430,6 +419,14 @@ struct DashboardView: View {
             .navigationTitle("股票")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        NotificationCenter.default.post(name: .stockRefreshRequested, object: nil)
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .accessibilityLabel("刷新行情")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { sheet = nil }
                 }

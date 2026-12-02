@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 页面头：34pt 大标题 + 13pt 副标题，右侧留给每个页面自己的动作
 struct PageHeader<Trailing: View>: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 28
     let title: String
     var subtitle: String?
     /// 右侧图标前的一行小字，比如「3 待办 · 12 日记」
@@ -28,7 +29,7 @@ struct PageHeader<Trailing: View>: View {
         HStack(alignment: .center, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(compact ? .system(.title2).weight(.bold) : .gmDisplay)
+                    .font(compact ? .system(.title2).weight(.bold) : .system(size: titleSize, weight: .bold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

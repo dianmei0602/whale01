@@ -7,6 +7,7 @@ struct ConversationListView: View {
     let model: AssistantViewModel
 
     @State private var query = ""
+    @State private var pendingDelete: ConversationMeta?
 
     private struct DaySection: Identifiable {
         let id: String
@@ -57,9 +58,9 @@ struct ConversationListView: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(model.isThinking)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button("删除", role: .destructive) {
-                                    model.deleteConversation(meta.id)
+                                    pendingDelete = meta
                                 }
                             }
                         }
@@ -80,6 +81,20 @@ struct ConversationListView: View {
                         Text(query.isEmpty ? "问它一句话，这里就会留下记录" : "换个关键词试试")
                     }
                 }
+            }
+            .alert("删除这段对话？", isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            )) {
+                Button("取消", role: .cancel) { pendingDelete = nil }
+                Button("删除", role: .destructive) {
+                    if let meta = pendingDelete {
+                        model.deleteConversation(meta.id)
+                    }
+                    pendingDelete = nil
+                }
+            } message: {
+                Text("删除后不能恢复。")
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索")
             .navigationTitle("对话")

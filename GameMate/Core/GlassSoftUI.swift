@@ -80,7 +80,7 @@ enum GlassSoft {
     // 文字：主色永远不透明，次级 74%，弱信息 50%
     static let text  = dynamic(rgb(24, 43, 63), rgb(234, 242, 255))
     static let text2 = dynamic(rgb(24, 43, 63, 0.74), rgb(234, 242, 255, 0.74))
-    static let text3 = dynamic(rgb(24, 43, 63, 0.50), rgb(234, 242, 255, 0.50))
+    static let text3 = dynamic(rgb(24, 43, 63, 0.65), rgb(234, 242, 255, 0.60))
 
     // 语义色
     static let accent    = dynamic(rgb(59, 130, 246), rgb(107, 182, 255))
@@ -90,6 +90,8 @@ enum GlassSoft {
     static let journal   = dynamic(rgb(168, 119, 64), rgb(210, 163, 109))
     static let coral     = dynamic(rgb(184, 92, 74), rgb(224, 138, 120))
     static let orange    = dynamic(rgb(242, 122, 58), rgb(255, 150, 92))
+    /// 警告/错误提示专用，和音乐进度点的主题橙区分开
+    static let warning   = dynamic(rgb(196, 118, 18), rgb(255, 186, 92))
     static let deepBlue  = dynamic(rgb(47, 76, 140), rgb(127, 156, 224))
     static let slate     = dynamic(rgb(90, 103, 122), rgb(165, 178, 198))
     static let up        = dynamic(rgb(240, 89, 90), rgb(255, 114, 114))   // 红涨
@@ -246,30 +248,6 @@ struct AuroraBackground: View {
 }
 
 // MARK: - 03 · 材质层
-
-/// 可选：需要给材质叠自定义 tint 时用这个。
-/// 大部分场景直接用 `shape.fill(.ultraThinMaterial)` 即可，性能更好。
-/// ⚠️ 不要嵌套 UIVisualEffectView（例如 sheet 已模糊时卡片再模糊），
-///     iOS 会让内层失效并发灰，此时把内层降级为纯半透明填充。
-struct GlassBackdrop: UIViewRepresentable {
-    var style: UIBlurEffect.Style = .systemUltraThinMaterial
-    var tint: UIColor = .clear
-
-    func makeUIView(context: Context) -> UIVisualEffectView {
-        let view = UIVisualEffectView(effect: UIBlurEffect(style: style))
-        let overlay = UIView()
-        overlay.tag = 9917
-        overlay.backgroundColor = tint
-        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.contentView.addSubview(overlay)
-        return view
-    }
-
-    func updateUIView(_ view: UIVisualEffectView, context: Context) {
-        view.effect = UIBlurEffect(style: style)
-        view.contentView.viewWithTag(9917)?.backgroundColor = tint
-    }
-}
 
 /// 内阴影近似：CSS 的 inset box-shadow 在 SwiftUI 没有原生对应。
 /// 做法：给 shape 描一圈粗边 → 加外投影 → clip 回 shape 内部，

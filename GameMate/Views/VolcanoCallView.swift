@@ -293,7 +293,7 @@ struct RealtimeCallScreen: View {
         VStack(spacing: 10) {
             Text(message)
                 .font(.system(size: 14))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.warning)
                 .multilineTextAlignment(.center)
 
             HStack(spacing: 22) {

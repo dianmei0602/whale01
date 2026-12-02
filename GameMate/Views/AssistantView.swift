@@ -12,12 +12,7 @@ struct AssistantView: View {
     @State private var bridge = CommandBridge.shared
     @State private var router = AppRouter.shared
     @State private var input = ""
-    @State private var showVoice = false
-    @State private var reading: ReadingLink?
     @State private var sendTask: Task<Void, Never>?
-    @State private var showBackgroundSheet = false
-    @State private var showHistory = false
-    @State private var showCapabilities = false
     @State private var inputFocused = false
     /// 输入框实际高度：由 GrowingTextView 量出来，避免 UITextView 把整屏撑满
     @State private var inputHeight: CGFloat = 40
@@ -29,10 +24,9 @@ struct AssistantView: View {
     @State private var lastStreamScrollAt = Date.distantPast
     @State private var scrollProxy: ScrollViewProxy?
     @State private var showClearConfirm = false
+    @State private var sheet: AssistantSheet?
     @State private var speaker = SpeechSpeaker()
-    @State private var showSettings = false
     @State private var hasKey = false
-    @State private var selectedText: SelectedText?
     /// 删除后给四秒撤销机会，比二次确认轻
     @State private var undoItem: UndoItem?
 
@@ -40,6 +34,28 @@ struct AssistantView: View {
         let id = UUID()
         let text: String
     }
+    private enum AssistantSheet: Identifiable {
+        case settings
+        case text(SelectedText)
+        case voice
+        case background
+        case history
+        case capabilities
+        case reading(ReadingLink)
+
+        var id: String {
+            switch self {
+            case .settings: return "settings"
+            case .text(let value): return "text-\(value.id)"
+            case .voice: return "voice"
+            case .background: return "background"
+            case .history: return "history"
+            case .capabilities: return "capabilities"
+            case .reading(let link): return "reading-\(link.id)"
+            }
+        }
+    }
+
 
     private struct UndoItem: Identifiable {
         let id = UUID()
@@ -95,7 +111,7 @@ struct AssistantView: View {
 
     private func startCall() {
         guard hasKey || VolcanoConfig.isConfigured else {
-            showSettings = true
+            sheet = .settings
             return
         }
         speaker.stop()
@@ -118,13 +134,13 @@ struct AssistantView: View {
 
             Menu {
                 Button {
-                    showSettings = true
+                    sheet = .settings
                 } label: {
                     Label("设置", systemImage: "gearshape")
                 }
                 Divider()
                 Button {
-                    showHistory = true
+                    sheet = .history
                 } label: {
                     Label("对话历史", systemImage: "clock.arrow.circlepath")
                 }
@@ -155,7 +171,7 @@ struct AssistantView: View {
                 }
                 .disabled(model.messages.isEmpty)
                 Button {
-                    showBackgroundSheet = true
+                    sheet = .background
                 } label: {
                     Label("更换聊天背景", systemImage: "photo.on.rectangle")
                 }
@@ -285,38 +301,35 @@ struct AssistantView: View {
                 if url.host?.contains("maps.apple.com") == true {
                     UIApplication.shared.open(url)
                 } else {
-                    reading = ReadingLink(url)
+                    sheet = .reading(ReadingLink(url))
                 }
                 return .handled
             })
             .safeAreaInset(edge: .top, spacing: 0) { chatHeader }
             .safeAreaInset(edge: .bottom) { inputBar }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
-            }
-            .sheet(item: $selectedText) { selection in
-                TextSelectionSheet(text: selection.text)
-            }
-            .sheet(isPresented: $showVoice) {
-                VoiceInputSheet(hint: "说出你的问题，说完自动发送") { text in
-                    send(text)
+            .sheet(item: $sheet) { route in
+                switch route {
+                case .settings:
+                    SettingsView()
+                case .text(let selection):
+                    TextSelectionSheet(text: selection.text)
+                case .voice:
+                    VoiceInputSheet(hint: "说出你的问题，说完自动发送") { text in
+                        send(text)
+                    }
+                case .background:
+                    ChatBackgroundSheet()
+                case .history:
+                    ConversationListView(model: model)
+                case .capabilities:
+                    CapabilitySheet { prompt in
+                        send(prompt)
+                    }
+                case .reading(let link):
+                    SafariView(url: link.url)
+                        .ignoresSafeArea()
                 }
-            }
-            .sheet(isPresented: $showBackgroundSheet) {
-                ChatBackgroundSheet()
-            }
-            .sheet(isPresented: $showHistory) {
-                ConversationListView(model: model)
-            }
-            .sheet(isPresented: $showCapabilities) {
-                CapabilitySheet { prompt in
-                    send(prompt)
-                }
-            }
-            .sheet(item: $reading) { link in
-                SafariView(url: link.url)
-                    .ignoresSafeArea()
             }
             .overlay(alignment: .bottom) {
                 VStack(spacing: Space.s) {
@@ -379,8 +392,8 @@ struct AssistantView: View {
                 model.confirmPendingAction(false)
             }
         }
-        .onChange(of: showSettings) { _, presented in
-            if !presented { hasKey = model.hasAPIKey }
+        .onChange(of: sheet?.id) { _, id in
+            if id == nil { hasKey = model.hasAPIKey }
         }
         .onReceive(NotificationCenter.default.publisher(for: .assistantKeyChanged)) { _ in
             hasKey = model.hasAPIKey
@@ -408,7 +421,7 @@ struct AssistantView: View {
                 .foregroundStyle(Theme.secondaryText)
                 .multilineTextAlignment(.center)
             Button("去设置里填写") {
-                showSettings = true
+                sheet = .settings
             }
             .font(.gmSection)
             .foregroundStyle(.white)
@@ -426,7 +439,7 @@ struct AssistantView: View {
         VStack(spacing: Space.l) {
             Button {
                 speaker.stop()
-                showVoice = true
+                sheet = .voice
             } label: {
                 ZStack {
                     Circle()
@@ -613,7 +626,7 @@ struct AssistantView: View {
                 Label("分享", systemImage: "square.and.arrow.up")
             }
             Button {
-                selectedText = SelectedText(text: message.text)
+                sheet = .text(SelectedText(text: message.text))
             } label: {
                 Label("选择文本", systemImage: "text.cursor")
             }
@@ -648,7 +661,7 @@ struct AssistantView: View {
             Image(systemName: "ellipsis")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.tertiaryText)
-                .frame(width: 28, height: 24)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel("回答操作")
@@ -771,7 +784,7 @@ struct AssistantView: View {
         Menu {
             ForEach(sources) { source in
                 Button {
-                    reading = ReadingLink(source.url)
+                    sheet = .reading(ReadingLink(source.url))
                 } label: {
                     Text(source.title.isEmpty ? chipTitle(source) : source.title)
                         .lineLimit(1)
@@ -864,7 +877,7 @@ struct AssistantView: View {
             if let error = model.errorMessage {
                 Text(error)
                     .font(.gmMeta)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warning)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Space.s)
                     .padding(.top, Space.s)
@@ -884,7 +897,7 @@ struct AssistantView: View {
                         .onTapGesture {
                             guard hasKey else { return }
                             speaker.stop()
-                            showVoice = true
+                            sheet = .voice
                         }
                         .onLongPressGesture(minimumDuration: 0.55) {
                             guard hasKey else { return }
@@ -935,7 +948,7 @@ struct AssistantView: View {
                 } else {
                     InputIconButton(systemName: "plus", isEnabled: hasKey) {
                         hideKeyboard()
-                        showCapabilities = true
+                        sheet = .capabilities
                     }
                 }
             }

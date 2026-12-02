@@ -68,6 +68,7 @@ enum Theme {
     static let journal = GlassSoft.journal
     static let coral = GlassSoft.coral
     static let orange = GlassSoft.orange
+    static let warning = GlassSoft.warning
     static let deepBlue = GlassSoft.deepBlue
     static let slate = GlassSoft.slate
 

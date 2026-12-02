@@ -252,7 +252,7 @@ struct SettingsView: View {
                 if let keyTestResult {
                     Text(keyTestResult)
                         .font(.caption)
-                        .foregroundStyle(keyTestOK ? Theme.accentAlt : Color.orange)
+                        .foregroundStyle(keyTestOK ? Theme.accentAlt : Theme.warning)
                 }
 
                 if hasAssistantKey {
@@ -524,7 +524,7 @@ struct SettingsView: View {
                     if let error = location.errorMessage {
                         Text(error)
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.warning)
                     }
 
                     if location.authorizationStatus == .denied || location.authorizationStatus == .restricted {
@@ -560,7 +560,7 @@ struct SettingsView: View {
                     if let searchError {
                         Text(searchError)
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.warning)
                     }
 
                     ForEach(results) { hit in

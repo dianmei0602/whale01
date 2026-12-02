@@ -18,7 +18,7 @@ struct HeaderIconButton: View {
                 .softControl(in: Circle())
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableCardStyle())
         .disabled(!isEnabled)
     }
 }
@@ -40,7 +40,7 @@ struct InputIconButton: View {
                 .softControl(in: Circle())
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableCardStyle())
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.45)
     }

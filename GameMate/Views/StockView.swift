@@ -246,15 +246,21 @@ struct StockView: View {
                     GroupCard {
                         ForEach(Array(watchQuotes.enumerated()), id: \.element.id) { index, quote in
                             GroupRow(showDivider: index < watchQuotes.count - 1) {
-                                Button {
-                                    sheet = .detail(quote)
-                                } label: {
-                                    watchRow(quote)
-                                }
-                                .buttonStyle(.plain)
-                                .contextMenu {
-                                    Button("移出自选", role: .destructive) {
-                                        store.remove(quote.code)
+                                SwipeRow(
+                                    showsComplete: false,
+                                    onComplete: {},
+                                    onDelete: { store.remove(quote.code) }
+                                ) {
+                                    Button {
+                                        sheet = .detail(quote)
+                                    } label: {
+                                        watchRow(quote)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .contextMenu {
+                                        Button("移出自选", role: .destructive) {
+                                            store.remove(quote.code)
+                                        }
                                     }
                                 }
                             }
@@ -264,7 +270,7 @@ struct StockView: View {
                     if let watchError {
                         Text(watchError)
                             .font(.caption)
-                            .foregroundStyle(Color.orange)
+                            .foregroundStyle(Theme.warning)
                     }
                 }
             }
@@ -346,7 +352,7 @@ struct StockView: View {
             if let addError {
                 Text(addError)
                     .font(.gmMeta)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warning)
             }
 
             if !hits.isEmpty {

@@ -106,7 +106,7 @@ struct ErrorCard: View {
         VStack(spacing: 10) {
             Image(systemName: "wifi.exclamationmark")
                 .font(.title2)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.warning)
             Text(message)
                 .font(.footnote)
                 .foregroundStyle(Theme.secondaryText)

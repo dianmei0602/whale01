@@ -70,13 +70,22 @@ struct DiscoverView: View {
         NavigationStack {
             ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Space.m) {
+                LazyVStack(alignment: .leading, spacing: Space.m, pinnedViews: [.sectionHeaders]) {
                     header
+                        .padding(.horizontal, Space.l)
                         .id("tabTop")
-                    ChipBar(items: DiscoverSource.allCases, title: { $0.rawValue }, selection: $source)
-                    content
+
+                    Section {
+                        content
+                            .padding(.horizontal, Space.l)
+                    } header: {
+                        ChipBar(items: DiscoverSource.allCases, title: { $0.rawValue }, selection: $source)
+                            .padding(.horizontal, Space.l)
+                            .padding(.vertical, 6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.ultraThinMaterial)
+                    }
                 }
-                .padding(.horizontal, Space.l)
                 .padding(.top, Space.s)
                 .padding(.bottom, 100)
             }
@@ -201,6 +210,9 @@ struct DiscoverView: View {
             EmptyStateView(icon: "newspaper", title: "暂时没有内容", message: "下拉可以重新加载")
                 .card()
         } else {
+            if let error = vm.errorMessage {
+                offlineNote(error)
+            }
             // 第一条做头条大卡，其余两列，形成主次
             if let first = vm.items.first {
                 NewsCard(item: first, store: translations, featured: true, tint: cardTint(0)) { url in
@@ -236,6 +248,9 @@ struct DiscoverView: View {
             EmptyStateView(icon: "app.badge", title: "暂时没有榜单数据")
                 .card()
         } else {
+            if let error = vm.errorMessage {
+                offlineNote(error)
+            }
             infoLine(icon: "globe.asia.australia.fill", text: "App Store \(regionName) · 游戏类畅销榜")
 
             ForEach(Array(vm.items.enumerated()), id: \.element.id) { index, item in
@@ -266,15 +281,14 @@ struct DiscoverView: View {
 
     @ViewBuilder
     private var steamContent: some View {
-        Picker("分类", selection: Binding(
-            get: { steam.selected },
-            set: { steam.selected = $0 }
-        )) {
-            ForEach(SteamCategory.allCases) { category in
-                Text(category.rawValue).tag(category)
-            }
-        }
-        .pickerStyle(.segmented)
+        SegmentedBar(
+            items: SteamCategory.allCases,
+            title: { $0.rawValue },
+            selection: Binding(
+                get: { steam.selected },
+                set: { steam.selected = $0 }
+            )
+        )
         .onChange(of: steam.selected) { _, _ in
             Task { await steam.load(region: settings.steamRegion, force: true) }
         }
@@ -289,6 +303,9 @@ struct DiscoverView: View {
             EmptyStateView(icon: "gamecontroller", title: "这个分类暂时没有数据")
                 .card()
         } else {
+            if let error = steam.errorMessage {
+                offlineNote(error)
+            }
             ForEach(Array(steam.items.enumerated()), id: \.element.id) { index, item in
                 Button {
                     if let url = URL(string: "https://store.steampowered.com/app/\(item.id)") {
@@ -346,6 +363,9 @@ struct DiscoverView: View {
             EmptyStateView(icon: "flame", title: "暂时没有热搜")
                 .card()
         } else {
+            if let error = vm.errorMessage {
+                offlineNote(error)
+            }
             ForEach(Array(vm.topics.enumerated()), id: \.element.id) { index, topic in
                 Button {
                     if let link = topic.link { sheet = .reading(ReadingLink(link)) }
@@ -376,6 +396,16 @@ struct DiscoverView: View {
                 .buttonStyle(PressableCardStyle())
             }
         }
+    }
+
+    private func offlineNote(_ message: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "wifi.slash")
+            Text("离线内容 · \(message)")
+        }
+        .font(.caption2)
+        .foregroundStyle(Theme.tertiaryText)
+        .lineLimit(1)
     }
 
     private func badgeColor(_ badge: String) -> Color {
@@ -514,10 +544,10 @@ private struct NewsCard: View {
                         .font(.system(.caption).weight(.medium))
                 }
             }
-            .foregroundStyle(store.didFail(item.id) ? Color.orange : Theme.accentAlt)
+            .foregroundStyle(store.didFail(item.id) ? Theme.warning : Theme.accentAlt)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(Capsule().fill((store.didFail(item.id) ? Color.orange : Theme.accentAlt).opacity(0.12)))
+            .background(Capsule().fill((store.didFail(item.id) ? Theme.warning : Theme.accentAlt).opacity(0.12)))
         }
         .buttonStyle(.plain)
     }

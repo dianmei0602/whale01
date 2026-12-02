@@ -95,6 +95,10 @@ final class TodoStore {
     }
 
     func remove(id: UUID) {
+        if let item = items.first(where: { $0.id == id }),
+           let eventID = item.calendarEventID {
+            Task { await CalendarWriter.delete(eventID: eventID) }
+        }
         items.removeAll { $0.id == id }
         save()
     }
@@ -107,6 +111,10 @@ final class TodoStore {
     }
 
     func clearCompleted() {
+        let eventIDs = items.filter(\.isDone).compactMap(\.calendarEventID)
+        for eventID in eventIDs {
+            Task { await CalendarWriter.delete(eventID: eventID) }
+        }
         items.removeAll { $0.isDone }
         save()
     }

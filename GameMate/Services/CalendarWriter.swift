@@ -81,6 +81,14 @@ enum CalendarWriter {
         return identifier
     }
 
+    /// 删除待办时同步移除对应的日历事件；重复事件删整组
+    static func delete(eventID: String) async {
+        guard await requestAccess() else { return }
+        guard let event = store.event(withIdentifier: eventID) else { return }
+        let span: EKSpan = (event.recurrenceRules?.isEmpty == false) ? .futureEvents : .thisEvent
+        try? store.remove(event, span: span)
+    }
+
     private static func recurrence(_ rule: RepeatRule?) -> [EKRecurrenceRule]? {
         guard let rule else { return nil }
         let frequency: EKRecurrenceFrequency

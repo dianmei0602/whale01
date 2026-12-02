@@ -87,7 +87,7 @@ struct ProactiveCenterContent: View {
                     systemImage: "exclamationmark.triangle"
                 )
                 .font(.footnote)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.warning)
 
                 if settings.morningBrief, overlaps.contains("早间") {
                     Button("关闭早间简报") {
@@ -145,7 +145,7 @@ struct ProactiveCenterContent: View {
     private var resultSection: some View {
         Section("最近结果") {
             if runs.runs.isEmpty {
-                Text("任务执行后，结果会出现在这里；App 在后台时也会收到通知。")
+                Text("到点会发通知；打开 App 后执行，结果会出现在这里。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {

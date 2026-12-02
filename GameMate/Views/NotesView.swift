@@ -397,7 +397,7 @@ struct NotesView: View {
                 HStack(spacing: 6) {
                     Text(timeText(item))
                         .font(.gmMeta)
-                        .foregroundStyle(item.isOverdue && !item.isDone ? Color.orange : Theme.secondaryText)
+                        .foregroundStyle(item.isOverdue && !item.isDone ? Theme.warning : Theme.secondaryText)
                         .monospacedDigit()
                     if item.calendarEventID != nil {
                         Image(systemName: "calendar")
@@ -662,7 +662,7 @@ struct NotesView: View {
     private func loadErrorBanner(_ message: String, dismiss: @escaping () -> Void) -> some View {
         HStack(alignment: .top, spacing: Space.s) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.warning)
             Text(message)
                 .font(.gmMeta)
                 .foregroundStyle(Theme.textPrimary)
