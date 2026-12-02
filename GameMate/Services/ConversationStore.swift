@@ -23,6 +23,8 @@ final class ConversationStore {
     private static let currentKey = "gm.conversations.currentID"
     /// 串行写队列：保证同一段对话的落盘顺序，同时不阻塞主线程
     private let writeQueue = DispatchQueue(label: "gm.conversation.write", qos: .utility)
+    /// 最近读/写过的消息留在内存里，避免刚存完立刻切换会话时读到旧文件
+    private var messageCache: [UUID: [ChatMessage]] = [:]
 
     init(root: URL? = nil) {
         let base = root
@@ -48,10 +50,15 @@ final class ConversationStore {
     // MARK: - 读取
 
     func messages(for id: UUID) -> [ChatMessage] {
+        guard metas.contains(where: { $0.id == id }) else { return [] }
+        if let cached = messageCache[id] {
+            return cached
+        }
         guard let data = try? Data(contentsOf: fileURL(id)),
               let list = try? JSONDecoder().decode([ChatMessage].self, from: data) else {
             return []
         }
+        cacheMessages(list, for: id)
         return list
     }
 
@@ -78,6 +85,7 @@ final class ConversationStore {
         guard let index = metas.firstIndex(where: { $0.id == id }) else { return }
 
         let trimmed = Array(messages.suffix(100))
+        cacheMessages(trimmed, for: id)
         let url = fileURL(id)
         writeQueue.async {
             do {
@@ -113,6 +121,7 @@ final class ConversationStore {
     }
 
     func delete(_ id: UUID) {
+        messageCache[id] = nil
         let url = fileURL(id)
         writeQueue.async {
             try? FileManager.default.removeItem(at: url)
@@ -134,6 +143,13 @@ final class ConversationStore {
     }
 
     // MARK: - 内部
+
+    private func cacheMessages(_ messages: [ChatMessage], for id: UUID) {
+        if messageCache.count > 12 {
+            messageCache.removeAll()
+        }
+        messageCache[id] = messages
+    }
 
     private func fileURL(_ id: UUID) -> URL {
         root.appendingPathComponent("\(id.uuidString).json")
