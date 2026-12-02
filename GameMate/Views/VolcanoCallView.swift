@@ -25,12 +25,10 @@ struct RealtimeCallScreen: View {
                 topBar
 
                 orb
-                    .padding(.top, 32)
-
-                Spacer(minLength: 24)
+                    .padding(.top, 24)
 
                 statusView
-                    .padding(.top, 18)
+                    .padding(.top, 16)
 
                 captions
 
@@ -46,8 +44,10 @@ struct RealtimeCallScreen: View {
 
                 if isIdle {
                     startButton
-                        .padding(.top, 24)
+                        .padding(.top, 20)
                 }
+
+                Spacer(minLength: 20)
 
                 if case .failed(let message) = service.phase {
                     failureCard(message)
