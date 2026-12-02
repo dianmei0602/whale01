@@ -37,6 +37,35 @@ enum GlassSoft {
     static let glassStrong = dynamic(rgb(255, 255, 255, 0.74), rgb(255, 255, 255, 0.11))
     static let glassBorder = dynamic(rgb(255, 255, 255, 0.78), rgb(255, 255, 255, 0.16))
     static let hair        = dynamic(rgb(24, 43, 63, 0.10), rgb(255, 255, 255, 0.12))
+    // 关键组件按 SwiftUI 的 colorScheme 显式取色，避免 UIColor 动态色在窗口
+    // overrideUserInterfaceStyle 切换时解析成另一套值，出现浅色页面配深色玻璃。
+    static func glassFillColor(_ scheme: ColorScheme, strong: Bool = false) -> Color {
+        if scheme == .dark {
+            return Color.white.opacity(strong ? 0.11 : 0.07)
+        }
+        return Color.white.opacity(strong ? 0.74 : 0.52)
+    }
+
+    static func glassBorderColor(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.16) : Color.white.opacity(0.78)
+    }
+
+    static func cardOpaqueColor(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 28 / 255, green: 34 / 255, blue: 48 / 255)
+            : Color.white
+    }
+
+    static func textColor(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 234 / 255, green: 242 / 255, blue: 255 / 255)
+            : Color(red: 24 / 255, green: 43 / 255, blue: 63 / 255)
+    }
+
+    static func text2Color(_ scheme: ColorScheme) -> Color {
+        textColor(scheme).opacity(0.74)
+    }
+
     /// 「降低透明度」开启后的不透明替代色
     static let cardOpaque  = dynamic(rgb(255, 255, 255), rgb(28, 34, 48))
     /// 比 cardOpaque 略高一层的不透明卡片，用于输入框/占位等
@@ -258,13 +287,14 @@ private struct InnerShadow<S: Shape>: ViewModifier {
 private struct GlassBase<S: Shape>: View {
     let shape: S
     let reduceTransparency: Bool
+    let scheme: ColorScheme
 
     var body: some View {
         Group {
             if reduceTransparency {
-                shape.fill(GlassSoft.cardOpaque)
+                shape.fill(GlassSoft.cardOpaqueColor(scheme))
             } else {
-                shape.fill(.ultraThinMaterial)
+                shape.fill(GlassSoft.glassFillColor(scheme, strong: true))
             }
         }
     }
@@ -277,6 +307,7 @@ private struct GlassBase<S: Shape>: View {
 struct GlassCard: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     var corner: CGFloat = GlassSoft.rCard
     var padding: CGFloat = 18
@@ -289,16 +320,16 @@ struct GlassCard: ViewModifier {
             .background {
                 ZStack {
                     // 阴影只挂在最底层，避免叠三层 shape 时投影过重
-                    GlassBase(shape: shape, reduceTransparency: reduceTransparency)
+                    GlassBase(shape: shape, reduceTransparency: reduceTransparency, scheme: scheme)
                         .shadow(color: GlassSoft.outerShadow, radius: 24, x: 0, y: 12)
-                    shape.fill(reduceTransparency ? Color.clear : GlassSoft.glassFill)
+                    shape.fill(reduceTransparency ? Color.clear : GlassSoft.glassFillColor(scheme))
                     if let tint { shape.fill(tint.opacity(0.08)) }
                 }
             }
             .overlay {
                 let border = contrast == .increased
-                    ? GlassSoft.text.opacity(0.35)
-                    : (tint?.opacity(0.30) ?? GlassSoft.glassBorder)
+                    ? GlassSoft.textColor(scheme).opacity(0.35)
+                    : (tint?.opacity(0.30) ?? GlassSoft.glassBorderColor(scheme))
                 shape.strokeBorder(border, lineWidth: contrast == .increased ? 1.5 : 1)
             }
             .overlay {
@@ -320,6 +351,7 @@ struct GlassCard: ViewModifier {
 struct GlassRow: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     var corner: CGFloat = 16
     var padding: CGFloat = 12
@@ -331,14 +363,14 @@ struct GlassRow: ViewModifier {
             .padding(padding)
             .background {
                 ZStack {
-                    shape.fill(reduceTransparency ? GlassSoft.cardOpaque : GlassSoft.glassStrong)
+                    shape.fill(reduceTransparency ? GlassSoft.cardOpaqueColor(scheme) : GlassSoft.glassFillColor(scheme, strong: true))
                     if let tint { shape.fill(tint.opacity(0.08)) }
                 }
             }
             .overlay {
                 let border = contrast == .increased
-                    ? GlassSoft.text.opacity(0.35)
-                    : (tint?.opacity(0.30) ?? GlassSoft.glassBorder)
+                    ? GlassSoft.textColor(scheme).opacity(0.35)
+                    : (tint?.opacity(0.30) ?? GlassSoft.glassBorderColor(scheme))
                 shape.strokeBorder(border, lineWidth: contrast == .increased ? 1.5 : 1)
             }
             .shadow(color: GlassSoft.softShadow, radius: 8, x: 0, y: 3)
@@ -348,18 +380,19 @@ struct GlassRow: ViewModifier {
 /// Soft UI 外凸控件：chip / 圆形图标按钮 / 分段控件选中块 / 主按钮
 struct SoftControl<S: InsettableShape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var scheme
     let shape: S
 
     func body(content: Content) -> some View {
         content
             .background {
                 ZStack {
-                    GlassBase(shape: shape, reduceTransparency: reduceTransparency)
+                    GlassBase(shape: shape, reduceTransparency: reduceTransparency, scheme: scheme)
                         .shadow(color: GlassSoft.softShadow, radius: 10, x: 0, y: 4)
-                    shape.fill(reduceTransparency ? Color.clear : GlassSoft.glassStrong.opacity(0.55))
+                    shape.fill(reduceTransparency ? Color.clear : GlassSoft.glassFillColor(scheme, strong: true).opacity(0.55))
                 }
             }
-            .overlay { shape.strokeBorder(GlassSoft.glassBorder, lineWidth: 1) }
+            .overlay { shape.strokeBorder(GlassSoft.glassBorderColor(scheme), lineWidth: 1) }
             .overlay {
                 shape.strokeBorder(
                     LinearGradient(
@@ -376,24 +409,25 @@ struct SoftControl<S: InsettableShape>: ViewModifier {
 /// Soft UI 内凹控件：输入框 / 分段控件轨道 / 开关轨道 / 勾选圈
 struct SoftInset<S: InsettableShape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var scheme
     let shape: S
 
     func body(content: Content) -> some View {
         content
             .background {
                 ZStack {
-                    shape.fill(reduceTransparency ? GlassSoft.cardOpaque : GlassSoft.glassFill)
+                    shape.fill(reduceTransparency ? GlassSoft.cardOpaqueColor(scheme) : GlassSoft.glassFillColor(scheme))
                     // 只留很轻的内凹，避免小输入框被阴影压成深灰
                     if !reduceTransparency {
-                        shape.fill(GlassSoft.insetShadow.opacity(0.035))
+                        shape.fill(Color.black.opacity(scheme == .dark ? 0.10 : 0.025))
                     }
                 }
             }
-            .overlay { shape.strokeBorder(GlassSoft.glassBorder, lineWidth: 1) }
+            .overlay { shape.strokeBorder(GlassSoft.glassBorderColor(scheme), lineWidth: 1) }
             .modifier(
                 InnerShadow(
                     shape: shape,
-                    color: GlassSoft.insetShadow.opacity(0.18),
+                    color: Color.black.opacity(scheme == .dark ? 0.22 : 0.08),
                     radius: 2.5, x: 1, y: 2
                 )
             )
@@ -403,6 +437,7 @@ struct SoftInset<S: InsettableShape>: ViewModifier {
 /// 纯玻璃胶囊：不叠 Material，颜色更接近 HTML 的 --glass
 struct GlassPill: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var scheme
     var tint: Color? = nil
 
     func body(content: Content) -> some View {
@@ -410,12 +445,12 @@ struct GlassPill: ViewModifier {
         return content
             .background {
                 ZStack {
-                    shape.fill(reduceTransparency ? GlassSoft.cardOpaque : GlassSoft.glassFill)
+                    shape.fill(reduceTransparency ? GlassSoft.cardOpaqueColor(scheme) : GlassSoft.glassFillColor(scheme))
                     if let tint { shape.fill(tint.opacity(0.08)) }
                 }
             }
             .overlay {
-                shape.strokeBorder(tint?.opacity(0.30) ?? GlassSoft.glassBorder, lineWidth: 1)
+                shape.strokeBorder(tint?.opacity(0.30) ?? GlassSoft.glassBorderColor(scheme), lineWidth: 1)
             }
             .shadow(color: GlassSoft.softShadow, radius: 6, x: 0, y: 2)
     }

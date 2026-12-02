@@ -178,6 +178,7 @@ struct ChipBar<Item: Hashable>: View {
     let items: [Item]
     let title: (Item) -> String
     @Binding var selection: Item
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -190,6 +191,7 @@ struct ChipBar<Item: Hashable>: View {
                     } label: {
                         Text(title(item))
                             .font(.gmSection)
+                            .foregroundStyle(selection == item ? Color.white : GlassSoft.text2Color(scheme))
                             .padding(.horizontal, Space.m)
                             .padding(.vertical, Space.s)
                             .background {
@@ -203,7 +205,6 @@ struct ChipBar<Item: Hashable>: View {
                                     Capsule().glassPill()
                                 }
                             }
-                            .foregroundStyle(selection == item ? Color.white : Theme.secondaryText)
                     }
                     .buttonStyle(.plain)
                 }
