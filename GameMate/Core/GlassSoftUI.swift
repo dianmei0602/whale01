@@ -157,6 +157,11 @@ enum Aurora {
 
     private static var cache: [String: UIImage] = [:]
 
+    /// 背景只按这个固定尺寸渲染一次，视图尺寸变化交给 Image 缩放。
+    /// 之前按 GeometryReader 的实时尺寸生成，sheet 拖动改变高度时每帧都要
+    /// 重画整张位图（含 4 个径向渐变），个股弹窗上拉/下拉会明显卡顿。
+    static let referenceSize = CGSize(width: 430, height: 932)
+
     static func image(size: CGSize, dark: Bool) -> UIImage {
         let w = max(size.width, 1), h = max(size.height, 1)
         let key = "\(Int(w))x\(Int(h))-\(dark ? "d" : "l")-\(GlassSoft.paletteVersion)"
@@ -230,9 +235,11 @@ struct AuroraBackground: View {
 
     var body: some View {
         GeometryReader { geo in
-            Image(uiImage: Aurora.image(size: geo.size, dark: scheme == .dark))
+            Image(uiImage: Aurora.image(size: Aurora.referenceSize, dark: scheme == .dark))
                 .resizable()
+                .scaledToFill()
                 .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
         }
         .ignoresSafeArea()
     }
