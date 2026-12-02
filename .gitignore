@@ -15,6 +15,9 @@ xcuserdata/
 # 从 CI 下载到本地的安装包
 *.ipa
 
+# CI 预览截图（只用于本地核对）
+.ci-preview/
+
 # 讯飞密钥由 CI 注入，不进仓库
 GameMate/Resources/IFlytekConfig.plist
 GameMate/Resources/VolcanoConfig.plist
