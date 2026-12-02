@@ -21,3 +21,10 @@ xcuserdata/
 # 讯飞密钥由 CI 注入，不进仓库
 GameMate/Resources/IFlytekConfig.plist
 GameMate/Resources/VolcanoConfig.plist
+
+# 旧发布产物（不要进仓库，也不要再打 zip）
+GameMate-*-release/
+GameMate-*-release.zip
+
+# 本地预览截图证据
+preview-verified/
