@@ -22,7 +22,7 @@ struct UndoBanner: View {
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, 11)
-        .background(Capsule().softCapsule())
+        .background(Color.clear.softCapsule())
         .padding(.horizontal, Space.l)
     }
 }

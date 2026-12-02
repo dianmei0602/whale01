@@ -428,7 +428,7 @@ struct AssistantView: View {
                         .padding(.vertical, Space.s + 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            Color.clear
                                 .softControl(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                     }
@@ -732,7 +732,7 @@ struct AssistantView: View {
             .foregroundStyle(Theme.secondaryText)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
-            .background(Capsule().glassPill())
+            .background(Color.clear.glassPill())
         }
         .accessibilityLabel("引用来源")
     }
@@ -861,7 +861,7 @@ struct AssistantView: View {
 
                 }
                 .background {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    Color.clear
                         .softInset(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
 

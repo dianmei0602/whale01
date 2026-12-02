@@ -202,7 +202,7 @@ struct ChipBar<Item: Hashable>: View {
                                         endPoint: .bottomTrailing
                                     ))
                                 } else {
-                                    Capsule().glassPill()
+                                    Color.clear.glassPill()
                                 }
                             }
                     }

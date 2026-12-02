@@ -320,7 +320,7 @@ struct StockView: View {
                     .padding(.horizontal, Space.m)
                     .padding(.vertical, Space.s)
                     .background {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        Color.clear
                             .softInset(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
 
@@ -840,7 +840,7 @@ struct StockDetailView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 7)
         .background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            Color.clear
                 .softInset(in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
@@ -978,7 +978,7 @@ struct StockDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
                     .background {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        Color.clear
                             .softControl(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                 }

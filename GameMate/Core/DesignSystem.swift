@@ -129,7 +129,7 @@ struct SegmentedBar<Item: Hashable>: View {
                         .padding(.vertical, 8)
                         .background {
                             if selection == item {
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                Color.clear
                                     .softControl(in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                             }
                         }
@@ -140,7 +140,7 @@ struct SegmentedBar<Item: Hashable>: View {
         }
         .padding(4)
         .background {
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
+            Color.clear
                 .softInset(in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         }
     }

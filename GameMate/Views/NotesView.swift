@@ -562,7 +562,7 @@ struct NotesView: View {
 
             }
             .background {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                Color.clear
                     .softInset(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
 

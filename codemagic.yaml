@@ -160,10 +160,15 @@ workflows:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/GameMate.app
 
+          # 首次启动比后续慢很多，先预热一次，避免第一轮截图拍到白色启动屏
+          xcrun simctl launch "$UDID" com.example.gamemate -startTab home >/dev/null || true
+          sleep 25
+          xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
+
           shot() {   # $1 = 启动参数，$2 = 文件名（不含后缀）
             xcrun simctl terminate "$UDID" com.example.gamemate 2>/dev/null || true
             xcrun simctl launch "$UDID" com.example.gamemate $1 >/dev/null
-            sleep 15
+            sleep 18
             xcrun simctl io "$UDID" screenshot "preview/$2.png"
             echo "captured $2"
           }

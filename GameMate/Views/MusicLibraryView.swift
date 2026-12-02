@@ -88,7 +88,7 @@ struct MusicLibraryView: View {
                     .padding(.horizontal, Space.m)
                     .padding(.vertical, Space.s)
                     .background {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        Color.clear
                             .softInset(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
             }
