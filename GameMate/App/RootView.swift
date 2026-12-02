@@ -90,6 +90,8 @@ struct RootView: View {
             guard phase == .active else { return }
             Task {
                 await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
+                // 从系统设置里刚打开通知权限时，把已有定时任务的通知补排上
+                await ScheduledTaskStore.shared.resyncNotifications()
                 await assistant.deliverBriefIfDue(todos: todos, diary: diary, settings: settings)
                 await runScheduledTasks()
             }
