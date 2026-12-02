@@ -86,6 +86,40 @@ final class ConversationStoreTests: XCTestCase {
         XCTAssertEqual(store.metas.first { $0.id == id }?.title, "帮我找附近的咖啡")
     }
 
+    /// 备份恢复只追加本地没有的会话，且标题/正文能立即读到
+    func testImportBackupAddsMissingConversationOnly() {
+        let (store, _) = makeStore()
+        let existing = store.newConversation()
+        store.save([ChatMessage(role: .user, text: "本地对话")], into: existing)
+
+        let importedID = UUID()
+        let importedMeta = ConversationMeta(
+            id: importedID,
+            title: "备份标题",
+            preview: "备份预览",
+            createdAt: Date(),
+            updatedAt: Date()
+        )
+        let importedMessages = [
+            ChatMessage(role: .user, text: "来自备份的问题"),
+            ChatMessage(role: .assistant, text: "来自备份的回答")
+        ]
+
+        let added = store.importBackup(
+            metas: [importedMeta],
+            messages: [importedID: importedMessages]
+        )
+        XCTAssertEqual(added, 1)
+        XCTAssertEqual(store.metas.first { $0.id == importedID }?.title, "备份标题")
+        XCTAssertEqual(store.messages(for: importedID).count, 2)
+
+        let addedAgain = store.importBackup(
+            metas: [importedMeta],
+            messages: [importedID: importedMessages]
+        )
+        XCTAssertEqual(addedAgain, 0)
+    }
+
     /// 老版本的单文件对话要搬成第一条，并且把旧文件删掉
     func testLegacyChatIsMigrated() throws {
         let (_, root) = makeStore()
