@@ -33,7 +33,6 @@ enum BackupBuilder {
         let todosObject = jsonObject(todos)
         let diaryObject = jsonObject(diary)
         let memoryObject = jsonObject(AssistantMemory.load())
-        let conversationsObject = conversations()
         let tasksObject = jsonObject(ScheduledTaskStore.shared.tasks)
         let imageNames = Set(diary.flatMap(\.images))
 
@@ -44,7 +43,7 @@ enum BackupBuilder {
             root["todos"] = todosObject
             root["diary"] = diaryObject
             root["memory"] = memoryObject
-            root["conversations"] = conversationsObject
+            root["conversations"] = conversations()
             root["images"] = diaryImages(imageNames)
             root["scheduledTasks"] = tasksObject
 
