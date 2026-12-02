@@ -27,33 +27,47 @@ enum BackupBuilder {
     }
 
     @MainActor
-    static func makeFile(todos: [TodoItem], diary: [DiaryEntry]) -> URL? {
-        var root: [String: Any] = [:]
-        root["version"] = 3
-        root["exportedAt"] = ISO8601DateFormatter().string(from: Date())
-        root["todos"] = jsonObject(todos)
-        root["diary"] = jsonObject(diary)
-        root["memory"] = jsonObject(AssistantMemory.load())
-        root["conversations"] = conversations()
-        root["images"] = diaryImages(diary)
-        root["scheduledTasks"] = jsonObject(ScheduledTaskStore.shared.tasks)
+    static func makeFile(todos: [TodoItem], diary: [DiaryEntry]) async -> URL? {
+        // 主线程只取快照；图片读取、base64 和 JSON 编码放到后台，
+        // 避免备份大量照片时整页卡住。
+        let todosObject = jsonObject(todos)
+        let diaryObject = jsonObject(diary)
+        let memoryObject = jsonObject(AssistantMemory.load())
+        let conversationsObject = conversations()
+        let tasksObject = jsonObject(ScheduledTaskStore.shared.tasks)
+        let imageNames = Set(diary.flatMap(\.images))
 
-        guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys]) else {
-            return nil
-        }
+        return await Task.detached(priority: .userInitiated) { () -> URL? in
+            var root: [String: Any] = [:]
+            root["version"] = 3
+            root["exportedAt"] = ISO8601DateFormatter().string(from: Date())
+            root["todos"] = todosObject
+            root["diary"] = diaryObject
+            root["memory"] = memoryObject
+            root["conversations"] = conversationsObject
+            root["images"] = diaryImages(imageNames)
+            root["scheduledTasks"] = tasksObject
 
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmm"
-        let name = "GameMate-backup-\(formatter.string(from: Date())).json"
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            guard let data = try? JSONSerialization.data(
+                withJSONObject: root,
+                options: [.prettyPrinted, .sortedKeys]
+            ) else {
+                return nil
+            }
 
-        do {
-            try data.write(to: url, options: .atomic)
-            return url
-        } catch {
-            return nil
-        }
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyyMMdd-HHmm"
+            let name = "GameMate-backup-\(formatter.string(from: Date())).json"
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+
+            do {
+                try data.write(to: url, options: .atomic)
+                return url
+            } catch {
+                return nil
+            }
+        }.value
     }
 
     /// 合并恢复：只追加本地没有的 id，不覆盖现有数据。
@@ -118,11 +132,13 @@ enum BackupBuilder {
         return try JSONDecoder().decode(type, from: data)
     }
 
-    private static func diaryImages(_ entries: [DiaryEntry]) -> [String: String] {
+    nonisolated private static func diaryImages(_ names: Set<String>) -> [String: String] {
         var output: [String: String] = [:]
-        for name in Set(entries.flatMap(\.images)) {
-            guard let data = try? Data(contentsOf: DiaryImageStore.url(for: name)) else { continue }
-            output[name] = data.base64EncodedString()
+        for name in names {
+            autoreleasepool {
+                guard let data = try? Data(contentsOf: DiaryImageStore.url(for: name)) else { return }
+                output[name] = data.base64EncodedString()
+            }
         }
         return output
     }

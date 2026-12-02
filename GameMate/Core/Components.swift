@@ -19,26 +19,29 @@ struct RemoteImage: View {
     var size: CGFloat = 60
     var corner: CGFloat = 12
 
-    var body: some View {
-        content
-            .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-    }
+    @State private var image: UIImage?
 
-    @ViewBuilder
-    private var content: some View {
-        if let url {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFill()
-                } else if phase.error != nil {
-                    placeholder
-                } else {
-                    placeholder
-                }
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                placeholder
             }
-        } else {
-            placeholder
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .task(id: url) {
+            guard let url else {
+                image = nil
+                return
+            }
+            image = await ImageLoading.thumbnail(
+                url: url,
+                maxPixel: Int(size * UIScreen.main.scale)
+            )
         }
     }
 
@@ -56,16 +59,14 @@ struct RemoteWideImage: View {
     let url: URL?
     var height: CGFloat = 92
 
+    @State private var image: UIImage?
+
     var body: some View {
         Group {
-            if let url {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        placeholder
-                    }
-                }
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
             } else {
                 placeholder
             }
@@ -74,6 +75,16 @@ struct RemoteWideImage: View {
         .frame(height: height)
         .clipped()
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .task(id: url) {
+            guard let url else {
+                image = nil
+                return
+            }
+            image = await ImageLoading.thumbnail(
+                url: url,
+                maxPixel: 900
+            )
+        }
     }
 
     private var placeholder: some View {
@@ -206,7 +217,7 @@ struct ChipBar<Item: Hashable>: View {
                                 }
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableCardStyle())
                 }
             }
             .padding(.vertical, 2)

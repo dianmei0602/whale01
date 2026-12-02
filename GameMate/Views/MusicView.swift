@@ -4,6 +4,7 @@ import MediaPlayer
 /// 播放页：全屏、封面虚化作背景、中间转盘，控制条按网易云那种排法
 struct MusicView: View {
     @Environment(AudioPlayerService.self) private var player
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
     @State private var showLibrary = false
@@ -102,8 +103,8 @@ struct MusicView: View {
     // MARK: - 转盘
 
     private var disc: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !player.isPlaying)) { context in
-            let angle = angleAtPause
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !player.isPlaying || reduceMotion)) { context in
+            let angle = reduceMotion ? angleAtPause : angleAtPause
                 + (player.isPlaying ? context.date.timeIntervalSince(playStartedAt) * 12 : 0)
             vinylDisc
                 .rotationEffect(.degrees(angle))

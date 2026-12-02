@@ -3,6 +3,7 @@ import SwiftUI
 /// 实时语音的透明声音柱：音量控制高度，音调控制能量偏左还是偏右。
 /// 用 Canvas 逐帧画，避免依赖 Metal 工具链（CI 的 Xcode 默认没装）。
 struct VoiceOrb: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let level: Double
     let isActive: Bool
     /// 0…1，低音偏左、高音偏右
@@ -11,8 +12,9 @@ struct VoiceOrb: View {
     private let barCount = 21
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
+            // 减弱动态效果时只保留随音量变化的静态波形，不做持续漂移
+            let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
 
             Canvas { canvas, size in
                 let scale = min(size.width, size.height)

@@ -63,8 +63,9 @@ struct RootView: View {
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .tint(Theme.accent)
-        .onAppear { applyWindowAppearance() }
-        .onChange(of: settings.appearance) { _, _ in applyWindowAppearance() }
+        // 外观只走 SwiftUI 的 preferredColorScheme，让 colorScheme 和窗口 trait 始终一致；
+        // 之前直接改 window.overrideUserInterfaceStyle，二者可能短暂不一致。
+        .preferredColorScheme(preferredScheme)
         .sensoryFeedback(.selection, trigger: router.tab)
         .task {
             routePendingCommand()
@@ -111,57 +112,7 @@ struct RootView: View {
         }
     }
 
-    /// 外观只在一个地方落到窗口上，避免 root 的 preferredColorScheme 和 sheet 各自重建
-    private func applyWindowAppearance() {
-        let mode = AppearanceOverride.forced ?? settings.appearance.colorScheme
-        let style: UIUserInterfaceStyle
-        switch mode {
-        case .light?: style = .light
-        case .dark?: style = .dark
-        default: style = .unspecified
-        }
-        for scene in UIApplication.shared.connectedScenes {
-            guard let windowScene = scene as? UIWindowScene else { continue }
-            for window in windowScene.windows {
-                window.overrideUserInterfaceStyle = style
-            }
-        }
-    }
-
-    /// 快捷指令递进来的命令：待办在这里直接写，问题切到对话页交给 AssistantView
-    private func routePendingCommand() {
-        guard let command = bridge.pending else { return }
-
-        switch command {
-        case .ask, .focusInput, .startCall:
-            router.tab = .assistant
-
-        case .addDiary(let text):
-            bridge.pending = nil
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return }
-            var entry = DiaryEntry()
-            entry.text = trimmed
-            diary.add(entry)
-
-        case .addTodo(let title, let due):
-            bridge.pending = nil
-
-            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return }
-
-            var item = TodoItem()
-            item.title = trimmed
-            if let due, !due.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                if let date = NaturalDate.parse(due) {
-                    item.dueDate = date
-                } else {
-                    // 解析不出也别丢：把原话记进备注，用户之后还能手动改
-                    item.notes = "时间：\(due)"
-                }
-            }
-            todos.add(item)
-            router.tab = .notes
-        }
+    private var preferredScheme: ColorScheme? {
+        AppearanceOverride.forced ?? settings.appearance.colorScheme
     }
 }

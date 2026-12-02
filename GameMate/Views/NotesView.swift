@@ -1,5 +1,6 @@
 import SwiftUI
 import Foundation
+import UIKit
 
 /// 记事：待办和日记按日期混排在同一条时间线上，底部一条输入栏创建两种内容。
 struct NotesView: View {
@@ -566,9 +567,16 @@ struct NotesView: View {
                     .softInset(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
 
-            InputIconButton(systemName: "plus", isEnabled: true) {
-                inputFocused = false
-                editor = mode == .todo ? .newTodo : .newDiary
+            if trimmedDraft.isEmpty {
+                InputIconButton(systemName: "plus", isEnabled: true) {
+                    inputFocused = false
+                    editor = mode == .todo ? .newTodo : .newDiary
+                }
+            } else {
+                InputIconButton(systemName: "arrow.up", filled: true) {
+                    submitDraft()
+                }
+                .accessibilityLabel(mode == .todo ? "添加待办" : "写进日记")
             }
         }
         .padding(.horizontal, Space.l)
@@ -633,6 +641,7 @@ struct NotesView: View {
     private func submitDraft() {
         let text = trimmedDraft
         guard !text.isEmpty else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
         switch mode {
         case .todo:

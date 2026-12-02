@@ -2,6 +2,7 @@ import SwiftUI
 import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 
 /// 设置：系统 insetGrouped 卡片，默认全部收起，只露一行摘要
 struct SettingsView: View {
@@ -16,6 +17,7 @@ struct SettingsView: View {
     @State private var showVoice = false
     @State private var showPlace = false
     @State private var showData = false
+    @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
 
     @State private var showTavily = false
     @State private var showMemory = false
@@ -54,6 +56,7 @@ struct SettingsView: View {
     @State private var speech = SpeechSpeaker()
     @StateObject private var location = LocationProvider()
     @State private var backupURL: URL?
+    @State private var exportingBackup = false
     @State private var importingBackup = false
     @State private var backupMessage: String?
     @State private var syncingCalendar = false
@@ -63,6 +66,7 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 editLockSection
+                notificationSection
                 proactiveSection
 
                 Group {
@@ -98,6 +102,7 @@ struct SettingsView: View {
                 hasAssistantKey = KeychainStore.read(AssistantViewModel.apiKeyName) != nil
                 hasTavilyKey = KeychainStore.read(AssistantViewModel.tavilyKeyName) != nil
                 memoryFacts = AssistantMemory.load()
+                await refreshNotificationStatus()
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -423,6 +428,57 @@ struct SettingsView: View {
 
     // MARK: - 位置
 
+    private var notificationSection: some View {
+        Section {
+            HStack {
+                Text("通知权限")
+                Spacer()
+                Text(notificationStatusText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if notificationStatus == .notDetermined {
+                Button("开启通知") {
+                    Task {
+                        _ = await DailyBriefs.requestAuthorizationIfNeeded()
+                        await refreshNotificationStatus()
+                    }
+                }
+            } else if notificationStatus == .denied {
+                Button("去系统设置开启通知") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+            }
+        } header: {
+            Text("通知")
+        } footer: {
+            Text("早晚简报和定时任务到点会发通知；任务结果在打开 App 后生成。")
+                .font(.caption2)
+        }
+    }
+
+    private var notificationStatusText: String {
+        switch notificationStatus {
+        case .authorized: return "已允许"
+        case .provisional: return "静默允许"
+        case .denied: return "已拒绝"
+        case .notDetermined: return "未设置"
+        default: return "受限"
+        }
+    }
+
+    private func refreshNotificationStatus() async {
+        let status = await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                continuation.resume(returning: settings.authorizationStatus)
+            }
+        }
+        notificationStatus = status
+    }
+
     private var placeSection: some View {
         Section {
             DisclosureGroup(isExpanded: $showPlace) {
@@ -580,11 +636,16 @@ struct SettingsView: View {
         Section {
             DisclosureGroup(isExpanded: $showData) {
                 Button {
-                    backupURL = BackupBuilder.makeFile(todos: todos.items, diary: diary.entries)
-                    backupMessage = backupURL == nil ? "备份生成失败，稍后再试" : nil
+                    Task {
+                        exportingBackup = true
+                        defer { exportingBackup = false }
+                        backupURL = await BackupBuilder.makeFile(todos: todos.items, diary: diary.entries)
+                        backupMessage = backupURL == nil ? "备份生成失败，稍后再试" : nil
+                    }
                 } label: {
-                    Label("生成备份文件", systemImage: "externaldrive")
+                    Label(exportingBackup ? "正在生成备份…" : "生成备份文件", systemImage: "externaldrive")
                 }
+                .disabled(exportingBackup)
 
                 if let backupURL {
                     ShareLink(item: backupURL) {
@@ -643,9 +704,15 @@ struct SettingsView: View {
                     Text("诊断日志")
                 }
             } label: {
-                sectionLabel("数据与隐私", icon: "lock.shield", summary: "备份 · 版本 1.0.0")
+                sectionLabel("数据与隐私", icon: "lock.shield", summary: "备份 · 版本 \(Self.appVersion)")
             }
         }
+    }
+
+    private static var appVersion: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "\(version)（\(build)）"
     }
 
     // MARK: - 小件

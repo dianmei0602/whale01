@@ -21,6 +21,8 @@ final class ConversationStore {
 
     private let root: URL
     private static let currentKey = "gm.conversations.currentID"
+    /// 串行写队列：保证同一段对话的落盘顺序，同时不阻塞主线程
+    private let writeQueue = DispatchQueue(label: "gm.conversation.write", qos: .utility)
 
     init(root: URL? = nil) {
         let base = root
@@ -76,11 +78,17 @@ final class ConversationStore {
         guard let index = metas.firstIndex(where: { $0.id == id }) else { return }
 
         let trimmed = Array(messages.suffix(100))
-        do {
-            let data = try JSONEncoder().encode(trimmed)
-            try data.write(to: fileURL(id), options: .atomic)
-        } catch {
-            AppLog.error("对话保存失败：\(error.localizedDescription)")
+        let url = fileURL(id)
+        writeQueue.async {
+            do {
+                let data = try JSONEncoder().encode(trimmed)
+                try data.write(to: url, options: .atomic)
+            } catch {
+                let message = error.localizedDescription
+                Task { @MainActor in
+                    AppLog.error("对话保存失败：\(message)")
+                }
+            }
         }
 
         var meta = metas[index]
@@ -105,7 +113,10 @@ final class ConversationStore {
     }
 
     func delete(_ id: UUID) {
-        try? FileManager.default.removeItem(at: fileURL(id))
+        let url = fileURL(id)
+        writeQueue.async {
+            try? FileManager.default.removeItem(at: url)
+        }
         metas.removeAll { $0.id == id }
         if currentID == id {
             currentID = metas.first?.id

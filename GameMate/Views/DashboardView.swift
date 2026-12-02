@@ -599,7 +599,8 @@ private struct MusicCardView: View {
                 value: progress,
                 tint: Theme.accent,
                 knobColor: Theme.orange,
-                isEnabled: hasMusic
+                isEnabled: hasMusic,
+                title: "播放进度"
             )
 
             HStack(spacing: 10) {
@@ -610,7 +611,8 @@ private struct MusicCardView: View {
                     value: volume,
                     tint: Theme.accent,
                     knobColor: Theme.accent,
-                    isEnabled: player.source == .file
+                    isEnabled: player.source == .file,
+                    title: "音量"
                 )
                 Image(systemName: "speaker.wave.3.fill")
                     .font(.system(size: 14, weight: .semibold))
@@ -659,6 +661,7 @@ private struct PlayerSlider: View {
     var tint: Color
     var knobColor: Color
     var isEnabled: Bool = true
+    var title: String = "进度"
 
     var body: some View {
         GeometryReader { geometry in
@@ -694,6 +697,20 @@ private struct PlayerSlider: View {
         }
         .frame(height: 22)
         .opacity(isEnabled ? 1 : 0.45)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue("\(Int(value * 100))%")
+        .accessibilityAdjustableAction { direction in
+            guard isEnabled else { return }
+            switch direction {
+            case .increment:
+                value = min(1, value + 0.05)
+            case .decrement:
+                value = max(0, value - 0.05)
+            @unknown default:
+                break
+            }
+        }
     }
 }
 

@@ -28,6 +28,7 @@ struct AssistantView: View {
     /// 流式输出时给滚动降温，避免每个 delta 都触发一次滚动动画
     @State private var lastStreamScrollAt = Date.distantPast
     @State private var scrollProxy: ScrollViewProxy?
+    @State private var showClearConfirm = false
     @State private var speaker = SpeechSpeaker()
     @State private var showSettings = false
     @State private var hasKey = false
@@ -159,8 +160,7 @@ struct AssistantView: View {
                     Label("更换聊天背景", systemImage: "photo.on.rectangle")
                 }
                 Button("清空对话", role: .destructive) {
-                    speaker.stop()
-                    model.clear()
+                    showClearConfirm = true
                 }
                 .disabled(model.messages.isEmpty)
             } label: {
@@ -348,6 +348,15 @@ struct AssistantView: View {
                 .padding(.bottom, 84)
                 .animation(.easeOut(duration: 0.2), value: isNearBottom)
             }
+        }
+        .alert("清空对话？", isPresented: $showClearConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("清空", role: .destructive) {
+                speaker.stop()
+                model.clear()
+            }
+        } message: {
+            Text("这段对话的所有消息会被删除，不能撤销。")
         }
         .task {
             hasKey = model.hasAPIKey
@@ -913,11 +922,16 @@ struct AssistantView: View {
                         .softInset(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
 
-                // 右侧只留「+」：有文字时回车直接发送
+                // 有文字时右侧是发送；空输入时才露出「+」打开能力面板
                 if model.isThinking {
                     InputIconButton(systemName: "stop.fill") {
                         stopGenerating()
                     }
+                } else if canSend {
+                    InputIconButton(systemName: "arrow.up", filled: true) {
+                        submitInput()
+                    }
+                    .accessibilityLabel("发送")
                 } else {
                     InputIconButton(systemName: "plus", isEnabled: hasKey) {
                         hideKeyboard()
@@ -1014,6 +1028,7 @@ struct AssistantView: View {
     /// 回车或键盘上的发送：把输入框里的文字交出去
     private func submitInput() {
         guard canSend else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         let text = input
         input = ""
         inputFocused = false
