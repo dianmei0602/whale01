@@ -300,7 +300,8 @@ struct DashboardView: View {
     private func weatherTint(_ code: Int) -> Color {
         switch code {
         case 0, 1: return Theme.journal
-        case 2, 3: return Theme.slate
+        case 2: return Theme.accent
+        case 3: return Theme.deepBlue
         case 45, 48: return Theme.slate
         case 51...67, 80...82: return Theme.accent
         case 71...77, 85, 86: return Theme.accentAlt
