@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3EFE6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>大明王朝 · iPhone 16 Pro 演示</title>
+<meta name="description" content="《大明王朝》App 的 iPhone 16 Pro 真机外观演示：钛金属中框、灵动岛、操作按钮、相机控制与三摄背面，屏幕内运行完整交互原型。">
+<style>
+:root{
+  --paper:#F3EFE6; --paper-2:#FAF7F0; --paper-3:#E7E0D2;
+  --ink:#1C1B19; --ink-2:#45413A; --ink-3:#736C60;
+  --tint:#9B2C24; --tint-2:#C0533F;
+  --line:rgba(60,54,45,.16); --line-2:rgba(60,54,45,.3);
+  --ui:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --serif:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --ease:cubic-bezier(.32,.72,0,1);
+  --s:1;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;overflow-x:hidden}
+body{font-family:var(--ui);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--tint);outline-offset:3px}
+::selection{background:var(--tint);color:#fff}
+
+/* ---------- 顶栏 ---------- */
+.topbar{height:62px;display:flex;align-items:center;gap:18px;padding:0 clamp(18px,3vw,40px);border-bottom:1px solid var(--line);background:rgba(250,247,240,.82);backdrop-filter:blur(12px);position:relative;z-index:20}
+.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+.brand b{font-family:var(--serif);font-size:19px;font-weight:700;letter-spacing:.08em;white-space:nowrap}
+.brand span{font-size:11px;letter-spacing:.22em;color:var(--ink-3);white-space:nowrap}
+.topnav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.topnav a{font-size:12px;letter-spacing:.04em;color:var(--ink-2);padding:8px 11px;border:1px solid transparent;transition:border-color 160ms,color 160ms}
+.topnav a:hover{border-color:var(--line-2);color:var(--tint)}
+.topnav a.now{border-color:var(--line-2);color:var(--tint);font-weight:600}
+
+/* ---------- 布局 ---------- */
+.layout{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:clamp(20px,3vw,52px);padding:clamp(22px,3vw,42px) clamp(18px,3vw,40px) 30px;min-height:calc(100vh - 62px);align-items:start}
+.panel{position:relative;z-index:3;max-width:380px}
+.eyebrow{font-size:11px;letter-spacing:.28em;color:var(--tint);font-weight:600;margin:0 0 12px}
+h1{font-family:var(--serif);font-size:clamp(28px,2.6vw,36px);line-height:1.3;margin:0 0 12px;font-weight:700;letter-spacing:.02em}
+.lede{font-size:13.5px;line-height:1.9;color:var(--ink-2);margin:0 0 26px}
+.lede b{color:var(--ink);font-weight:600}
+.sec{border-top:1px solid var(--line);padding:18px 0 0;margin:0 0 22px}
+.sec h2{font-size:11px;letter-spacing:.2em;color:var(--ink-3);font-weight:600;margin:0 0 14px}
+
+/* 配色 */
+.finishes{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.fin{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:56px}
+.fin i{display:block;width:34px;height:34px;border-radius:50%;border:1px solid rgba(0,0,0,.14);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 2px 6px rgba(30,22,12,.14);transition:transform 200ms var(--ease),box-shadow 200ms}
+.fin i::after{content:"";display:block;width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,rgba(255,255,255,.5),transparent 45%,rgba(0,0,0,.14))}
+.fin[data-f="black"] i{background:#2E2E30}
+.fin[data-f="white"] i{background:#E8E6E1}
+.fin[data-f="natural"] i{background:#C9C2B5}
+.fin[data-f="desert"] i{background:#C9A07B}
+.fin span{font-size:10.5px;color:var(--ink-3);white-space:nowrap;letter-spacing:.02em}
+.fin:hover i{transform:translateY(-2px)}
+.fin.on i{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--tint),inset 0 1px 2px rgba(255,255,255,.5)}
+.fin.on span{color:var(--tint);font-weight:600}
+
+/* 规格表 */
+.spec{width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.6}
+.spec th,.spec td{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.spec th{width:88px;font-weight:400;color:var(--ink-3);white-space:nowrap}
+.spec td{color:var(--ink-2)}
+.spec td b{color:var(--ink);font-weight:600}
+.spec tr:last-child th,.spec tr:last-child td{border-bottom:0}
+
+/* 按钮 */
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.abtn{min-height:42px;padding:9px 12px;border:1px solid var(--line-2);background:rgba(253,251,246,.7);font-size:12px;letter-spacing:.03em;text-align:left;transition:background 160ms,transform 160ms,border-color 160ms}
+.abtn:hover{background:#fff;border-color:var(--tint);transform:translateY(-1px)}
+.abtn.primary{background:var(--tint);border-color:var(--tint);color:#FBF7EE}
+.abtn.primary:hover{background:#84231C}
+.abtn.wide{grid-column:1/-1}
+.tour{display:flex;flex-wrap:wrap;gap:7px}
+.tour a,.tour button{font-size:11.5px;padding:7px 10px;border:1px solid var(--line);background:transparent;color:var(--ink-2);transition:color 160ms,border-color 160ms}
+.tour a:hover,.tour button:hover{color:var(--tint);border-color:var(--tint)}
+.hint{font-size:11px;line-height:1.8;color:var(--ink-3);margin:14px 0 0}
+.hint kbd{font-family:var(--ui);font-size:10.5px;border:1px solid var(--line-2);padding:1px 5px;border-radius:3px}
+
+/* ---------- 舞台 ---------- */
+.stage{position:relative;min-height:calc(100vh - 140px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(ellipse 62% 58% at 50% 42%,#FDFBF5 0%,#EFE9DC 62%,#E5DDCE 100%)}
+.stage::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.045;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.stage-mark{position:absolute;left:22px;top:18px;font-size:10px;letter-spacing:.24em;color:var(--ink-3);writing-mode:vertical-rl}
+.slot{position:relative;z-index:2;width:402px;height:874px;flex:0 0 auto}
+.floor{position:absolute;left:50%;top:calc(50% + 437px);transform:translate(-50%,0);width:330px;height:36px;border-radius:50%;background:radial-gradient(ellipse,rgba(60,46,28,.24),transparent 70%);filter:blur(9px);z-index:1;pointer-events:none;transition:top 300ms}
+.device{position:absolute;top:50%;left:50%;width:402px;height:874px;transform:translate(-50%,-50%) scale(var(--s));perspective:1800px;z-index:2}
+.phone{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform 900ms var(--ease);transform:rotateY(0deg)}
+.device.flipped .phone{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:56px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face.front{background:linear-gradient(120deg,var(--ti-hi) 0%,var(--ti-mid) 15%,var(--ti-dark) 42%,var(--ti-mid) 70%,var(--ti-hi) 100%);box-shadow:0 0 0 1px rgba(0,0,0,.28),0 26px 60px rgba(48,36,20,.22),0 5px 14px rgba(48,36,20,.16)}
+.face.back{transform:rotateY(180deg);overflow:hidden;background:radial-gradient(ellipse at 32% 22%,rgba(255,255,255,.22),transparent 52%),linear-gradient(155deg,var(--back-hi),var(--back) 46%,var(--back-lo));box-shadow:0 0 0 1px rgba(0,0,0,.22),0 26px 60px rgba(48,36,20,.22)}
+.face.back::after{content:"";position:absolute;inset:0;opacity:.16;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");pointer-events:none}
+
+/* 四款钛金属 */
+.device[data-finish="black"]{--ti-hi:#636365;--ti-mid:#38383B;--ti-dark:#1E1E20;--back-hi:#3A3A3C;--back:#2A2A2C;--back-lo:#1B1B1D;--key:#414144;--logo:rgba(226,224,220,.5)}
+.device[data-finish="white"]{--ti-hi:#FAF8F4;--ti-mid:#DAD7D1;--ti-dark:#B6B2AC;--back-hi:#F5F3EF;--back:#EAE7E1;--back-lo:#D4D0C9;--key:#C9C5BF;--logo:rgba(90,86,80,.42)}
+.device[data-finish="natural"]{--ti-hi:#EDE6D9;--ti-mid:#C7BFB1;--ti-dark:#948C7E;--back-hi:#E2DCD0;--back:#D2CBC0;--back-lo:#B5AC9D;--key:#B7AF9F;--logo:rgba(84,76,66,.42)}
+.device[data-finish="desert"]{--ti-hi:#ECD2B4;--ti-mid:#CBA882;--ti-dark:#9C7858;--back-hi:#DFC2A2;--back:#C8A583;--back-lo:#A9835F;--key:#B8906C;--logo:rgba(84,58,38,.4)}
+
+/* 屏幕与极窄边框 */
+.bezel{position:absolute;inset:3px;border-radius:53px;background:#08090B;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.display{position:absolute;inset:5px;border-radius:48px;overflow:hidden;background:#F2EFE8;isolation:isolate}
+.display::after{content:"";position:absolute;inset:0;z-index:80;pointer-events:none;border-radius:48px;background:linear-gradient(118deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 26%,rgba(255,255,255,0) 72%,rgba(255,255,255,.06) 100%)}
+
+/* 侧键 */
+.key{position:absolute;width:3.5px;background:linear-gradient(90deg,var(--ti-dark),var(--key) 45%,var(--ti-hi));border-radius:2px;box-shadow:-1px 0 2px rgba(0,0,0,.35);transition:filter 120ms,transform 120ms;z-index:4}
+.key:active,.key.pressed{filter:brightness(1.35);transform:scaleX(1.5)}
+.key.left{left:-3px}
+.key.right{right:-3px;background:linear-gradient(270deg,var(--ti-dark),var(--key) 45%,var(--ti-hi));box-shadow:1px 0 2px rgba(0,0,0,.35)}
+.k-action{top:164px;height:32px}
+.k-volup{top:228px;height:60px}
+.k-voldn{top:300px;height:60px}
+.k-power{top:238px;height:96px}
+.k-cam{top:356px;height:30px;border-radius:3px;outline:1px solid rgba(0,0,0,.18);outline-offset:2px}
+.k-cam::after{content:"";position:absolute;left:-2px;top:11px;width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.28)}
+
+/* 状态栏 */
+.status-zone{position:absolute;top:0;left:0;right:0;height:54px;z-index:20;background:#F2EFE8;display:flex;align-items:flex-start;justify-content:space-between;padding:15px 31px 0;color:var(--ink);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em;pointer-events:none}
+.status-zone .si{display:flex;align-items:center;gap:6px}
+.status-zone svg{display:block}
+
+/* 灵动岛 */
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:124px;height:36px;border-radius:20px;background:#050506;z-index:40;color:#F6F4EE;overflow:hidden;transition:width 420ms var(--ease),height 420ms var(--ease),border-radius 420ms var(--ease),box-shadow 420ms;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.island:hover{box-shadow:0 1px 3px rgba(0,0,0,.4),0 0 0 2px rgba(155,44,36,.35)}
+.island.expanded{width:330px;height:92px;border-radius:28px}
+.isl-min{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:13px;transition:opacity 200ms}
+.isl-min::after{content:"";width:10px;height:10px;border-radius:50%;background:#10131A;box-shadow:inset 0 0 0 2px #20293A,0 0 0 1px rgba(255,255,255,.06)}
+.island.expanded .isl-min{opacity:0;pointer-events:none}
+.isl-exp{position:absolute;inset:0;display:flex;align-items:center;gap:13px;padding:12px 16px;opacity:0;transform:translateY(8px);transition:opacity 260ms 110ms,transform 260ms 110ms;pointer-events:none}
+.island.expanded .isl-exp{opacity:1;transform:none;pointer-events:auto}
+.isl-seal{width:44px;height:44px;flex:0 0 44px;border-radius:10px;background:#9B2C24;display:grid;place-items:center;font-family:var(--serif);font-size:13px;line-height:1.15;text-align:center;letter-spacing:.04em}
+.isl-txt{min-width:0;flex:1}
+.isl-txt b{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.isl-txt span{display:block;font-size:10.5px;opacity:.6;margin-top:3px}
+.wave{display:flex;align-items:center;gap:2.5px;height:26px}
+.wave i{display:block;width:2.5px;border-radius:2px;background:var(--tint-2);animation:wv 900ms ease-in-out infinite alternate}
+.wave i:nth-child(1){height:8px;animation-delay:0ms}.wave i:nth-child(2){height:18px;animation-delay:120ms}.wave i:nth-child(3){height:12px;animation-delay:240ms}.wave i:nth-child(4){height:23px;animation-delay:80ms}.wave i:nth-child(5){height:10px;animation-delay:320ms}.wave i:nth-child(6){height:16px;animation-delay:180ms}
+@keyframes wv{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+
+/* App 屏幕 */
+.app-frame{position:absolute;top:54px;left:0;right:0;bottom:0;z-index:5;background:#F2EFE8}
+.app-frame iframe{display:block;width:100%;height:100%;border:0;background:#F2EFE8}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:136px;height:5px;border-radius:3px;background:#1C1B19;opacity:.88;z-index:60;pointer-events:none;transition:background 300ms}
+.device.locked .homebar{background:#fff;opacity:.95}
+
+/* 预览服务降级：内置可交互 App 界面 */
+.fallback{position:absolute;inset:0;z-index:6;background:#F2EFE8;color:#1C1B19;display:flex;flex-direction:column;font-family:var(--ui)}
+.fb-banner{background:#9B2C24;color:#FBF7EE;font-size:10.5px;line-height:1.55;padding:7px 13px;letter-spacing:.02em}
+.fb-banner b{font-weight:600}
+.fb-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 0 18px;scrollbar-width:none;overscroll-behavior:contain}
+.fb-scroll::-webkit-scrollbar{display:none}
+.fb-page{display:none;padding:4px 16px 0}
+.fb-page.on{display:block;animation:fbin 280ms var(--ease)}
+@keyframes fbin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fb-title{font-family:var(--serif);font-size:26px;font-weight:700;margin:12px 4px 4px;letter-spacing:.02em}
+.fb-sub{font-size:12.5px;color:#676159;margin:0 4px 18px;line-height:1.75}
+.fb-hero{position:relative;overflow:hidden;border-radius:14px;padding:20px 18px;color:#FBF7EE;background:linear-gradient(135deg,#A53229 0%,#7B211A 62%,#5E1A16 100%)}
+.fb-hero b{font-family:var(--serif);font-size:21px;line-height:1.5;display:block;position:relative;z-index:1}
+.fb-hero p{font-size:11.5px;line-height:1.85;opacity:.92;margin:11px 0 0;max-width:17em;position:relative;z-index:1}
+.fb-hero::after{content:"大明";position:absolute;right:-4px;bottom:-16px;font-family:var(--serif);font-size:70px;line-height:1;opacity:.13;writing-mode:vertical-rl;letter-spacing:.1em}
+.fb-stats{display:flex;gap:8px;margin:12px 0 20px}
+.fb-stat{flex:1;background:#FDFBF6;border:1px solid rgba(60,54,45,.13);border-radius:10px;padding:11px 4px;text-align:center}
+.fb-stat b{display:block;font-family:var(--serif);font-size:20px;color:#9B2C24;line-height:1.2}
+.fb-stat span{font-size:10px;color:#676159}
+.fb-label{font-size:11.5px;font-weight:600;color:#45413A;margin:0 0 8px 6px}
+.fb-list{background:#FDFBF6;border:1px solid rgba(60,54,45,.1);border-radius:12px;overflow:hidden;margin-bottom:20px}
+.fb-row{width:100%;display:flex;align-items:center;gap:11px;padding:11px 14px;min-height:52px;text-align:left;border-bottom:1px solid rgba(60,54,45,.1);font-size:13px;line-height:1.4;transition:background 140ms}
+.fb-row:last-child{border-bottom:0}
+.fb-row:hover,.fb-row:active{background:#F2ECE0}
+.fb-row .num{font-family:var(--serif);color:#9B2C24;font-size:15px;width:20px;flex:0 0 20px}
+.fb-row small{display:block;color:#676159;font-size:10.5px;margin-top:3px;line-height:1.5}
+.fb-row .chev{margin-left:auto;color:#A39B8D;font-size:14px;flex:0 0 auto}
+.fb-note{background:#F7F3EA;border-left:3px solid #9B2C24;border-radius:0 8px 8px 0;padding:11px 13px;font-family:var(--serif);font-size:12px;line-height:1.9;color:#45413A;margin:0 0 20px}
+.fb-year{font-family:var(--serif);font-size:52px;line-height:1;text-align:center;color:#9B2C24;margin:18px 0 4px;font-variant-numeric:tabular-nums}
+.fb-era{text-align:center;font-size:11px;color:#676159;letter-spacing:.16em;margin:0 0 20px}
+.fb-pres{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 20px}
+.fb-pres div{border:1px solid rgba(60,54,45,.14);border-radius:10px;padding:10px 12px;background:#FDFBF6}
+.fb-pres b{font-size:12px;display:block}
+.fb-pres span{font-size:10.5px;color:#676159;line-height:1.6;display:block;margin-top:4px}
+.fb-bar{margin:0 0 14px}
+.fb-bar .bl{display:flex;justify-content:space-between;font-size:11.5px;margin:0 0 6px}
+.fb-bar .bl b{font-weight:500}.fb-bar .bl span{color:#676159;font-variant-numeric:tabular-nums}
+.fb-track{height:7px;border-radius:4px;background:rgba(118,113,103,.16);overflow:hidden}
+.fb-fill{height:100%;border-radius:4px;transition:width 380ms var(--ease)}
+.fb-years{display:flex;gap:8px;margin:4px 0 20px}
+.fb-years button{flex:1;min-height:38px;border:1px solid rgba(60,54,45,.2);border-radius:9px;font-size:11.5px;background:#FDFBF6;font-variant-numeric:tabular-nums}
+.fb-years button.on{background:#9B2C24;border-color:#9B2C24;color:#FBF7EE;font-weight:600}
+.fb-person{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid rgba(60,54,45,.1)}
+.fb-person:last-child{border-bottom:0}
+.fb-seal{width:38px;height:38px;flex:0 0 38px;border-radius:9px;background:#F6E7E4;color:#9B2C24;display:grid;place-items:center;font-family:var(--serif);font-size:15px}
+.fb-person b{font-size:13px;display:block}
+.fb-person small{display:block;font-size:10.5px;color:#676159;margin-top:3px;line-height:1.5}
+.fb-person em{margin-left:auto;font-style:normal;font-size:10px;white-space:nowrap;padding:3px 7px;border-radius:5px;background:#F6E7E4;color:#9B2C24}
+.fb-person em.safe{background:#E6EFE9;color:#0F6E56}
+.fb-q{font-family:var(--serif);font-size:16px;line-height:1.8;margin:6px 4px 16px}
+.fb-opt{width:100%;display:block;text-align:left;border:1px solid rgba(60,54,45,.18);border-radius:10px;background:#FDFBF6;padding:12px 14px;margin-bottom:9px;font-size:12.5px;line-height:1.7;min-height:46px}
+.fb-opt:hover,.fb-opt.on{border-color:#9B2C24;background:#F6E7E4}
+.fb-opt.on::before{content:"✓ ";color:#9B2C24;font-weight:700}
+.fb-final{display:none;margin:12px 0 0;padding:16px;border-radius:12px;background:#26221D;color:#F7F3EA;font-family:var(--serif);font-size:13px;line-height:2}
+.fb-final.show{display:block;animation:fbin 320ms var(--ease)}
+.fb-tab{display:flex;border-top:1px solid rgba(60,54,45,.14);background:rgba(253,251,246,.94);backdrop-filter:blur(14px);padding:6px 4px 16px;flex:0 0 auto}
+.fb-tab button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;color:#777168;padding:4px 0;min-height:44px}
+.fb-tab button.on{color:#9B2C24;font-weight:600}
+.fb-tab svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* 锁屏 */
+.lockscreen{position:absolute;inset:0;z-index:30;background:radial-gradient(ellipse at 50% 18%,#B03F30 0%,#8E2A21 45%,#5E1A16 100%);color:#FBF7EE;display:flex;flex-direction:column;align-items:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 520ms var(--ease),visibility 520ms}
+.lockscreen::before{content:"";position:absolute;inset:0;opacity:.12;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");pointer-events:none}
+.device.locked .lockscreen{opacity:1;visibility:visible;pointer-events:auto}
+.lock-status{position:relative;width:100%;height:54px;display:flex;align-items:flex-start;justify-content:space-between;padding:15px 31px 0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.lock-status .si{display:flex;gap:6px;align-items:center}
+.lock-clock{position:relative;text-align:center;margin-top:44px}
+.lock-clock .lt{font-size:78px;font-weight:200;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums}
+.lock-clock .ld{font-size:14px;letter-spacing:.12em;margin-top:8px;opacity:.9}
+.lock-note{position:relative;width:calc(100% - 48px);margin:38px 24px 0;padding:13px 14px;border-radius:16px;background:rgba(255,255,255,.16);backdrop-filter:blur(14px);display:flex;gap:11px;align-items:flex-start;text-align:left}
+.lock-note .ni{width:34px;height:34px;flex:0 0 34px;border-radius:9px;background:#F6E7E4;color:#9B2C24;display:grid;place-items:center;font-family:var(--serif);font-size:14px;font-weight:700}
+.lock-note b{display:block;font-size:12px;font-weight:600;letter-spacing:.05em}
+.lock-note p{margin:5px 0 0;font-size:11.5px;line-height:1.7;opacity:.9}
+.lock-tools{position:relative;margin-top:auto;margin-bottom:52px;width:calc(100% - 76px);display:flex;justify-content:space-between}
+.lock-tool{width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.28);backdrop-filter:blur(8px);display:grid;place-items:center;transition:background 160ms,transform 160ms}
+.lock-tool:hover{background:rgba(0,0,0,.42);transform:scale(1.06)}
+.lock-swipe{position:absolute;bottom:20px;left:0;right:0;text-align:center;font-size:11px;letter-spacing:.2em;opacity:.72;cursor:pointer;min-height:44px;line-height:44px}
+.lock-swipe span{display:inline-block;animation:sw 1.8s ease-in-out infinite}
+@keyframes sw{0%,100%{transform:translateY(0);opacity:.6}50%{transform:translateY(-5px);opacity:1}}
+
+/* 背面 */
+.back-glass{position:absolute;inset:4px;border-radius:52px;border:1px solid rgba(255,255,255,.2)}
+.cam-module{position:absolute;top:26px;left:26px;width:134px;height:134px;border-radius:40px;background:linear-gradient(150deg,rgba(255,255,255,.28),rgba(0,0,0,.16));box-shadow:inset 0 1px 1px rgba(255,255,255,.5),0 3px 12px rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.22)}
+.lens{position:absolute;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#4A5566 0%,#151B24 42%,#05070A 72%);box-shadow:0 0 0 3px rgba(190,184,172,.55),0 0 0 5px rgba(40,36,30,.45),inset 0 0 8px rgba(0,0,0,.9);display:grid;place-items:center}
+.lens::before{content:"";width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#2B3C52,#080C12 70%);box-shadow:inset 0 0 0 1px rgba(120,150,180,.3)}
+.lens::after{content:"";position:absolute;top:7px;left:11px;width:10px;height:6px;border-radius:50%;background:rgba(220,235,255,.35);filter:blur(2px)}
+.l1{top:14px;left:14px}.l2{top:72px;left:14px}.l3{top:72px;left:72px}
+.flash{position:absolute;top:26px;left:92px;width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#FFF8E2,#C9B387);box-shadow:0 0 0 3px rgba(210,200,180,.4)}
+.lidar{position:absolute;top:52px;left:94px;width:13px;height:13px;border-radius:50%;background:#14161A;box-shadow:0 0 0 2px rgba(200,192,178,.45)}
+.back-logo{position:absolute;top:43%;left:50%;transform:translate(-50%,-50%);width:56px;height:66px;color:var(--logo)}
+.back-logo svg{width:100%;height:100%;fill:currentColor}
+.back-word{position:absolute;bottom:56px;left:0;right:0;text-align:center;font-size:9px;letter-spacing:.32em;color:var(--logo);opacity:.85}
+.back-finish{position:absolute;bottom:80px;left:0;right:0;text-align:center;font-family:var(--serif);font-size:12px;letter-spacing:.2em;color:var(--logo)}
+
+/* 舞台脚注 */
+.stage-cap{position:relative;z-index:2;font-size:11px;letter-spacing:.14em;color:var(--ink-3);text-align:center;max-width:520px;line-height:1.9;padding:0 20px}
+.stage-cap b{color:var(--ink-2);font-weight:600}
+.legend{position:absolute;right:20px;bottom:18px;z-index:2;display:flex;flex-direction:column;gap:7px;text-align:right;font-size:10.5px;color:var(--ink-3)}
+.legend div{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.legend em{font-style:normal;color:var(--ink-2);font-weight:600}
+
+/* 全屏专注 */
+.exit-focus{position:fixed;right:20px;top:18px;z-index:90;padding:10px 15px;border:1px solid var(--line-2);background:rgba(250,247,240,.92);font-size:12px;display:none}
+body.focus .topbar,body.focus .panel,body.focus .stage-cap,body.focus .legend,body.focus .stage-mark{display:none}
+body.focus .layout{display:block;padding:0;min-height:100vh}
+body.focus .stage{height:100vh;min-height:100vh;border:0}
+body.focus .exit-focus{display:block}
+
+/* 提示 */
+.toast{position:fixed;left:50%;bottom:32px;transform:translate(-50%,14px);z-index:120;padding:11px 18px;background:#26221D;color:#F7F3EA;font-size:12px;letter-spacing:.04em;border-radius:4px;box-shadow:0 8px 26px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity 260ms,transform 260ms;max-width:min(90vw,520px);text-align:center;line-height:1.6}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:1000px){
+  .layout{grid-template-columns:1fr;gap:24px}
+  .panel{max-width:none}
+  .stage{min-height:760px}
+  .legend{position:static;text-align:center;align-items:center;margin-bottom:12px}
+  .legend div{justify-content:center}
+}
+@media(max-width:620px){
+  .topbar{height:auto;padding:12px 16px;flex-wrap:wrap;gap:8px}
+  .brand span{display:none}
+  .topnav{margin-left:0;width:100%}
+  .topnav a{padding:6px 8px;font-size:11px}
+  .layout{padding:18px 14px}
+  .stage{min-height:600px}
+  .stage-mark{display:none}
+  h1{font-size:26px}
+  .actions{grid-template-columns:1fr 1fr}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:1ms!important}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><b>大明王朝</b><span>iPHONE 16 PRO · 交互演示</span></div>
+  <nav class="topnav" aria-label="项目导航">
+    <a class="now" href="./index.html">16 Pro 演示</a>
+    <a href="../大明王朝iOS/index.html">iOS 原型</a>
+    <a href="../大明王朝全景/index.html">全景时序</a>
+    <a href="../大明王朝demo/index.html">网页版</a>
+  </nav>
+</header>
+
+<main class="layout">
+  <aside class="panel">
+    <p class="eyebrow">DEMO UNIT · 2024</p>
+    <h1>把一部王朝，<br>装进这台机器里。</h1>
+    <p class="lede">屏幕内运行的是完整的《大明王朝》App 原型——卷首、时序、人物、典籍、甲申抉择都可以点。机身是纯 CSS 绘制的 <b>iPhone 16 Pro</b>：钛金属中框、极窄边框、灵动岛、操作按钮与相机控制键，背面三摄可翻转查看。</p>
+
+    <section class="sec">
+      <h2>机身配色 · 四款钛金属</h2>
+      <div class="finishes" role="group" aria-label="机身配色">
+        <button class="fin" type="button" data-f="black" aria-pressed="false"><i></i><span>黑色钛金属</span></button>
+        <button class="fin" type="button" data-f="white" aria-pressed="false"><i></i><span>白色钛金属</span></button>
+        <button class="fin" type="button" data-f="natural" aria-pressed="false"><i></i><span>原色钛金属</span></button>
+        <button class="fin on" type="button" data-f="desert" aria-pressed="true"><i></i><span>沙漠色钛金属</span></button>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>技术规格 · Apple 官方数据</h2>
+      <table class="spec">
+        <tr><th>推出年份</th><td>2024 年 · A18 Pro 芯片</td></tr>
+        <tr><th>显示屏</th><td>6.3″ Super Retina XDR OLED<br><b>2622 × 1206</b> 像素 · 460 ppi</td></tr>
+        <tr><th>刷新率</th><td>ProMotion 最高 120Hz · 全天候显示</td></tr>
+        <tr><th>机身</th><td>149.6 × 71.5 × 8.25 mm · <b>199 g</b></td></tr>
+        <tr><th>交互</th><td>灵动岛 · 操作按钮 · 相机控制</td></tr>
+        <tr><th>相机</th><td>48MP 融合式 + 48MP 超广角 + 12MP 5× 长焦</td></tr>
+        <tr><th>本演示</th><td>按 <b>402 × 874 pt</b> 逻辑视口布局；机身与侧键均为 CSS 绘制，无图片资源</td></tr>
+      </table>
+    </section>
+
+    <section class="sec">
+      <h2>演示操作</h2>
+      <div class="actions">
+        <button class="abtn primary" type="button" id="btnFlip">翻到背面 ⟲</button>
+        <button class="abtn" type="button" id="btnLock">锁屏 / 亮屏</button>
+        <button class="abtn" type="button" id="btnIsland">展开灵动岛</button>
+        <button class="abtn" type="button" id="btnBoot">重播开机</button>
+        <button class="abtn" type="button" id="btnFocus">全屏专注预览</button>
+        <a class="abtn" id="btnOpen" href="../大明王朝iOS/index.html" target="_blank" rel="noopener" style="display:flex;align-items:center">单独打开 App ↗</a>
+      </div>
+      <p class="hint">也可以直接点机身上的侧键：电源键锁屏、操作按钮切换专注、相机控制键轻按。按 <kbd>Esc</kbd> 退出全屏专注。</p>
+    </section>
+
+    <section class="sec">
+      <h2>快速导览 · 屏幕内跳转</h2>
+      <div class="tour">
+        <button type="button" data-tour="">卷首</button>
+        <button type="button" data-tour="?view=search&id=all">全库检索</button>
+        <button type="button" data-tour="?view=index&id=emperors">帝王世系</button>
+        <a href="../大明王朝全景/index.html" target="_blank" rel="noopener">全景时序 ↗</a>
+        <a href="../大明王朝画像录/index.html" target="_blank" rel="noopener">画像录 ↗</a>
+      </div>
+    </section>
+
+    <p class="hint">屏幕内是 <b>真实可交互的原型</b>，不是截图：Tab 切换、页面推入、底部卡片、人物自传与时间轴都能操作。若以 <code>file:</code> 打开时屏幕空白，点「单独打开 App」即可。</p>
+  </aside>
+
+  <section class="stage" aria-label="iPhone 16 Pro 设备演示">
+    <p class="stage-mark">TITANIUM · DEMO UNIT</p>
+    <div class="floor" id="floor"></div>
+    <div class="slot" id="slot">
+      <div class="device" id="device" data-finish="desert">
+        <div class="phone" id="phone">
+
+          <!-- 正面 -->
+          <div class="face front">
+            <span class="key left k-action" id="keyAction" role="button" tabindex="0" aria-label="操作按钮" title="操作按钮"></span>
+            <span class="key left k-volup" id="keyVolUp" role="button" tabindex="0" aria-label="音量加" title="音量加"></span>
+            <span class="key left k-voldn" id="keyVolDn" role="button" tabindex="0" aria-label="音量减" title="音量减"></span>
+            <span class="key right k-power" id="keyPower" role="button" tabindex="0" aria-label="电源键" title="电源键"></span>
+            <span class="key right k-cam" id="keyCam" role="button" tabindex="0" aria-label="相机控制" title="相机控制"></span>
+
+            <div class="bezel">
+              <div class="display" id="display">
+
+                <div class="status-zone" aria-hidden="true">
+                  <span>9:41</span>
+                  <div class="si">
+                    <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/></svg>
+                    <svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 4.2a10 10 0 0 1 14 0M3.4 6.8a6.4 6.4 0 0 1 9.2 0M6 9.3a2.6 2.6 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11" r="1" fill="currentColor"/></svg>
+                    <svg width="26" height="13" viewBox="0 0 26 13"><rect x=".6" y=".6" width="21" height="11.8" rx="3" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/><rect x="2.2" y="2.2" width="16" height="8.6" rx="1.6" fill="currentColor"/><path d="M23.2 4.4v4.2a2.4 2.4 0 0 0 0-4.2Z" fill="currentColor" opacity=".5"/></svg>
+                  </div>
+                </div>
+
+                <div class="app-frame">
+                  <iframe id="appFrame" src="../大明王朝iOS/index.html" title="大明王朝 App 交互原型" loading="eager" referrerpolicy="no-referrer"></iframe>
+
+                  <div class="fallback" id="fallback" hidden>
+                    <div class="fb-banner"><b>预览模式</b> · 当前预览服务未挂载完整 App 数据，屏幕内为内置演示界面。点左上「单独打开 App」可运行完整原型。</div>
+                    <div class="fb-scroll" id="fbScroll">
+
+                      <div class="fb-page on" data-fp="home">
+                        <p class="fb-title">卷首</p>
+                        <p class="fb-sub">按日期轮换的史鉴，与五幕长卷的入口。</p>
+                        <div class="fb-hero"><b>不是百科全书，<br>是一部可以走进去的王朝。</b><p>每幕以危机开场，以代价收尾。沿着时间轴，你会同时踩在三股绳上。</p></div>
+                        <div class="fb-stats">
+                          <div class="fb-stat"><b>276</b><span>年 · 1368—1644</span></div>
+                          <div class="fb-stat"><b>16</b><span>位帝王</span></div>
+                          <div class="fb-stat"><b>3</b><span>条压力线</span></div>
+                        </div>
+                        <p class="fb-label">今日史鉴</p>
+                        <div class="fb-note">1449 年，土木堡。边患、财政、党争三线同时爆雷：也先南下、京营粮饷糜烂、王振以司礼监压过内阁。一次亲征，把三个问题一起推到台前。</div>
+                        <p class="fb-label">展卷 · 五幕长卷</p>
+                        <div class="fb-list">
+                          <button class="fb-row" type="button" data-ft="timeline"><span class="num">一</span><span>开国 · 靖难<small>1368—1424　废相、分封、靖难</small></span><span class="chev">›</span></button>
+                          <button class="fb-row" type="button" data-ft="timeline"><span class="num">二</span><span>仁宣之治<small>1425—1449　三杨辅政、王振入宫</small></span><span class="chev">›</span></button>
+                          <button class="fb-row" type="button" data-ft="timeline"><span class="num">三</span><span>土木之变<small>1449—1457　北京保卫战、夺门</small></span><span class="chev">›</span></button>
+                          <button class="fb-row" type="button" data-ft="timeline"><span class="num">四</span><span>变法图强<small>1450—1582　倭患、开关、一条鞭法</small></span><span class="chev">›</span></button>
+                          <button class="fb-row" type="button" data-ft="timeline"><span class="num">五</span><span>党争 · 亡国<small>1583—1644　辽饷、东林、甲申</small></span><span class="chev">›</span></button>
+                        </div>
+                        <p class="fb-label">三线速览</p>
+                        <div class="fb-pres">
+                          <div><b style="color:#0F6E56">边患线</b><span>北元 → 瓦剌 → 俺答与倭 → 后金</span></div>
+                          <div><b style="color:#A9761B">财政线</b><span>军屯 → 宝钞 → 白银 → 加派</span></div>
+                          <div><b style="color:#9B2C24">党争线</b><span>内阁 → 司礼监 → 厂卫 → 东林</span></div>
+                        </div>
+                      </div>
+
+                      <div class="fb-page" data-fp="timeline">
+                        <p class="fb-title">时序</p>
+                        <p class="fb-sub">切换年份，看三条压力线此消彼长。</p>
+                        <div class="fb-year" id="fbYear">1449</div>
+                        <p class="fb-era" id="fbEra">正统十四年 · 第三幕 土木之变</p>
+                        <div class="fb-years">
+                          <button type="button" data-fby="1368">1368</button>
+                          <button type="button" class="on" data-fby="1449">1449</button>
+                          <button type="button" data-fby="1644">1644</button>
+                        </div>
+                        <p class="fb-label">三线压力 · 叙事阅读辅助</p>
+                        <div class="fb-bar"><div class="bl"><b>边患线</b><span id="fbV1">92%</span></div><div class="fb-track"><div class="fb-fill" id="fbB1" style="width:92%;background:#0F6E56"></div></div></div>
+                        <div class="fb-bar"><div class="bl"><b>党争线</b><span id="fbV2">74%</span></div><div class="fb-track"><div class="fb-fill" id="fbB2" style="width:74%;background:#9B2C24"></div></div></div>
+                        <div class="fb-bar"><div class="bl"><b>财政线</b><span id="fbV3">68%</span></div><div class="fb-track"><div class="fb-fill" id="fbB3" style="width:68%;background:#A9761B"></div></div></div>
+                        <p class="fb-label" style="margin-top:20px">交错节点 · 同一时刻，三个战场</p>
+                        <div class="fb-list">
+                          <button class="fb-row" type="button"><span class="num">01</span><span>也先的帐前<small>瓦剌要的是通关互市，不是北京城</small></span><span class="chev">›</span></button>
+                          <button class="fb-row" type="button"><span class="num">02</span><span>王振的车驾<small>司礼监压过内阁，亲征成了唯一选项</small></span><span class="chev">›</span></button>
+                          <button class="fb-row" type="button"><span class="num">03</span><span>京营的粮册<small>军屯崩坏，二十万大军缺粮三日</small></span><span class="chev">›</span></button>
+                        </div>
+                      </div>
+
+                      <div class="fb-page" data-fp="people">
+                        <p class="fb-title">人物</p>
+                        <p class="fb-sub">战功 × 结局，以及皇帝为什么用他。</p>
+                        <p class="fb-label">名录 · 选录</p>
+                        <div class="fb-list">
+                          <div class="fb-person"><div class="fb-seal">徐</div><div><b>徐达</b><small>北伐克大都、捕鱼儿海 · 善终</small></div><em class="safe">善终</em></div>
+                          <div class="fb-person"><div class="fb-seal">于</div><div><b>于谦</b><small>北京保卫战 · 夺门之后冤死</small></div><em>冤死</em></div>
+                          <div class="fb-person"><div class="fb-seal">魏</div><div><b>魏忠贤</b><small>司礼监秉笔、东厂 · 投缳</small></div><em>投缳</em></div>
+                          <div class="fb-person"><div class="fb-seal">张</div><div><b>张居正</b><small>一条鞭法续命 · 身后抄家</small></div><em>抄家</em></div>
+                        </div>
+                        <div class="fb-note" style="margin-top:20px">翻卡片会发现一个规律：大明的名将不是败给敌人，就是败给自己人；改革能臣死后被清算，改革成果随之瓦解。</div>
+                        <p class="fb-label">完整名录</p>
+                        <div class="fb-list">
+                          <button class="fb-row" type="button"><span class="num">将</span><span>名将录 12 人<small>战功 × 结局双维卡片</small></span><span class="chev">›</span></button>
+                          <button class="fb-row" type="button"><span class="num">奸</span><span>奸臣 · 权阉录 9 人<small>每条必附「皇帝视角」</small></span><span class="chev">›</span></button>
+                          <button class="fb-row" type="button"><span class="num">能</span><span>能臣录 10 人<small>与奸臣录对照着翻</small></span><span class="chev">›</span></button>
+                        </div>
+                      </div>
+
+                      <div class="fb-page" data-fp="choice">
+                        <p class="fb-title">甲申</p>
+                        <p class="fb-sub">1644 年三月十八夜，替崇祯选一次。</p>
+                        <div class="fb-hero" style="padding:17px"><b style="font-size:18px">煤山之上，无人来救。</b><p>这一夜之前，还有四次机会。每一次都有人劝过他。</p></div>
+                        <p class="fb-q" style="margin-top:20px">关宁铁骑尚在关外。调吴三桂入卫京师，还是留他守山海关？</p>
+                        <button class="fb-opt" type="button" data-ans="调吴三桂入卫，弃山海关">调吴三桂入卫，弃山海关</button>
+                        <button class="fb-opt" type="button" data-ans="不调，守关优先">不调，守关优先</button>
+                        <div class="fb-final" id="fbFinal"></div>
+                      </div>
+
+                    </div>
+                    <div class="fb-tab">
+                      <button class="on" type="button" data-ft="home"><svg viewBox="0 0 24 24"><path d="M4 5.5c2.7-1 5.4-.6 8 1.2v13c-2.6-1.8-5.3-2.2-8-1.2zM20 5.5c-2.7-1-5.4-.6-8 1.2v13c2.6-1.8 5.3-2.2 8-1.2z"/></svg>卷首</button>
+                      <button type="button" data-ft="timeline"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l3.6 2.2"/></svg>时序</button>
+                      <button type="button" data-ft="people"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c.6-3.8 3.5-6 7.5-6s6.9 2.2 7.5 6"/></svg>人物</button>
+                      <button type="button" data-ft="choice"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8M12 8v8"/></svg>甲申</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="island" id="island" role="button" tabindex="0" aria-label="灵动岛，点击展开" aria-expanded="false">
+                  <div class="isl-min"></div>
+                  <div class="isl-exp">
+                    <div class="isl-seal">大明<br>之印</div>
+                    <div class="isl-txt"><b>松风入卷 · 正在播放</b><span>大明王朝 · 背景古琴（Web Audio 实时合成）</span></div>
+                    <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                  </div>
+                </div>
+
+                <div class="lockscreen" id="lockscreen">
+                  <div class="lock-status" aria-hidden="true">
+                    <span>9:41</span>
+                    <div class="si">
+                      <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/></svg>
+                      <svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 4.2a10 10 0 0 1 14 0M3.4 6.8a6.4 6.4 0 0 1 9.2 0M6 9.3a2.6 2.6 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11" r="1" fill="currentColor"/></svg>
+                      <svg width="26" height="13" viewBox="0 0 26 13"><rect x=".6" y=".6" width="21" height="11.8" rx="3" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/><rect x="2.2" y="2.2" width="16" height="8.6" rx="1.6" fill="currentColor"/><path d="M23.2 4.4v4.2a2.4 2.4 0 0 0 0-4.2Z" fill="currentColor" opacity=".5"/></svg>
+                    </div>
+                  </div>
+                  <div class="lock-clock"><div class="lt">9:41</div><div class="ld" id="lockDate">11月18日 星期三</div></div>
+                  <div class="lock-note">
+                    <div class="ni">史</div>
+                    <div><b>今日史鉴 · 大明王朝</b><p>1368 年，应天称帝。此后二百七十六年，每一次应对都在替下一次危机埋下代价。</p></div>
+                  </div>
+                  <div class="lock-tools">
+                    <button class="lock-tool" type="button" id="lockFlash" aria-label="手电筒">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3h8v4l2 3v3H6v-3l2-3V3Z"/><path d="M9 17h6M10 20h4" stroke-linecap="round"/></svg>
+                    </button>
+                    <button class="lock-tool" type="button" id="lockCamera" aria-label="相机">
+                      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M8 6l1.5-2h5L16 6"/><circle cx="12" cy="13" r="3.4"/></svg>
+                    </button>
+                  </div>
+                  <button class="lock-swipe" type="button" id="unlockBtn"><span>↑ 上滑解锁</span></button>
+                </div>
+
+                <div class="homebar" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 背面 -->
+          <div class="face back">
+            <div class="back-glass"></div>
+            <div class="cam-module">
+              <div class="lens l1"></div><div class="lens l2"></div><div class="lens l3"></div>
+              <div class="flash"></div><div class="lidar"></div>
+            </div>
+            <div class="back-logo" aria-hidden="true">
+              <svg viewBox="0 0 24 28"><path d="M17.2 14.8c0-3 2.4-4.4 2.5-4.5-1.4-2-3.5-2.3-4.2-2.3-1.8-.2-3.5 1-4.4 1-.9 0-2.3-1-3.8-1-2 0-3.8 1.1-4.8 2.9-2 3.5-.5 8.7 1.5 11.5 1 1.4 2.1 3 3.6 2.9 1.4-.1 2-.9 3.7-.9s2.2.9 3.7.9c1.5 0 2.5-1.4 3.5-2.8 1.1-1.6 1.6-3.2 1.6-3.3-.1 0-3.1-1.2-3.1-4.4ZM14.4 5.9c.8-1 1.3-2.3 1.2-3.7-1.2 0-2.6.8-3.4 1.8-.7.9-1.4 2.2-1.2 3.5 1.3.1 2.6-.7 3.4-1.6Z"/></svg>
+            </div>
+            <div class="back-finish" id="backFinish">沙漠色钛金属</div>
+            <div class="back-word">DEMO UNIT · 大明王朝</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <p class="stage-cap">机身按 <b>402 × 874 pt</b> 逻辑视口等比缩放 · 边框采用 iPhone 16 Pro 的极窄边框结构（BRS）观感 · 屏幕内为完整可交互 App</p>
+    <div class="legend" aria-hidden="true">
+      <div><em>左</em> 操作按钮 / 音量 ±</div>
+      <div><em>右</em> 电源键 / 相机控制</div>
+      <div><em>上</em> 灵动岛 · 点按展开</div>
+    </div>
+  </section>
+</main>
+
+<button class="exit-focus" type="button" id="exitFocus">退出全屏预览 ✕</button>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const device = $('device'), phone = $('phone'), slot = $('slot'), frame = $('appFrame');
+const BASE = '../大明王朝iOS/index.html';
+const FINISH = {black:'黑色钛金属',white:'白色钛金属',natural:'原色钛金属',desert:'沙漠色钛金属'};
+let toastTimer = null, flipped = false, locked = false, islandOpen = false, focusMode = false, muted = false;
+
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+/* 自适应缩放：设备逻辑尺寸 402 × 874 */
+function fit(){
+  const stage = document.querySelector('.stage');
+  const availH = Math.max(420, stage.clientHeight - (window.innerWidth < 1000 ? 96 : 118));
+  const availW = Math.max(260, stage.clientWidth - 56);
+  const s = Math.max(.34, Math.min(1, availH/874, availW/402));
+  document.documentElement.style.setProperty('--s', s.toFixed(4));
+  slot.style.width = (402*s) + 'px';
+  slot.style.height = (874*s) + 'px';
+  $('floor').style.top = 'calc(50% + ' + Math.round(437*s) + 'px)';
+  $('floor').style.width = Math.round(330*s) + 'px';
+}
+window.addEventListener('resize', fit);
+fit();
+
+/* 日期 */
+(function(){
+  const d = new Date();
+  const w = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][d.getDay()];
+  $('lockDate').textContent = (d.getMonth()+1) + '月' + d.getDate() + '日 ' + w;
+})();
+
+/* 配色 */
+function setFinish(name){
+  if(!FINISH[name]) return;
+  device.dataset.finish = name;
+  $('backFinish').textContent = FINISH[name];
+  document.querySelectorAll('.fin').forEach(b=>{
+    const on = b.dataset.f === name;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  toast('机身配色 · ' + FINISH[name]);
+}
+document.querySelectorAll('.fin').forEach(b=>{
+  b.addEventListener('click', ()=>setFinish(b.dataset.f));
+});
+
+/* 翻转 */
+function flip(force){
+  flipped = force === undefined ? !flipped : !!force;
+  device.classList.toggle('flipped', flipped);
+  $('btnFlip').textContent = flipped ? '翻回正面 ⟲' : '翻到背面 ⟲';
+  if(flipped) toast('背面 · Pro 相机系统（48MP 融合式 / 48MP 超广角 / 12MP 5× 长焦）');
+}
+$('btnFlip').addEventListener('click', ()=>flip());
+
+/* 锁屏 */
+function setLock(v){
+  locked = v;
+  device.classList.toggle('locked', v);
+  $('btnLock').textContent = v ? '亮屏解锁' : '锁屏 / 亮屏';
+  if(v) toast('电源键 · 已锁屏，点「上滑解锁」回到 App');
+}
+$('btnLock').addEventListener('click', ()=>setLock(!locked));
+$('unlockBtn').addEventListener('click', ()=>setLock(false));
+$('keyPower').addEventListener('click', ()=>setLock(!locked));
+$('lockFlash').addEventListener('click', ()=>toast('手电筒 · 演示机未接入闪光灯'));
+$('lockCamera').addEventListener('click', ()=>{ setLock(false); flip(true); toast('相机控制演示 · 已翻到背面查看三摄模组'); });
+
+/* 灵动岛 */
+function setIsland(v){
+  islandOpen = v;
+  $('island').classList.toggle('expanded', v);
+  $('island').setAttribute('aria-expanded', String(v));
+  $('btnIsland').textContent = v ? '收起灵动岛' : '展开灵动岛';
+}
+$('island').addEventListener('click', ()=>setIsland(!islandOpen));
+$('island').addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); setIsland(!islandOpen); } });
+$('btnIsland').addEventListener('click', ()=>setIsland(!islandOpen));
+
+/* 侧键 */
+function pressKey(el, msg){
+  el.classList.add('pressed');
+  setTimeout(()=>el.classList.remove('pressed'), 180);
+  toast(msg);
+}
+$('keyAction').addEventListener('click', ()=>{
+  muted = !muted;
+  pressKey($('keyAction'), muted ? '操作按钮 · 已切换为静音（演示映射）' : '操作按钮 · 已恢复响铃（演示映射）');
+});
+$('keyVolUp').addEventListener('click', ()=>pressKey($('keyVolUp'), '音量加 · 屏幕内朗读与配乐由 App 自己控制'));
+$('keyVolDn').addEventListener('click', ()=>pressKey($('keyVolDn'), '音量减 · 屏幕内朗读与配乐由 App 自己控制'));
+$('keyCam').addEventListener('click', ()=>pressKey($('keyCam'), '相机控制 · 轻按对焦、滑动变焦；演示机未接入相机'));
+document.querySelectorAll('.key[role="button"]').forEach(k=>{
+  k.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); k.click(); } });
+});
+
+/* 单文件预览服务只挂载本页时，iframe 相对路径会 404 —— 自动切到内置演示界面 */
+let fallbackOn = false;
+function activateFallback(){
+  if(fallbackOn) return;
+  fallbackOn = true;
+  $('fallback').hidden = false;
+  frame.style.visibility = 'hidden';
+  toast('已切换到内置演示界面 · 完整原型请点「单独打开 App」');
+}
+function checkFrame(){
+  if(fallbackOn) return;
+  let ok = null;
+  try{
+    const d = frame.contentDocument;
+    if(!d || !d.body) ok = false;
+    else if(d.querySelector('#app') || d.querySelector('.tabbar') || d.getElementById('launch')) ok = true;
+    else ok = false;
+  }catch(e){ ok = null; } /* file: 跨源不可读，保留真实 App */
+  if(ok === false) activateFallback();
+}
+frame.addEventListener('load', ()=>setTimeout(checkFrame, 350));
+setTimeout(checkFrame, 3200);
+/* http 预览服务下主动探测目标是否存在（file: 协议跳过，避免误判） */
+if(location.protocol === 'http:' || location.protocol === 'https:'){
+  fetch(BASE, { method:'HEAD' }).then(r=>{ if(!r.ok) activateFallback(); }).catch(()=>{});
+}
+
+/* 内置演示界面交互 */
+function fbTab(name){
+  document.querySelectorAll('.fb-page').forEach(p=>p.classList.toggle('on', p.dataset.fp === name));
+  document.querySelectorAll('.fb-tab button').forEach(b=>b.classList.toggle('on', b.dataset.ft === name));
+  $('fbScroll').scrollTop = 0;
+}
+document.querySelectorAll('[data-ft]').forEach(b=>b.addEventListener('click',()=>fbTab(b.dataset.ft)));
+
+const FB_YEARS = {
+  '1368':{era:'洪武元年 · 第一幕 开国 · 靖难',v:[38,22,30],nodes:['应天称帝，北伐檄文先出','徐达克大都，元顺帝北走','分封诸王：边患线交给自家人的代价']},
+  '1449':{era:'正统十四年 · 第三幕 土木之变',v:[92,74,68],nodes:['也先的帐前：瓦剌要的是互市','王振的车驾：司礼监压过内阁','京营的粮册：军屯崩坏，缺粮三日']},
+  '1644':{era:'崇祯十七年 · 第五幕 甲申之变',v:[100,96,100],nodes:['辽饷加派：财政线先断','东林与阉党：朝堂无人可调','李自成入京：三线同断']}
+};
+document.querySelectorAll('[data-fby]').forEach(b=>b.addEventListener('click',()=>{
+  const y = b.dataset.fby, c = FB_YEARS[y];
+  document.querySelectorAll('[data-fby]').forEach(x=>x.classList.toggle('on', x===b));
+  $('fbYear').textContent = y;
+  $('fbEra').textContent = c.era;
+  c.v.forEach((n,i)=>{
+    $('fbV'+(i+1)).textContent = n+'%';
+    $('fbB'+(i+1)).style.width = n+'%';
+  });
+  const list = document.querySelector('[data-fp="timeline"] .fb-list');
+  list.innerHTML = c.nodes.map((t,i)=>'<button class="fb-row" type="button"><span class="num">'+String(i+1).padStart(2,'0')+'</span><span>'+t+'</span><span class="chev">›</span></button>').join('');
+}));
+document.querySelectorAll('[data-ans]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-ans]').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  const f = $('fbFinal');
+  f.textContent = b.dataset.ans.indexOf('不调') === 0
+    ? '山海关保住了，京师没有。吴三桂随后开关，明清易代的主战场从北京移到一片石。这是「应对」留下的代价。'
+    : '史实：崇祯十七年三月，廷议调吴三桂入卫久拖不决；待到决意，李自成已破居庸关。三月十九日，帝自缢于煤山，王承恩殉。吴三桂行至丰润，闻京师陷，回师山海关。';
+  f.classList.add('show');
+}));
+
+/* 开机重播 / 导览 */
+function loadApp(qs){
+  setLock(false);
+  if(fallbackOn){
+    fbTab(qs ? 'people' : 'home');
+    toast('预览模式 · 已切到内置演示界面；完整 App 请点「单独打开 App」');
+    return;
+  }
+  frame.src = BASE + (qs || '');
+  toast(qs ? '已跳转到对应视图 · 正在重播启动画面' : '正在重播启动画面');
+}
+$('btnBoot').addEventListener('click', ()=>loadApp(''));
+document.querySelectorAll('[data-tour]').forEach(b=>{
+  b.addEventListener('click', ()=>loadApp(b.dataset.tour));
+});
+
+/* 全屏专注 */
+function setFocus(v){
+  focusMode = v;
+  document.body.classList.toggle('focus', v);
+  setTimeout(fit, 30);
+  if(!v) toast('已退出全屏专注');
+}
+$('btnFocus').addEventListener('click', ()=>setFocus(true));
+$('exitFocus').addEventListener('click', ()=>setFocus(false));
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && focusMode) setFocus(false); });
+</script>
+</body>
+</html>
