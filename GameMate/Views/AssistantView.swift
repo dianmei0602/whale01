@@ -24,6 +24,8 @@ struct AssistantView: View {
     /// 流式输出时给滚动降温，避免每个 delta 都触发一次滚动动画
     @State private var lastStreamScrollAt = Date.distantPast
     @State private var scrollProxy: ScrollViewProxy?
+    /// 进入聊天或换会话时请求一次无条件定位，布局完成后再执行
+    @State private var latestScrollRequest = 0
     @State private var showClearConfirm = false
     @State private var sheet: AssistantSheet?
     @State private var speaker = SpeechSpeaker()
@@ -175,20 +177,40 @@ struct AssistantView: View {
                     }
                     // 不要在这里加全局点按手势：它会抢走文字长按拖选
                     .onChange(of: model.messages.count) { _, _ in
-                        // 新消息只有在用户本来就贴着底部，或自己刚发出去时才自动跳
-                        if isNearBottom || model.messages.last?.role == .user {
+                        let trigger: AssistantScrollTrigger = model.messages.last?.role == .user
+                            ? .userMessageAdded
+                            : .assistantMessageAdded
+                        if AssistantChatScrollPolicy.shouldPinToLatest(
+                            for: trigger,
+                            isNearBottom: isNearBottom
+                        ) {
                             scrollToBottom(proxy)
                         }
                     }
                     // 流式输出时如果用户已经往上翻，就别再把他拽回底部
                     .onChange(of: model.isThinking) { _, _ in
-                        if isNearBottom { scrollToBottom(proxy) }
+                        if AssistantChatScrollPolicy.shouldPinToLatest(
+                            for: .contentChanged,
+                            isNearBottom: isNearBottom
+                        ) {
+                            scrollToBottom(proxy)
+                        }
                     }
                     .onChange(of: model.toolNote) { _, _ in
-                        if isNearBottom { scrollToBottom(proxy) }
+                        if AssistantChatScrollPolicy.shouldPinToLatest(
+                            for: .contentChanged,
+                            isNearBottom: isNearBottom
+                        ) {
+                            scrollToBottom(proxy)
+                        }
                     }
                     .onChange(of: model.streamingText) { _, _ in
-                        guard isNearBottom else { return }
+                        guard AssistantChatScrollPolicy.shouldPinToLatest(
+                            for: .contentChanged,
+                            isNearBottom: isNearBottom
+                        ) else {
+                            return
+                        }
                         let now = Date()
                         guard now.timeIntervalSince(lastStreamScrollAt) > 0.15 else { return }
                         lastStreamScrollAt = now
@@ -196,21 +218,30 @@ struct AssistantView: View {
                         proxy.scrollTo("bottom", anchor: .bottom)
                     }
                     .onChange(of: model.activeConversationID) { _, _ in
-                        // 等列表换完再跳，否则可能跳到上一段对话的底部
-                        Task {
-                            try? await Task.sleep(nanoseconds: 80_000_000)
-                            jumpToBottom(proxy)
+                        guard AssistantChatScrollPolicy.shouldPinToLatest(
+                            for: .conversationChanged,
+                            isNearBottom: isNearBottom
+                        ) else {
+                            return
                         }
+                        requestLatestScroll()
+                    }
+                    .onChange(of: navigation.selectedTab) { _, tab in
+                        guard tab == .assistant else { return }
+                        requestLatestScroll()
                     }
                     .onChange(of: scenePhase) { _, phase in
                         // 回前台时只在本来就贴着底部的情况下跳，别把正在翻历史的用户拽走
                         if phase == .active, isNearBottom { jumpToBottom(proxy) }
                     }
+                    .onChange(of: latestScrollRequest) { _, _ in
+                        scheduleLatestScroll(proxy)
+                    }
                     .task {
                         scrollProxy = proxy
-                        // 等布局稳定再跳：恢复的对话第一次显示时容易停在最上面
-                        try? await Task.sleep(nanoseconds: 120_000_000)
-                        jumpToBottom(proxy)
+                        if navigation.selectedTab == .assistant {
+                            requestLatestScroll()
+                        }
                     }
                 }
             }
@@ -298,6 +329,10 @@ struct AssistantView: View {
                     ChatBackgroundSheet()
                 case .history:
                     ConversationListView(model: model)
+                        .onDisappear {
+                            // 历史列表切换会话后，等 Sheet 真正退场再定位新会话底部
+                            requestLatestScroll()
+                        }
                 case .capabilities:
                     CapabilitySheet { prompt in
                         send(prompt)
@@ -557,6 +592,23 @@ struct AssistantView: View {
         sendTask?.cancel()
         sendTask = nil
         speaker.stop()
+    }
+
+    private func requestLatestScroll() {
+        latestScrollRequest &+= 1
+    }
+
+    private func scheduleLatestScroll(_ proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            await Task.yield()
+            guard navigation.selectedTab == .assistant else { return }
+            jumpToBottom(proxy)
+
+            // TabView/Sheet 退场后还会再走一轮布局；第二次定位覆盖长列表首次只渲染部分行的情况
+            await Task.yield()
+            guard navigation.selectedTab == .assistant else { return }
+            jumpToBottom(proxy)
+        }
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
