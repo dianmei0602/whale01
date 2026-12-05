@@ -108,22 +108,24 @@ final class SettingsStore {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        let initialPlace: Place
         if let data = defaults.data(forKey: Keys.place),
            let decoded = try? JSONDecoder().decode(Place.self, from: data) {
             // 老版本默认给的是上海；坐标完全一致说明用户没选过，按未设置处理
             if decoded.latitude == Place.shanghai.latitude,
                decoded.longitude == Place.shanghai.longitude,
                decoded.name == Place.shanghai.name {
-                place = .empty
+                initialPlace = .empty
             } else {
-                place = decoded
+                initialPlace = decoded
             }
         } else {
-            place = .empty
+            initialPlace = .empty
         }
+        place = initialPlace
         if defaults.object(forKey: Keys.useLocation) == nil {
             // 首次安装没有手动城市时直接使用实时定位；老用户已有选择则原样保留
-            useCurrentLocation = !place.isSet
+            useCurrentLocation = !initialPlace.isSet
         } else {
             useCurrentLocation = defaults.bool(forKey: Keys.useLocation)
         }
