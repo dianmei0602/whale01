@@ -63,6 +63,14 @@ final class InteractionSemanticsTests: XCTestCase {
         XCTAssertNotNil(GMMotion.effective(GMMotion.standard, reduceMotion: false))
     }
 
+    // MARK: - 股票操作
+
+    func testStockAccessibilityLabelsStayStable() {
+        XCTAssertEqual(StockSemantics.voiceSearch, "语音搜索股票")
+        XCTAssertEqual(StockSemantics.removeWatch, "移出自选")
+        XCTAssertEqual(StockSemantics.addWatch, "加入自选")
+    }
+
     // MARK: - iOS 17 贴底判断
 
     func testNearBottomUsesThreshold() {
