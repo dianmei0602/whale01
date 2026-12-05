@@ -7,7 +7,7 @@
 - 长期远端：[dianmei0602/whale01](https://github.com/dianmei0602/whale01)
 - 当前开发分支：[refactor/view-splits](https://github.com/dianmei0602/whale01/tree/refactor/view-splits)
 - 完整交接记录：[docs/HANDOFF_2026-12-05.md](docs/HANDOFF_2026-12-05.md)
-- 当前测试 IPA：[GitHub 预发布页](https://github.com/dianmei0602/whale01/releases/tag/gamemate-refactor-2026-12-05)
+- 当前测试 IPA：[GitHub 预发布页](https://github.com/dianmei0602/whale01/releases/tag/gamemate-chat-scroll-2026-12-05)
 
 旧地址 `winbot001/GameMate` 仍作为历史远端保留，但当前账号没有写权限；后续开发以 `whale01/refactor/view-splits` 为准。
 
