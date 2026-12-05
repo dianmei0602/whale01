@@ -5,7 +5,8 @@ import XCTest
 final class AssistantTurnGateTests: XCTestCase {
     func testWaitersAcquireInFIFOOrder() async {
         let gate = AssistantTurnGate(maxWaiting: 2)
-        XCTAssertTrue(await gate.acquire())
+        let acquiredByTest = await gate.acquire()
+        XCTAssertTrue(acquiredByTest)
 
         var order: [Int] = []
         let first = Task { @MainActor in
@@ -35,18 +36,22 @@ final class AssistantTurnGateTests: XCTestCase {
 
     func testQueueRejectsWorkBeyondConfiguredLimit() async {
         let gate = AssistantTurnGate(maxWaiting: 2)
-        XCTAssertTrue(await gate.acquire())
+        let acquiredByTest = await gate.acquire()
+        XCTAssertTrue(acquiredByTest)
 
         let first = Task { @MainActor in await gate.acquire() }
         let second = Task { @MainActor in await gate.acquire() }
         await waitUntil { gate.waitingCount == 2 }
 
-        XCTAssertFalse(await gate.acquire())
+        let rejected = await gate.acquire()
+        XCTAssertFalse(rejected)
 
         gate.release()
-        XCTAssertTrue(await first.value)
+        let firstAcquired = await first.value
+        XCTAssertTrue(firstAcquired)
         gate.release()
-        XCTAssertTrue(await second.value)
+        let secondAcquired = await second.value
+        XCTAssertTrue(secondAcquired)
         gate.release()
     }
 
