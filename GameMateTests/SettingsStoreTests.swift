@@ -27,6 +27,13 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.assistantName, "小鲸")
     }
 
+    func testFirstRunUsesCurrentLocationWhenNoPlaceSaved() throws {
+        let settings = SettingsStore(defaults: try makeDefaults())
+
+        XCTAssertFalse(settings.place.isSet)
+        XCTAssertTrue(settings.useCurrentLocation)
+    }
+
     func testBindingPersistsWithoutExplicitSave() throws {
         let defaults = try makeDefaults()
         let settings = SettingsStore(defaults: defaults)
