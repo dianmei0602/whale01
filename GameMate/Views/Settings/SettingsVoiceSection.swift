@@ -83,7 +83,7 @@ struct SettingsIFlytekSection: View {
                 )
             }
         }
-        .alert("清除讯飞语音配置？", isPresented: ) {
+        .alert("清除讯飞语音配置？", isPresented: $confirmClearIFlytek) {
             Button("取消", role: .cancel) {}
             Button("清除", role: .destructive, action: clearIFlytek)
         } message: {
@@ -190,7 +190,7 @@ struct SettingsVolcanoSection: View {
             }
             .onAppear { loadVolcano() }
         }
-        .alert("清除火山实时语音配置？", isPresented: ) {
+        .alert("清除火山实时语音配置？", isPresented: $confirmClearVolcano) {
             Button("取消", role: .cancel) {}
             Button("清除", role: .destructive, action: clearVolcano)
         } message: {

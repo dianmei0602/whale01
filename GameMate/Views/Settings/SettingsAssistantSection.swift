@@ -143,7 +143,7 @@ struct SettingsAssistantSection: View {
             confirmAction?.title ?? "",
             isPresented: Binding(
                 get: { confirmAction != nil },
-                set: { if ! { confirmAction = nil } }
+                set: { if !$0 { confirmAction = nil } }
             ),
             presenting: confirmAction
         ) { action in
