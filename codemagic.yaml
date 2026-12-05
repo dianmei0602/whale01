@@ -21,6 +21,8 @@ workflows:
       branch_patterns:
         - pattern: main
           include: true
+        - pattern: refactor/view-splits
+          include: true
     scripts:
       - name: 显示工具链
         script: xcodebuild -version
