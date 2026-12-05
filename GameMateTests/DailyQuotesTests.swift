@@ -59,27 +59,7 @@ final class DailyQuotesTests: XCTestCase {
 
     /// 1440 句的文库要真的从资源里读出来；退回兜底说明资源没打进包
     func testLibraryComesFromResource() {
-        XCTAssertGreaterThanOrEqual(
-            DailyQuotes.all.count,
-            1400,
-            resourceCandidates() + "\n" + DailyQuotes.resourceDiagnostic
-        )
-    }
-
-    private func resourceCandidates() -> String {
-        let bundles = [Bundle(for: DailyQuotesTests.self), Bundle.main] + Bundle.allBundles
-        var lines: [String] = []
-
-        for bundle in bundles {
-            var directory = bundle.bundleURL
-            for _ in 0..<4 {
-                let url = directory.appendingPathComponent("quotes.txt")
-                lines.append("\(url.path) exists=\(FileManager.default.fileExists(atPath: url.path))")
-                directory.deleteLastPathComponent()
-            }
-        }
-
-        return lines.joined(separator: "\n")
+        XCTAssertGreaterThanOrEqual(DailyQuotes.all.count, 1400)
     }
 
 }
