@@ -57,19 +57,40 @@ enum DailyQuotes {
 
     /// 1440 句放在 Resources/quotes.txt，每行「正文|出处|类别」。
     /// 放在资源里而不是写成上千元素的数组字面量，免得编译器去推一个大表达式。
-    static let all: [DailyQuote] = loadLibrary()
+    private struct LibrarySnapshot {
+        let quotes: [DailyQuote]
+        let diagnostic: String
+    }
 
-    private static func loadLibrary() -> [DailyQuote] {
+    private static let library = loadLibrary()
+
+    static let all: [DailyQuote] = library.quotes
+
+    static var resourceDiagnostic: String {
+        library.diagnostic
+    }
+
+    private static func loadLibrary() -> LibrarySnapshot {
         let bundles = [Bundle(for: BundleToken.self), Bundle.main] + Bundle.allBundles
         let resourceURL = bundles
             .compactMap(quoteResourceURL)
             .first
-        guard let url = resourceURL,
-              let text = try? String(contentsOf: url, encoding: .utf8) else {
-            return fallback
+        guard let url = resourceURL else {
+            return LibrarySnapshot(quotes: fallback, diagnostic: "No quotes.txt candidate exists.")
         }
 
-        let quotes: [DailyQuote] = text.split(separator: "\n").compactMap { raw in
+        let text: String
+        do {
+            text = try String(contentsOf: url, encoding: .utf8)
+        } catch {
+            return LibrarySnapshot(
+                quotes: fallback,
+                diagnostic: "Read failed: \(url.path); error=\(error)"
+            )
+        }
+
+        let lines = text.split(separator: "\n")
+        let quotes: [DailyQuote] = lines.compactMap { raw in
             let parts = raw.split(separator: "|", omittingEmptySubsequences: false)
             guard parts.count == 3 else { return nil }
             return DailyQuote(
@@ -79,7 +100,10 @@ enum DailyQuotes {
             )
         }
 
-        return quotes.isEmpty ? fallback : quotes
+        return LibrarySnapshot(
+            quotes: quotes.isEmpty ? fallback : quotes,
+            diagnostic: "URL=\(url.path); chars=\(text.count); lines=\(lines.count); parsed=\(quotes.count)"
+        )
     }
 
     /// 单元测试宿主可能嵌套在 App/PlugIns/*.xctest，向父目录再找几层。

@@ -62,7 +62,7 @@ final class DailyQuotesTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(
             DailyQuotes.all.count,
             1400,
-            resourceCandidates()
+            resourceCandidates() + "\n" + DailyQuotes.resourceDiagnostic
         )
     }
 
