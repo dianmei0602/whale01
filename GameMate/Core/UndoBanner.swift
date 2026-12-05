@@ -18,10 +18,12 @@ struct UndoBanner: View {
                 onUndo()
             }
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(Theme.accentText)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .padding(.horizontal, Space.l)
-        .padding(.vertical, 11)
+        .padding(.vertical, Space.xs)
         .background(Color.clear.softCapsule())
         .padding(.horizontal, Space.l)
     }

@@ -113,10 +113,10 @@ struct ErrorCard: View {
                 .multilineTextAlignment(.center)
             Button("重试", action: retry)
                 .font(.gmSection)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent)
                 .padding(.horizontal, Space.l)
-                .padding(.vertical, Space.s)
-                .background(Capsule().fill(Theme.accent))
+                .frame(minHeight: 44)
+                .background(Capsule().fill(Theme.accentFill))
                 .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity)
@@ -191,32 +191,31 @@ struct ChipBar<Item: Hashable>: View {
     let title: (Item) -> String
     @Binding var selection: Item
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Space.s) {
                 ForEach(items, id: \.self) { item in
                     Button {
-                        withAnimation(.snappy) {
+                        GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
                             selection = item
                         }
                     } label: {
                         Text(title(item))
                             .font(.gmSection)
-                            .foregroundStyle(selection == item ? Color.white : GlassSoft.text2Color(scheme))
+                            .foregroundStyle(selection == item ? Theme.onAccent : GlassSoft.text2Color(scheme))
                             .padding(.horizontal, Space.m)
                             .padding(.vertical, Space.s)
                             .background {
                                 if selection == item {
-                                    Capsule().fill(LinearGradient(
-                                        colors: [Theme.accentAlt, Theme.accent],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ))
+                                    Capsule().fill(Theme.accentFillGradient)
                                 } else {
                                     Color.clear.glassPill()
                                 }
                             }
+                            .frame(minHeight: 44)
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(PressableCardStyle())
                 }

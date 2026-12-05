@@ -45,17 +45,3 @@ struct ChatPlace: Identifiable, Hashable, Codable {
     }
 }
 
-/// 这一轮回答里出现过的地点，聊天界面据此画出地图卡片
-@MainActor
-enum PlaceRegistry {
-    private(set) static var items: [ChatPlace] = []
-
-    static func reset() {
-        items = []
-    }
-
-    static func add(_ place: ChatPlace) {
-        guard !items.contains(where: { $0.id == place.id }) else { return }
-        items.append(place)
-    }
-}

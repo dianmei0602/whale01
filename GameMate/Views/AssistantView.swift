@@ -9,6 +9,7 @@ struct AssistantView: View {
 
     @Environment(AssistantViewModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var bridge = CommandBridge.shared
     @State private var router = AppRouter.shared
     @State private var input = ""
@@ -123,14 +124,17 @@ struct AssistantView: View {
         min(320, UIScreen.main.bounds.width - 88)
     }
 
+    private static let scrollSpace = "assistant.chat.scroll"
+
     /// 顶部一行：名字和状态靠左，菜单靠右。比系统导航栏矮，也更像聊天工具
     private var chatHeader: some View {
         PageHeader(title: "鲸鱼", subtitle: statusLine) {
             HStack(spacing: Space.s) {
-            HeaderIconButton(systemName: "phone.fill") {
+            // 图标电话太容易被当成装饰：这里直接写出「实时对话」，始终可见
+            HeaderLabelButton(title: "实时对话", systemName: "phone.fill") {
                 startCall()
             }
-            .accessibilityLabel("和鲸鱼实时通话")
+            .accessibilityLabel("和鲸鱼实时对话")
 
             Menu {
                 Button {
@@ -203,6 +207,7 @@ struct AssistantView: View {
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
+                GeometryReader { viewport in
                 ScrollView {
                     LazyVStack(spacing: Space.s) {
                         Color.clear
@@ -242,20 +247,35 @@ struct AssistantView: View {
                         Color.clear
                             .frame(height: 1)
                             .id("bottom")
+                            .background(
+                                ScrollBottomAnchor(
+                                    coordinateSpace: Self.scrollSpace,
+                                    bottomEdgeY: ScrollMetrics.bottomEdgeY(
+                                        totalHeight: viewport.size.height,
+                                        safeAreaBottom: viewport.safeAreaInsets.bottom
+                                    )
+                                )
+                            )
                     }
                     .padding(.horizontal, Space.l)
                     .padding(.vertical, Space.m)
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
+                // iOS 17 可用的贴底判断：底部锚点 + 命名坐标系，不再依赖 iOS 18 的滚动几何
+                .coordinateSpace(name: Self.scrollSpace)
+                .onPreferenceChange(ScrollNearBottomKey.self) { near in
+                    if near != isNearBottom {
+                        isNearBottom = near
+                    }
+                }
                 .onChange(of: router.tabReselect) { _, _ in
                     guard router.tab == .assistant else { return }
-                    withAnimation(.easeOut(duration: 0.2)) {
+                    GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                         proxy.scrollTo("tabTop", anchor: .top)
                     }
                 }
                 // 不要在这里加全局点按手势：它会抢走文字长按拖选
-                .trackNearBottom($isNearBottom)
                 .onChange(of: model.messages.count) { _, _ in
                     // 新消息只有在用户本来就贴着底部，或自己刚发出去时才自动跳
                     if isNearBottom || model.messages.last?.role == .user {
@@ -294,6 +314,7 @@ struct AssistantView: View {
                     try? await Task.sleep(nanoseconds: 120_000_000)
                     jumpToBottom(proxy)
                 }
+                }
             }
             .background(chatBackground)
             .environment(\.openURL, OpenURLAction { url in
@@ -306,7 +327,34 @@ struct AssistantView: View {
                 return .handled
             })
             .safeAreaInset(edge: .top, spacing: 0) { chatHeader }
-            .safeAreaInset(edge: .bottom) { inputBar }
+            // 撤销条和「回到最新」都放进底部 inset，跟随输入条/TabBar 一起让位，
+            // 不再用固定 padding 浮在输入框或 Tab 上。
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    if !isNearBottom {
+                        jumpToLatestButton
+                            .padding(.bottom, Space.s)
+                            .transition(GMMotion.transition(reduceMotion: reduceMotion))
+                    }
+
+                    if let undoItem {
+                        UndoBanner(text: undoItem.text) {
+                            undoItem.restore()
+                            GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
+                                self.undoItem = nil
+                            }
+                        }
+                        .padding(.bottom, Space.s)
+                        .transition(GMMotion.transition(reduceMotion: reduceMotion))
+                    }
+
+                    inputBar
+                }
+                .animation(
+                    GMMotion.effective(GMMotion.standard, reduceMotion: reduceMotion),
+                    value: isNearBottom
+                )
+            }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $sheet) { route in
                 switch route {
@@ -330,36 +378,6 @@ struct AssistantView: View {
                     SafariView(url: link.url)
                         .ignoresSafeArea()
                 }
-            }
-            .overlay(alignment: .bottom) {
-                VStack(spacing: Space.s) {
-                    if !isNearBottom {
-                        Button {
-                            withAnimation(.easeOut(duration: 0.2)) {
-                                scrollProxy?.scrollTo("bottom", anchor: .bottom)
-                            }
-                        } label: {
-                            Label("回到最新", systemImage: "arrow.down")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Theme.textPrimary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .glassPill()
-                        }
-                        .buttonStyle(PressableCardStyle())
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-
-                    if let undoItem {
-                        UndoBanner(text: undoItem.text) {
-                            undoItem.restore()
-                            withAnimation(.snappy) { self.undoItem = nil }
-                        }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                }
-                .padding(.bottom, 84)
-                .animation(.easeOut(duration: 0.2), value: isNearBottom)
             }
         }
         .alert("清空对话？", isPresented: $showClearConfirm) {
@@ -424,10 +442,10 @@ struct AssistantView: View {
                 sheet = .settings
             }
             .font(.gmSection)
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.s)
-            .background(Capsule().fill(Theme.accent))
+            .frame(minHeight: 44)
+            .background(Capsule().fill(Theme.accentFill))
             .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity)
@@ -465,6 +483,21 @@ struct AssistantView: View {
                     .font(.gmMeta)
                     .foregroundStyle(Theme.secondaryText)
             }
+
+            // 空态就给一个写明的实时对话入口，不要求用户先猜「长按波形」
+            Button {
+                startCall()
+            } label: {
+                Label("实时对话", systemImage: "phone.fill")
+                    .font(.gmSection)
+                    .foregroundStyle(Theme.accentText)
+                    .padding(.horizontal, Space.l)
+                    .frame(minHeight: 44)
+                    .glassPill(tint: Theme.accent)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(PressableCardStyle())
+            .accessibilityHint("不用打字，直接和鲸鱼说话")
 
             VStack(spacing: Space.s) {
                 ForEach(hints, id: \.self) { hint in
@@ -529,6 +562,8 @@ struct AssistantView: View {
                     Label(readLabel(message.text), systemImage: readIcon(message.text))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.secondaryText)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 12)
@@ -599,7 +634,7 @@ struct AssistantView: View {
         return VStack(alignment: isUser ? .trailing : .leading, spacing: 4) {
             SelectableMessageText(
                 text: message.text,
-                textColor: isUser ? .white : UIColor(Theme.textPrimary),
+                textColor: isUser ? UIColor(Theme.onAccent) : UIColor(Theme.textPrimary),
                 maxWidth: bubbleMaxWidth
             )
             .fixedSize(horizontal: true, vertical: false)
@@ -803,6 +838,8 @@ struct AssistantView: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
             .background(Color.clear.glassPill())
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .accessibilityLabel("引用来源")
     }
@@ -868,6 +905,24 @@ struct AssistantView: View {
         .padding(.top, Space.s)
     }
 
+    private var jumpToLatestButton: some View {
+        Button {
+            GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
+                scrollProxy?.scrollTo("bottom", anchor: .bottom)
+            }
+        } label: {
+            Label("回到最新", systemImage: "arrow.down")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .glassPill()
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressableCardStyle())
+        .accessibilityLabel("回到最新消息")
+    }
+
     private var inputBar: some View {
         VStack(spacing: 0) {
             if let pending = model.pendingAction {
@@ -892,7 +947,7 @@ struct AssistantView: View {
                     Image(systemName: "waveform")
                         .font(.system(size: 27, weight: .semibold))
                         .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 44, height: 44)
                         .contentShape(Circle())
                         .onTapGesture {
                             guard hasKey else { return }
@@ -1021,7 +1076,7 @@ struct AssistantView: View {
 
     private func deleteWithUndo(_ message: ChatMessage) {
         guard let index = model.messages.firstIndex(where: { $0.id == message.id }) else { return }
-        withAnimation(.snappy) { model.delete(message) }
+        GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) { model.delete(message) }
         showUndo("已删除一条回复") {
             model.insert(message, at: index)
         }
@@ -1029,11 +1084,11 @@ struct AssistantView: View {
 
     private func showUndo(_ text: String, restore: @escaping () -> Void) {
         let item = UndoItem(text: text, restore: restore)
-        withAnimation(.snappy) { undoItem = item }
+        GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) { undoItem = item }
         Task {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             if undoItem?.id == item.id {
-                withAnimation(.snappy) { undoItem = nil }
+                GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) { undoItem = nil }
             }
         }
     }
@@ -1073,7 +1128,7 @@ struct AssistantView: View {
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        withAnimation(.easeOut(duration: 0.2)) {
+        GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
             proxy.scrollTo("bottom", anchor: .bottom)
         }
     }

@@ -131,6 +131,8 @@ struct TodoCardView: View {
                     .foregroundStyle(isDone ? Theme.accentAlt : tint)
                     .frame(width: 32, height: 32)
                     .background(Circle().fill((isDone ? Theme.accentAlt : tint).opacity(0.12)))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(linked == nil || card.state == .deleted)
@@ -158,7 +160,7 @@ struct TodoCardView: View {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.tertiaryText)
-                        .frame(width: 28, height: 28)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -228,7 +230,7 @@ struct DiaryCardView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.tertiaryText)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

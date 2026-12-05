@@ -69,7 +69,7 @@ struct VoiceInputSheet: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 8)
-                        .animation(.easeOut(duration: 0.15), value: transcript)
+                        .gmAnimation(GMMotion.quick, value: transcript)
                 }
                 .frame(maxHeight: 92)
                 .scrollIndicators(.hidden)
@@ -121,30 +121,30 @@ struct VoiceInputSheet: View {
                     }
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
-                .background(Capsule().fill(Theme.accent))
+                .background(Capsule().fill(Theme.accentFill))
                 .buttonStyle(.plain)
             } else if !recognizer.isRecording && transcript.isEmpty {
                 Button("重说") {
                     Task { await recognizer.start() }
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
-                .background(Capsule().fill(Theme.accent))
+                .background(Capsule().fill(Theme.accentFill))
                 .buttonStyle(.plain)
             } else {
                 Button(recognizer.isRecording ? "说完了" : "用这段文字") {
                     finishNow()
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
-                .background(Capsule().fill(Theme.accent))
+                .background(Capsule().fill(Theme.accentFill))
                 .buttonStyle(.plain)
                 .disabled(transcript.isEmpty)
                 .opacity(transcript.isEmpty ? 0.5 : 1)

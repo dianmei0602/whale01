@@ -127,9 +127,9 @@ struct MusicLibraryView: View {
                     Text("授权访问")
                         .font(.gmSection)
                         .padding(.horizontal, Space.l)
-                        .padding(.vertical, Space.s)
-                        .background(Capsule().fill(Theme.accent))
-                        .foregroundStyle(.white)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(Theme.accentFill))
+                        .foregroundStyle(Theme.onAccent)
                 }
                 .buttonStyle(.plain)
                 if let message = library.errorMessage {

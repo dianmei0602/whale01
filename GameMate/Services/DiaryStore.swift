@@ -10,11 +10,19 @@ final class DiaryStore {
 
     private let fileURL: URL
 
-    init() {
+    convenience init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        fileURL = base.appendingPathComponent("diary.json")
+        self.init(fileURL: base.appendingPathComponent("diary.json"))
+    }
+
+    init(fileURL: URL) {
+        self.fileURL = fileURL
+        try? FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         load()
     }
 
@@ -24,22 +32,13 @@ final class DiaryStore {
     }
 
     func add(_ entry: DiaryEntry) {
-        var newEntry = entry
-        let trimmed = newEntry.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        newEntry.text = trimmed
-        entries.append(newEntry)
+        guard let normalized = normalized(entry) else { return }
+        entries.append(normalized)
         save()
     }
 
     func update(_ entry: DiaryEntry) {
-        let trimmed = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            remove(id: entry.id)
-            return
-        }
-        var updated = entry
-        updated.text = trimmed
+        guard let updated = normalized(entry) else { return }
         if let index = entries.firstIndex(where: { $0.id == entry.id }) {
             entries[index] = updated
             save()
@@ -85,11 +84,24 @@ final class DiaryStore {
     @discardableResult
     func restore(_ incoming: [DiaryEntry]) -> Int {
         let existing = Set(entries.map(\.id))
-        let newEntries = incoming.filter { !existing.contains($0.id) }
+        let newEntries = incoming
+            .filter { !existing.contains($0.id) }
+            .compactMap(normalized)
         guard !newEntries.isEmpty else { return 0 }
         entries.append(contentsOf: newEntries)
         save()
         return newEntries.count
+    }
+
+    /// 文本和图片至少有一项才算有效日记；纯图片日记保留空正文。
+    private func normalized(_ entry: DiaryEntry) -> DiaryEntry? {
+        var normalized = entry
+        normalized.text = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        normalized.images = entry.images.filter {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        guard !normalized.text.isEmpty || !normalized.images.isEmpty else { return nil }
+        return normalized
     }
 
     private func save() {

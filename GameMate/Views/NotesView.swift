@@ -35,6 +35,7 @@ struct NotesView: View {
 
     @Environment(TodoStore.self) private var todos
     @Environment(DiaryStore.self) private var diary
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var router = AppRouter.shared
     @State private var mode: Mode = NotesView.initialMode
@@ -121,25 +122,33 @@ struct NotesView: View {
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: router.tabReselect) { _, _ in
                 guard router.tab == .notes else { return }
-                withAnimation(.easeOut(duration: 0.2)) {
+                GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                     proxy.scrollTo("tabTop", anchor: .top)
                 }
             }
             .onChange(of: mode) { _, newMode in
                 UserDefaults.standard.set(newMode.rawValue, forKey: Self.modeKey)
             }
+            // 撤销条跟输入条一起进底部 inset，避免盖住输入区/TabBar
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                composer
-            }
-            .overlay(alignment: .bottom) {
-                if let undoItem {
-                    UndoBanner(text: undoItem.text) {
-                        undoItem.restore()
-                        withAnimation(.snappy) { self.undoItem = nil }
+                VStack(spacing: 0) {
+                    if let undoItem {
+                        UndoBanner(text: undoItem.text) {
+                            undoItem.restore()
+                            GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
+                                self.undoItem = nil
+                            }
+                        }
+                        .padding(.bottom, Space.s)
+                        .transition(GMMotion.transition(reduceMotion: reduceMotion))
                     }
-                    .padding(.bottom, 78)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+
+                    composer
                 }
+                .animation(
+                    GMMotion.effective(GMMotion.spring, reduceMotion: reduceMotion),
+                    value: undoItem?.id
+                )
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
@@ -217,7 +226,7 @@ struct NotesView: View {
                     .trim(from: 0, to: progress)
                     .stroke(Theme.accent, style: StrokeStyle(lineWidth: ringLine, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.snappy, value: progress)
+                    .gmAnimation(GMMotion.snappy, value: progress)
 
                 Text("\(Int((progress * 100).rounded()))%")
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
@@ -310,7 +319,7 @@ struct NotesView: View {
 
     private func collapseButton(hidden: Int, expanded: Bool) -> some View {
         Button {
-            withAnimation(.snappy) {
+            GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
                 todosExpanded.toggle()
             }
         } label: {
@@ -378,7 +387,7 @@ struct NotesView: View {
         HStack(alignment: .center, spacing: Space.m) {
             Button {
                 if !item.isDone { TodoFeedback.completed() }
-                withAnimation(.snappy) { todos.toggle(item) }
+                GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) { todos.toggle(item) }
             } label: {
                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22))
@@ -511,7 +520,7 @@ struct NotesView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: Space.s) {
             Button {
-                withAnimation(.snappy) {
+                GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
                     mode = mode == .todo ? .diary : .todo
                 }
             } label: {
@@ -521,6 +530,8 @@ struct NotesView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
                     .background(Capsule().fill(modeTint.opacity(0.14)))
+                    .frame(minHeight: 44)
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("切换到\(mode == .todo ? "日记" : "待办")")
@@ -533,7 +544,7 @@ struct NotesView: View {
                     Image(systemName: "waveform")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(Theme.accent)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 44, height: 44)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -594,7 +605,7 @@ struct NotesView: View {
 
     private func deleteTodo(_ item: TodoItem) {
         guard let index = todos.items.firstIndex(where: { $0.id == item.id }) else { return }
-        withAnimation(.snappy) { todos.remove(id: item.id) }
+        GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) { todos.remove(id: item.id) }
         showUndo("已删除待办") {
             todos.insert(item, at: index)
         }
@@ -602,7 +613,7 @@ struct NotesView: View {
 
     private func deleteDiary(_ entry: DiaryEntry) {
         guard let index = diary.entries.firstIndex(where: { $0.id == entry.id }) else { return }
-        withAnimation(.snappy) { diary.remove(id: entry.id) }
+        GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) { diary.remove(id: entry.id) }
         showUndo("已删除日记") {
             diary.insert(entry, at: index)
         }
@@ -610,11 +621,11 @@ struct NotesView: View {
 
     private func showUndo(_ text: String, restore: @escaping () -> Void) {
         let item = UndoItem(text: text, restore: restore)
-        withAnimation(.snappy) { undoItem = item }
+        GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) { undoItem = item }
         Task {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             if undoItem?.id == item.id {
-                withAnimation(.snappy) { undoItem = nil }
+                GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) { undoItem = nil }
             }
         }
     }

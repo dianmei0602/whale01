@@ -23,7 +23,31 @@ struct HeaderIconButton: View {
     }
 }
 
-/// 输入框内的小图标按钮（发送、麦克风这类），比头部的小一号
+/// 图标 + 文字的头部按钮。给「实时对话」这类需要明说的入口用，
+/// 视觉仍是现有玻璃胶囊，不额外发明一套样式。
+struct HeaderLabelButton: View {
+    let title: String
+    let systemName: String
+    var isEnabled: Bool = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(isEnabled ? Theme.textPrimary : Theme.tertiaryText)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .glassPill()
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressableCardStyle())
+        .disabled(!isEnabled)
+    }
+}
+
+/// 输入框内的小图标按钮（发送、麦克风这类）。
+/// 视觉仍比头部小一号，但命中区保持 44pt。
 struct InputIconButton: View {
     let systemName: String
     var isEnabled: Bool = true
@@ -34,9 +58,9 @@ struct InputIconButton: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(filled ? Color.white : Theme.accent)
-                .frame(width: 42, height: 42)
-                .background(Circle().fill(filled ? Theme.accent : Color.clear))
+                .foregroundStyle(filled ? Theme.onAccent : Theme.accentText)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(filled ? Theme.accentFill : Color.clear))
                 .softControl(in: Circle())
                 .contentShape(Circle())
         }

@@ -92,14 +92,12 @@ struct ProactiveCenterContent: View {
                 if settings.morningBrief, overlaps.contains("早间") {
                     Button("关闭早间简报") {
                         settings.morningBrief = false
-                        settings.save()
                         syncBriefs()
                     }
                 }
                 if settings.eveningBrief, overlaps.contains("晚间") {
                     Button("关闭晚间回顾") {
                         settings.eveningBrief = false
-                        settings.save()
                         syncBriefs()
                     }
                 }
@@ -130,8 +128,11 @@ struct ProactiveCenterContent: View {
                             Image(systemName: "trash")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(.secondary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("删除定时任务")
                     }
                 }
             }
@@ -194,7 +195,6 @@ struct ProactiveCenterContent: View {
             get: { settings[keyPath: keyPath] },
             set: { value in
                 settings[keyPath: keyPath] = value
-                settings.save()
                 Task {
                     if value {
                         _ = await DailyBriefs.requestAuthorizationIfNeeded()
@@ -219,7 +219,6 @@ struct ProactiveCenterContent: View {
             set: { date in
                 let components = Calendar.current.dateComponents([.hour, .minute], from: date)
                 settings[keyPath: keyPath] = (components.hour ?? 8) * 60 + (components.minute ?? 0)
-                settings.save()
                 syncBriefs()
             }
         )

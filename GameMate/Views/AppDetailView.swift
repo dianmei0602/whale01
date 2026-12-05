@@ -178,10 +178,10 @@ struct AppDetailView: View {
         } label: {
             Text("在 App Store 打开")
                 .font(.gmSection)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Space.m)
-                .background(Capsule().fill(Theme.accent))
+                .background(Capsule().fill(Theme.accentFill))
         }
         .buttonStyle(.plain)
     }

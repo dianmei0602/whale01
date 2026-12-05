@@ -10,6 +10,7 @@ struct ToolContext {
     let settings: SettingsStore
     let todos: TodoStore
     let diary: DiaryStore
+    let output: TurnOutput
     /// 上一条助手回答；用户说「把这段记下来」时用它兜底
     var lastAssistantText: String = ""
     /// 后台定时任务执行时不要往聊天界面塞卡片

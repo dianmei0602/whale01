@@ -197,9 +197,12 @@ struct DiaryEditorView: View {
                             .font(.system(size: 18))
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, Color.black.opacity(0.55))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .padding(4)
+                    .accessibilityLabel("移除这张图片")
+                    .padding(2)
                 }
             }
         }

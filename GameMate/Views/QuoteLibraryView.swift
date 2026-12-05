@@ -142,8 +142,11 @@ struct QuoteLibraryView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(Theme.tertiaryText)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("清空搜索")
             }
         }
         .padding(.horizontal, Space.m)
@@ -171,10 +174,12 @@ struct QuoteLibraryView: View {
         Button(action: action) {
             Text(title)
                 .font(.gmMeta.weight(.medium))
-                .foregroundStyle(isOn ? Color.white : Theme.secondaryText)
+                .foregroundStyle(isOn ? Theme.onAccent : Theme.secondaryText)
                 .padding(.horizontal, Space.m)
                 .padding(.vertical, 7)
-                .background(Capsule().fill(isOn ? Theme.accent : Theme.cardHigh))
+                .background(Capsule().fill(isOn ? Theme.accentFill : Theme.cardHigh))
+                .frame(minHeight: 44)
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }

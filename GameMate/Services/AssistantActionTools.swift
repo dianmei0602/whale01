@@ -31,22 +31,32 @@ enum AssistantActionTools {
                 required: ["kind"]
             ),
             confirmation: nil,
-            run: { args, context in try await stock(args, suppressUI: context.suppressUI) }
+            run: { args, context in
+                try await stock(
+                    args,
+                    output: context.output,
+                    suppressUI: context.suppressUI
+                )
+            }
         )
     }
 
-    private static func stock(_ args: [String: Any], suppressUI: Bool = false) async throws -> String {
+    private static func stock(
+        _ args: [String: Any],
+        output: TurnOutput,
+        suppressUI: Bool = false
+    ) async throws -> String {
         switch (args["kind"] as? String) ?? "indices" {
         case "indices":
             let quotes = try await StockService.quotes(for: StockService.indexCodes)
-            addCard(title: "大盘", quotes: quotes, suppressUI: suppressUI)
+            addCard(title: "大盘", quotes: quotes, output: output, suppressUI: suppressUI)
             return quoteJSON(quotes)
 
         case "watchlist":
             let codes = StockStore.shared.codes
             guard !codes.isEmpty else { return json(["note": "自选里还没有股票"]) }
             let quotes = try await StockService.quotes(for: codes)
-            addCard(title: "自选股", quotes: quotes, suppressUI: suppressUI)
+            addCard(title: "自选股", quotes: quotes, output: output, suppressUI: suppressUI)
             return quoteJSON(quotes)
 
         case "sectors":
@@ -74,7 +84,13 @@ enum AssistantActionTools {
             if let first = quotes.first {
                 // 走势拿不到就不画线，不影响报价本身
                 let trend = (try? await StockService.trend(code: first.code)) ?? []
-                addCard(title: first.name, quotes: [first], trend: trend, suppressUI: suppressUI)
+                addCard(
+                    title: first.name,
+                    quotes: [first],
+                    trend: trend,
+                    output: output,
+                    suppressUI: suppressUI
+                )
             }
             return quoteJSON(quotes)
 
@@ -87,6 +103,7 @@ enum AssistantActionTools {
         title: String,
         quotes: [StockQuote],
         trend: [Double]? = nil,
+        output: TurnOutput,
         suppressUI: Bool = false
     ) {
         guard !quotes.isEmpty, !suppressUI else { return }
@@ -117,7 +134,7 @@ enum AssistantActionTools {
             )
         }
 
-        CardRegistry.add(.stock(StockCard(
+        output.addCard(.stock(StockCard(
             title: title,
             rows: rows,
             footnote: quotes.first?.time,
@@ -239,11 +256,17 @@ enum AssistantActionTools {
                 let preview = firstLine.count > 18 ? String(firstLine.prefix(18)) + "…" : firstLine
                 return "写进今天的日记：「\(preview)」？"
             },
-            run: { args, context in writeDiary(args, diary: context.diary) }
+            run: { args, context in
+                writeDiary(args, diary: context.diary, output: context.output)
+            }
         )
     }
 
-    private static func writeDiary(_ args: [String: Any], diary: DiaryStore) -> String {
+    private static func writeDiary(
+        _ args: [String: Any],
+        diary: DiaryStore,
+        output: TurnOutput
+    ) -> String {
         let text = ((args["text"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return json(["error": "内容为空"]) }
 
@@ -265,7 +288,7 @@ enum AssistantActionTools {
         entry.text = text
         diary.add(entry)
         VoiceUndo.shared.record(.removeDiary(entry.id), label: "写日记")
-        CardRegistry.add(.diary(DiaryCard(
+        output.addCard(.diary(DiaryCard(
             title: entry.title,
             detail: "已写进足迹",
             entryID: entry.id
@@ -311,11 +334,17 @@ enum AssistantActionTools {
                 default: return nil
                 }
             },
-            run: { args, context in updateTodo(args, todos: context.todos) }
+            run: { args, context in
+                updateTodo(args, todos: context.todos, output: context.output)
+            }
         )
     }
 
-    private static func updateTodo(_ args: [String: Any], todos: TodoStore) -> String {
+    private static func updateTodo(
+        _ args: [String: Any],
+        todos: TodoStore,
+        output: TurnOutput
+    ) -> String {
         let action = (args["action"] as? String) ?? ""
         let query = ((args["query"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return json(["error": "要告诉我哪一条待办"]) }
@@ -351,7 +380,12 @@ enum AssistantActionTools {
                     label: "完成待办「\(item.title)」"
                 )
             }
-            CardRegistry.add(.todo(TodoCard(title: item.title, detail: nil, state: .completed, todoID: item.id)))
+            output.addCard(.todo(TodoCard(
+                title: item.title,
+                detail: nil,
+                state: .completed,
+                todoID: item.id
+            )))
             return json(["completed": item.title])
 
         case "reschedule":
@@ -366,7 +400,7 @@ enum AssistantActionTools {
                 .restoreTodo(original, index: originalIndex),
                 label: "改期待办「\(item.title)」"
             )
-            CardRegistry.add(.todo(TodoCard(
+            output.addCard(.todo(TodoCard(
                 title: item.title,
                 detail: "改到 \(dayTime(date))",
                 state: .rescheduled,
@@ -383,7 +417,12 @@ enum AssistantActionTools {
                 .restoreTodo(original, index: originalIndex),
                 label: "删除待办「\(item.title)」"
             )
-            CardRegistry.add(.todo(TodoCard(title: item.title, detail: nil, state: .deleted, todoID: nil)))
+            output.addCard(.todo(TodoCard(
+                title: item.title,
+                detail: nil,
+                state: .deleted,
+                todoID: nil
+            )))
             return json(["deleted": item.title])
 
         default:

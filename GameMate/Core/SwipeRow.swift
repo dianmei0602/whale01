@@ -7,6 +7,7 @@ struct SwipeRow<Content: View>: View {
     let onDelete: () -> Void
     private let content: Content
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset: CGFloat = 0
 
     private let actionWidth: CGFloat = 76
@@ -58,8 +59,9 @@ struct SwipeRow<Content: View>: View {
                 Text(title)
                     .font(.system(.caption))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onBright)
             .frame(width: actionWidth)
+            .frame(minHeight: 44)
             .frame(maxHeight: .infinity)
             .background(color)
         }
@@ -74,7 +76,7 @@ struct SwipeRow<Content: View>: View {
             }
             .onEnded { value in
                 let shouldOpen = value.translation.width < -totalWidth / 2
-                withAnimation(.snappy) {
+                GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
                     offset = shouldOpen ? -totalWidth : 0
                 }
             }
@@ -82,6 +84,6 @@ struct SwipeRow<Content: View>: View {
 
     private func close() {
         guard offset != 0 else { return }
-        withAnimation(.snappy) { offset = 0 }
+        GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) { offset = 0 }
     }
 }

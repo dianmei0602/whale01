@@ -106,19 +106,3 @@ extension ChatCard: Codable {
     }
 }
 
-/// 这一轮里工具产出的卡片。和地点、来源一样，回合结束时快照进消息。
-@MainActor
-enum CardRegistry {
-    /// 一轮最多挂三张，避免模型连环查询时刷屏
-    private static let limit = 3
-    private(set) static var items: [ChatCard] = []
-
-    static func reset() {
-        items = []
-    }
-
-    static func add(_ card: ChatCard) {
-        guard items.count < limit else { return }
-        items.append(card)
-    }
-}

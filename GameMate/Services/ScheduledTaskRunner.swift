@@ -160,6 +160,7 @@ final class ScheduledTaskRunner {
             settings: settings,
             todos: todos,
             diary: diary,
+            output: TurnOutput(),
             lastAssistantText: "",
             suppressUI: true
         )

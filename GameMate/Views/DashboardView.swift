@@ -6,6 +6,7 @@ struct DashboardView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
     @Environment(StockStore.self) private var stock
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum SheetTarget: String, Identifiable {
         case player
@@ -50,7 +51,7 @@ struct DashboardView: View {
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: router.tabReselect) { _, _ in
                 guard router.tab == .home else { return }
-                withAnimation(.easeOut(duration: 0.2)) {
+                GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                     proxy.scrollTo("tabTop", anchor: .top)
                 }
             }

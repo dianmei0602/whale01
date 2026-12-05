@@ -19,6 +19,58 @@ extension Font {
     static let gmMeta = Font.system(.footnote)
 }
 
+/// 全局动效 token。页面里不要再写裸的 `.easeOut(duration: 0.2)` / `.snappy`：
+/// 统一从这里取，Reduce Motion 也只需要在这一层判断。
+enum GMMotion {
+    /// 按压反馈，尽量短，避免连点拖泥带水
+    static let press = Animation.easeOut(duration: 0.12)
+    /// 小范围状态切换
+    static let quick = Animation.easeOut(duration: 0.15)
+    /// 常规界面变化
+    static let standard = Animation.easeOut(duration: 0.2)
+    /// 列表/胶囊选中
+    static let snappy = Animation.snappy(duration: 0.28)
+    /// 卡片出现、撤销条
+    static let spring = Animation.spring(response: 0.32, dampingFraction: 0.86)
+    /// 流式文本增长时的滚动，保持无动画节奏
+    static let stream = Animation.linear(duration: 0.12)
+
+    /// 系统开启「减弱动态效果」时，动画一律返回 nil，而不是换一个更弱的动画
+    static func effective(_ animation: Animation?, reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : animation
+    }
+
+    /// 大位移 + 淡入；Reduce Motion 下退化成纯淡入，保留状态反馈
+    static func transition(reduceMotion: Bool, edge: Edge = .bottom) -> AnyTransition {
+        reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity)
+    }
+
+    /// 把 `withAnimation` 收口，避免每个调用点自己判断 Reduce Motion
+    static func run(_ animation: Animation? = GMMotion.standard,
+                    reduceMotion: Bool,
+                    _ body: () -> Void) {
+        withAnimation(effective(animation, reduceMotion: reduceMotion), body)
+    }
+}
+
+extension View {
+    /// 带 Reduce Motion 判断的 `.animation(_:value:)`
+    func gmAnimation<Value: Equatable>(_ animation: Animation, value: Value) -> some View {
+        modifier(GMAnimationModifier(animation: animation, value: value))
+    }
+}
+
+private struct GMAnimationModifier<Value: Equatable>: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let animation: Animation
+    let value: Value
+
+    func body(content: Content) -> some View {
+        content.animation(reduceMotion ? nil : animation, value: value)
+    }
+}
+
 /// 天气、股价那种大数字：默认 52pt，跟随系统文字大小一起缩放
 struct ScaledHeroText: ViewModifier {
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 52
@@ -81,10 +133,21 @@ enum Theme {
     static let secondaryText = GlassSoft.text2
     static let tertiaryText = GlassSoft.text3
 
-    static let onColorCard = Color.white
+    /// 主色填充面（CTA、选中 chip、用户气泡）专用。
+    /// 不要再用 `accent` 当填充面；`accent` 只负责装饰线和图标。
+    static let accentFill = GlassSoft.accentFill
+    static let accentFillAlt = GlassSoft.accentFillAlt
+    /// 填充面上的文字/图标；和 accentFill 成对使用
+    static let onAccent = GlassSoft.onAccent
+    /// 浅色玻璃上的强调色文字；比 accent 更深，小字才够读
+    static let accentText = GlassSoft.accentText
+    /// 红涨/绿跌等高亮色块上的墨色文字
+    static let onBright = GlassSoft.onBright
+
+    static let onColorCard = GlassSoft.onAccent
     static let cardShadow = GlassSoft.softShadow
 
-    static let bubbleOutgoing = GlassSoft.accent
+    static let bubbleOutgoing = GlassSoft.accentFill
     static let bubbleIncoming = GlassSoft.glassStrong
 
     static let surfaceWeatherTop = GlassSoft.weatherSurfaceTop
@@ -94,6 +157,15 @@ enum Theme {
 
     static var gradient: LinearGradient {
         LinearGradient(colors: [accent, accentAlt], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    /// 选中 chip / 主按钮的填充渐变：两端都满足 onAccent 的 4.5:1
+    static var accentFillGradient: LinearGradient {
+        LinearGradient(
+            colors: [accentFillAlt, accentFill],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
     }
 
     /// 天气大卡：深海蓝 → 亮蓝，保持彩色大卡不透明
@@ -123,13 +195,27 @@ struct CardStyle: ViewModifier {
     }
 }
 
-/// 给卡片按钮一点按压反馈，滑动和点击更接近系统手感
+/// 给卡片按钮一点按压反馈，滑动和点击更接近系统手感。
+/// Reduce Motion 下保留亮度反馈、去掉缩放。
 struct PressableCardStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .brightness(configuration.isPressed ? -0.02 : 0)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        PressableCardBody(configuration: configuration)
+    }
+
+    private struct PressableCardBody: View {
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        let configuration: ButtonStyleConfiguration
+
+        var body: some View {
+            configuration.label
+                .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.985 : 1))
+                .brightness(configuration.isPressed ? -0.02 : 0)
+                .animation(
+                    reduceMotion ? nil : GMMotion.press,
+                    value: configuration.isPressed
+                )
+        }
     }
 }
 

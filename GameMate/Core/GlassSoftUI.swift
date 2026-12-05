@@ -25,6 +25,15 @@ enum GlassSoft {
         UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: a)
     }
 
+    private static func rgb(_ token: RGBTriplet) -> UIColor {
+        UIColor(
+            red: CGFloat(token.red) / 255,
+            green: CGFloat(token.green) / 255,
+            blue: CGFloat(token.blue) / 255,
+            alpha: 1
+        )
+    }
+
     /// 沿用项目现有做法：动态色跟随 window.overrideUserInterfaceStyle。
     /// 不要改成 @Environment(\.colorScheme) 拼 Color，外观切换时会闪一下。
     static func dynamic(_ light: UIColor, _ dark: UIColor) -> Color {
@@ -84,6 +93,31 @@ enum GlassSoft {
 
     // 语义色
     static let accent    = dynamic(rgb(59, 130, 246), rgb(107, 182, 255))
+    /// 填充式主色（CTA / 选中 chip / 用户气泡）。浅色用更深的蓝保证白字 5.17:1；
+    /// 深色保留亮蓝，配深海墨色字达到 8.7:1。
+    static let accentFill = dynamic(
+        rgb(GMColorTokens.accentFillLight),
+        rgb(GMColorTokens.accentFillDark)
+    )
+    static let accentFillAlt = dynamic(
+        rgb(GMColorTokens.accentFillAltLight),
+        rgb(GMColorTokens.accentFillAltDark)
+    )
+    /// accentFill 上的文字/图标；永远和 accentFill 成对使用
+    static let onAccent = dynamic(
+        rgb(GMColorTokens.onAccentLight),
+        rgb(GMColorTokens.onAccentDark)
+    )
+    /// 浅色玻璃上的强调色文字，比 accent 深一档
+    static let accentText = dynamic(
+        rgb(GMColorTokens.accentTextLight),
+        rgb(GMColorTokens.accentTextDark)
+    )
+    /// 红涨/绿跌这类高亮块上的墨色字；两种外观都用同一个深墨色
+    static let onBright = dynamic(
+        rgb(GMColorTokens.inkOnBright),
+        rgb(GMColorTokens.inkOnBright)
+    )
     static let accent2   = dynamic(rgb(103, 199, 255), rgb(138, 224, 255))
     static let peach     = dynamic(rgb(255, 201, 176), rgb(255, 183, 155))
     static let gold      = dynamic(rgb(192, 138, 53), rgb(216, 171, 99))
@@ -116,9 +150,9 @@ enum GlassSoft {
 }
 
 extension Animation {
-    /// 对应 CSS cubic-bezier(.22, 1, .36, 1)
-    static let gmGlass: Animation = .spring(response: 0.32, dampingFraction: 0.86)
-    static let gmFast: Animation = .easeOut(duration: 0.15)
+    /// 兼容旧调用点；新代码统一用 GMMotion.spring / GMMotion.quick
+    static let gmGlass: Animation = GMMotion.spring
+    static let gmFast: Animation = GMMotion.quick
 }
 
 extension Font {

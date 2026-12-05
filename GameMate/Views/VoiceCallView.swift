@@ -20,6 +20,7 @@ struct VoiceCallView: View {
 /// 说完一句话自动提交；它说话时点一下光球可以打断。
 struct LegacyVoiceCallView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AssistantViewModel.self) private var model
     @Environment(SettingsStore.self) private var settings
@@ -193,10 +194,10 @@ struct LegacyVoiceCallView: View {
                 Button("允许") {
                     model.confirmPendingAction(true)
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent)
+                .frame(minHeight: 44)
                 .padding(.horizontal, 20)
-                .padding(.vertical, 8)
-                .background(Capsule().fill(Theme.accent))
+                .background(Capsule().fill(Theme.accentFill))
             }
             .font(.system(size: 14, weight: .semibold))
         }
@@ -223,7 +224,7 @@ struct LegacyVoiceCallView: View {
                 icon: showCaptions ? "captions.bubble.fill" : "captions.bubble",
                 title: "字幕"
             ) {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                     showCaptions.toggle()
                 }
             }
@@ -233,7 +234,7 @@ struct LegacyVoiceCallView: View {
                 title: "结束",
                 size: 64,
                 fill: GlassSoft.up,
-                iconColor: .white
+                iconColor: Theme.onBright
             ) {
                 hangUp()
             }
@@ -297,7 +298,7 @@ struct LegacyVoiceCallView: View {
         phase = .thinking
         loop?.cancel()
         loop = Task { @MainActor in
-            await model.send(
+            let reply = await model.send(
                 text,
                 settings: settings,
                 todos: todos,
@@ -309,7 +310,7 @@ struct LegacyVoiceCallView: View {
             )
             guard !Task.isCancelled else { return }
 
-            lastReply = model.messages.last?.text ?? ""
+            lastReply = reply ?? model.messages.last?.text ?? ""
             phase = .speaking
             await waitForSpeech()
             guard !Task.isCancelled else { return }

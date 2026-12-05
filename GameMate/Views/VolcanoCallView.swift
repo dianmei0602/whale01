@@ -9,6 +9,7 @@ struct RealtimeCallScreen: View {
     var onStart: (() -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AssistantViewModel.self) private var assistant
     @Environment(SettingsStore.self) private var settings
     @Environment(TodoStore.self) private var todos
@@ -60,10 +61,10 @@ struct RealtimeCallScreen: View {
                             Task { await service.start() }
                         }
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onAccent)
+                        .frame(minHeight: 44)
                         .padding(.horizontal, 24)
-                        .padding(.vertical, 10)
-                        .background(Capsule().fill(Theme.accent))
+                        .background(Capsule().fill(Theme.accentFill))
                         .buttonStyle(.plain)
                         .padding(.bottom, 10)
                     }
@@ -115,18 +116,10 @@ struct RealtimeCallScreen: View {
                 Text("开始对话")
                     .font(.system(size: 16, weight: .semibold))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 28)
-            .padding(.vertical, 13)
-            .background(
-                Capsule().fill(
-                    LinearGradient(
-                        colors: [Theme.accent, Theme.accentAlt],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-            )
+            .frame(minHeight: 44)
+            .background(Capsule().fill(Theme.accentFillGradient))
             .shadow(color: Theme.accent.opacity(0.35), radius: 14, x: 0, y: 6)
         }
         .buttonStyle(.plain)
@@ -225,7 +218,7 @@ struct RealtimeCallScreen: View {
             }
             .frame(maxWidth: 340)
             .padding(.top, 26)
-            .animation(.easeOut(duration: 0.2), value: service.replyText)
+            .gmAnimation(GMMotion.standard, value: service.replyText)
         }
     }
 
@@ -333,7 +326,7 @@ struct RealtimeCallScreen: View {
                 icon: showCaptions ? "captions.bubble.fill" : "captions.bubble",
                 title: "字幕"
             ) {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                     showCaptions.toggle()
                 }
             }
@@ -342,7 +335,7 @@ struct RealtimeCallScreen: View {
                 Button(action: onEnd) {
                     Image(systemName: "waveform.slash")
                         .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onBright)
                         .frame(width: 64, height: 64)
                         .background(Circle().fill(GlassSoft.up))
                 }

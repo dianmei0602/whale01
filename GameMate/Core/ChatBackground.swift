@@ -153,7 +153,6 @@ struct ChatThemeSwatches: View {
                 ForEach(ChatTheme.allCases) { theme in
                     Button {
                         settings.chatTheme = theme
-                        settings.save()
                         ChatBackground.shared.remove()
                     } label: {
                         VStack(spacing: 5) {

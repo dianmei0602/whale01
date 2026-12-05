@@ -87,25 +87,27 @@ final class SettingsStore {
         static let briefEveningStart = "gm.briefEveningStart.v1"
     }
 
-    var place: Place
-    var useCurrentLocation: Bool
-    var appStoreRegion: String
-    var steamRegion: String
-    var aiKeywords: String
-    var githubSince: String
-    var appearance: AppearanceMode
-    var morningBrief: Bool
-    var morningMinutes: Int
-    var eveningBrief: Bool
-    var eveningMinutes: Int
-    var assistantName: String
-    var assistantTone: AssistantTone
-    var chatTheme: ChatTheme
-    var briefMorningStart: Int
-    var briefEveningStart: Int
+    private let defaults: UserDefaults
 
-    init() {
-        let defaults = UserDefaults.standard
+    var place: Place { didSet { save() } }
+    var useCurrentLocation: Bool { didSet { save() } }
+    var appStoreRegion: String { didSet { save() } }
+    var steamRegion: String { didSet { save() } }
+    var aiKeywords: String { didSet { save() } }
+    var githubSince: String { didSet { save() } }
+    var appearance: AppearanceMode { didSet { save() } }
+    var morningBrief: Bool { didSet { save() } }
+    var morningMinutes: Int { didSet { save() } }
+    var eveningBrief: Bool { didSet { save() } }
+    var eveningMinutes: Int { didSet { save() } }
+    var assistantName: String { didSet { save() } }
+    var assistantTone: AssistantTone { didSet { save() } }
+    var chatTheme: ChatTheme { didSet { save() } }
+    var briefMorningStart: Int { didSet { save() } }
+    var briefEveningStart: Int { didSet { save() } }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         if let data = defaults.data(forKey: Keys.place),
            let decoded = try? JSONDecoder().decode(Place.self, from: data) {
             // 老版本默认给的是上海；坐标完全一致说明用户没选过，按未设置处理
@@ -136,8 +138,7 @@ final class SettingsStore {
         briefEveningStart = defaults.object(forKey: Keys.briefEveningStart) as? Int ?? 20
     }
 
-    func save() {
-        let defaults = UserDefaults.standard
+    private func save() {
         defaults.set(try? JSONEncoder().encode(place), forKey: Keys.place)
         defaults.set(useCurrentLocation, forKey: Keys.useLocation)
         defaults.set(appStoreRegion, forKey: Keys.appStoreRegion)
@@ -161,7 +162,6 @@ final class SettingsStore {
             get: { self[keyPath: keyPath] },
             set: { newValue in
                 self[keyPath: keyPath] = newValue
-                self.save()
             }
         )
     }

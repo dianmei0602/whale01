@@ -341,9 +341,9 @@ struct StockView: View {
                                 .font(.gmSection)
                         }
                     }
-                    .foregroundStyle(.white)
-                    .frame(width: 62, height: 38)
-                    .background(Capsule().fill(Theme.accent))
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(width: 62, height: 44)
+                    .background(Capsule().fill(Theme.accentFill))
                 }
                 .buttonStyle(.plain)
                 .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || isSearching)
@@ -708,6 +708,7 @@ struct StockDetailView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(StockStore.self) private var stockStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flow: StockService.MoneyFlow?
     @State private var details: StockDetailData?
     @State private var loadingDetails = true
@@ -751,7 +752,7 @@ struct StockDetailView: View {
                 .refreshable { await reload() }
                 .onChange(of: tab) { _, _ in
                     // 切换页签时回到页签栏，避免停在上一页的滚动位置
-                    withAnimation(.easeOut(duration: 0.2)) {
+                    GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                         proxy.scrollTo("detailTabs", anchor: .top)
                     }
                 }
@@ -1417,6 +1418,7 @@ private struct ExpandableText: View {
     let text: String
     let collapsedLines: Int
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expanded = false
 
     var body: some View {
@@ -1429,7 +1431,7 @@ private struct ExpandableText: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             Button(expanded ? "收起" : "展开") {
-                withAnimation(.snappy) {
+                GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
                     expanded.toggle()
                 }
             }

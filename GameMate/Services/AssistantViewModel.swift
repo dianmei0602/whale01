@@ -20,7 +20,7 @@ final class AssistantViewModel {
 
     /// 一轮对话只有一个明确状态，避免多个布尔拼出互相矛盾的组合
     private(set) var turnState: TurnState = .idle
-    var isThinking: Bool { turnState != .idle }
+    var isThinking: Bool { turnState != .idle || turnGate.isBusy }
     var errorMessage: String?
     var toolNote: String?
     /// 流式回复正在逐字出现的内容
@@ -56,6 +56,8 @@ final class AssistantViewModel {
     private var voiceContextNote = ""
     /// 语音里上一条回答，作为「把刚才说的记下来」的兜底正文
     private var voiceFallbackText = ""
+    /// 文字、语音和主动消息共用同一把锁：最多排队 8 条，满后明确提示
+    private let turnGate = AssistantTurnGate(maxWaiting: 8)
 
     /// 一轮里要调三个以上工具时，把步骤摊开给用户看
     struct RunStep: Identifiable {
@@ -234,9 +236,6 @@ final class AssistantViewModel {
         history = []
         errorMessage = nil
         toolNote = nil
-        SourceRegistry.reset()
-        PlaceRegistry.reset()
-        CardRegistry.reset()
     }
 
     func switchTo(_ id: UUID) {
@@ -270,12 +269,16 @@ final class AssistantViewModel {
 
     /// 打开 App 时如果正赶上早上或晚上，它主动说一句
     func deliverBriefIfDue(todos: TodoStore, diary: DiaryStore, settings: SettingsStore) async {
-        guard !isThinking, !isBriefing, !ProactiveBrief.isSuppressedForAutomation else { return }
+        guard !isBriefing, !ProactiveBrief.isSuppressedForAutomation else { return }
         guard !ProactiveBrief.isMutedToday() else { return }
         guard let slot = ProactiveBrief.dueSlot(
             morningStart: settings.briefMorningStart,
             eveningStart: settings.briefEveningStart
         ), !ProactiveBrief.hasDelivered(slot) else { return }
+
+        guard await turnGate.acquire() else { return }
+        defer { turnGate.release() }
+        guard !isBriefing, !ProactiveBrief.hasDelivered(slot) else { return }
 
         isBriefing = true
         defer { isBriefing = false }
@@ -374,12 +377,20 @@ final class AssistantViewModel {
         voiceContext: VoiceContext? = nil
     ) async -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isThinking else { return nil }
+        guard !trimmed.isEmpty else { return nil }
+
+        guard await turnGate.acquire() else {
+            let message = "我还在处理前面的请求，稍后再试。"
+            errorMessage = message
+            return message
+        }
+        defer { turnGate.release() }
 
         guard let apiKey = Self.currentAPIKey else {
             errorMessage = DeepSeekError.missingKey.errorDescription
             return nil
         }
+
         autoApproveWrites = autoConfirmWrites
         voiceContextNote = voiceContext?.promptText ?? ""
         voiceFallbackText = voiceContext?.lastAssistantReply ?? ""
@@ -390,9 +401,7 @@ final class AssistantViewModel {
         }
 
         errorMessage = nil
-        SourceRegistry.reset()
-        PlaceRegistry.reset()
-        CardRegistry.reset()
+        let output = TurnOutput()
         deniedCalls.removeAll()
         traceItems.removeAll()
         steps = []
@@ -450,6 +459,7 @@ final class AssistantViewModel {
                     settings: settings,
                     todos: todos,
                     diary: diary,
+                    output: output,
                     lastAssistantText: voiceFallbackText.isEmpty
                         ? (messages.last(where: { $0.role == .assistant })?.text ?? "")
                         : voiceFallbackText
@@ -476,7 +486,7 @@ final class AssistantViewModel {
             guard let finalText, !finalText.isEmpty else {
                 throw DeepSeekError.emptyReply
             }
-            messages.append(ChatMessage(role: .assistant, parts: parts(text: finalText)))
+            messages.append(ChatMessage(role: .assistant, parts: parts(text: finalText, output: output)))
             saveChat()
             if speakReply {
                 if voiceCall {
@@ -501,7 +511,10 @@ final class AssistantViewModel {
                 streamingText = ""
                 streamBuffer = ""
                 if !partial.isEmpty {
-                    messages.append(ChatMessage(role: .assistant, parts: parts(text: partial)))
+                    messages.append(ChatMessage(
+                        role: .assistant,
+                        parts: parts(text: partial, output: output)
+                    ))
                     saveChat()
                 }
                 return partial.isEmpty ? nil : partial
@@ -513,7 +526,10 @@ final class AssistantViewModel {
             let message = (error as? DeepSeekError)?.errorDescription ?? FriendlyError.text(error)
             errorMessage = message
             // 已经查到的卡片和痕迹不该因为最后一步失败就消失
-            messages.append(ChatMessage(role: .assistant, parts: parts(text: "抱歉，出了点问题：\(message)")))
+            messages.append(ChatMessage(
+                role: .assistant,
+                parts: parts(text: "抱歉，出了点问题：\(message)", output: output)
+            ))
             saveChat()
             return "抱歉，出了点问题：\(message)"
         }
@@ -659,33 +675,33 @@ final class AssistantViewModel {
     }
 
     /// 这一轮做过什么，用一句话挂在回答上方
-    private func traceLine() -> String? {
+    private func traceLine(output: TurnOutput) -> String? {
         AssistantTrace.line(
             traceItems,
-            placeName: PlaceRegistry.items.first?.name,
-            sourceCount: SourceRegistry.items.count
+            placeName: output.places.first?.name,
+            sourceCount: output.sources.count
         )
     }
 
     /// 文字在前，卡片、地图和来源按工具执行顺序跟在后面；顺序就是界面上从上到下的顺序
-    private func parts(text: String) -> [ChatMessagePart] {
+    private func parts(text: String, output: TurnOutput) -> [ChatMessagePart] {
         var parts: [ChatMessagePart] = [.text(text)]
 
-        if let trace = traceLine() {
+        if let trace = traceLine(output: output) {
             parts.append(.trace(trace))
         }
 
-        let cards = CardRegistry.items
+        let cards = output.cards
         if !cards.isEmpty {
             parts.append(.cards(cards))
         }
 
-        let places = PlaceRegistry.items
+        let places = output.places
         if !places.isEmpty {
             parts.append(.places(places))
         }
 
-        let sources = SourceRegistry.items
+        let sources = output.sources
         if !sources.isEmpty {
             parts.append(.sources(sources))
         }

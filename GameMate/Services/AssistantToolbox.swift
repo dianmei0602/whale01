@@ -107,21 +107,28 @@ enum AssistantToolbox {
             access: .read,
             spec: spec(named: "get_weather"),
             confirmation: nil,
-            run: { args, context in await weather(args, settings: context.settings, suppressUI: context.suppressUI) }
+            run: { args, context in
+                await weather(
+                    args,
+                    settings: context.settings,
+                    output: context.output,
+                    suppressUI: context.suppressUI
+                )
+            }
         ),
         AssistantTool(
             name: "get_my_location",
             access: .read,
             spec: spec(named: "get_my_location"),
             confirmation: nil,
-            run: { _, _ in await location() }
+            run: { _, context in await location(output: context.output) }
         ),
         AssistantTool(
             name: "search_nearby",
             access: .read,
             spec: spec(named: "search_nearby"),
             confirmation: nil,
-            run: { args, _ in await nearby(args) }
+            run: { args, context in await nearby(args, output: context.output) }
         ),
         AssistantTool(
             name: "get_news",
@@ -142,14 +149,14 @@ enum AssistantToolbox {
             access: .read,
             spec: spec(named: "web_search"),
             confirmation: nil,
-            run: { args, _ in await webSearch(args) }
+            run: { args, context in await webSearch(args, output: context.output) }
         ),
         AssistantTool(
             name: "fetch_url",
             access: .read,
             spec: spec(named: "fetch_url"),
             confirmation: nil,
-            run: { args, _ in await fetchURL(args) }
+            run: { args, context in await fetchURL(args, output: context.output) }
         ),
         AssistantTool(
             name: "remember",
@@ -172,7 +179,9 @@ enum AssistantToolbox {
                 }
                 return "要加一条待办「\(title)」吗？"
             },
-            run: { args, context in manageTodos(args, todos: context.todos) }
+            run: { args, context in
+                manageTodos(args, todos: context.todos, output: context.output)
+            }
         ),
         AssistantTool(
             name: "read_diary",
@@ -211,7 +220,12 @@ enum AssistantToolbox {
 
     // MARK: - 工具实现
 
-    private static func weather(_ args: [String: Any], settings: SettingsStore, suppressUI: Bool = false) async -> String {
+    private static func weather(
+        _ args: [String: Any],
+        settings: SettingsStore,
+        output: TurnOutput,
+        suppressUI: Bool = false
+    ) async -> String {
         var place = settings.place
         if let city = (args["city"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty {
             if let results = try? await WeatherService.geocode(query: city), let first = results.first {
@@ -261,7 +275,7 @@ enum AssistantToolbox {
             }
 
             if !suppressUI {
-                CardRegistry.add(.weather(WeatherCard(
+                output.addCard(.weather(WeatherCard(
                 city: place.name,
                 temperature: Int(snapshot.current.temperature.rounded()),
                 condition: WeatherCode.describe(snapshot.current.code),
@@ -271,7 +285,7 @@ enum AssistantToolbox {
                 aqiLevel: air?.level,
                 windDirection: snapshot.current.windDirection.map(WindScale.direction),
                 windForce: WindScale.force(snapshot.current.wind)
-            )))
+                )))
             }
 
             return json(payload)
@@ -280,7 +294,7 @@ enum AssistantToolbox {
         }
     }
 
-    private static func location() async -> String {
+    private static func location(output: TurnOutput) async -> String {
         guard let current = await OneShotLocation().request() else {
             return json(["error": "拿不到定位，可能是没有授权"])
         }
@@ -292,7 +306,7 @@ enum AssistantToolbox {
             payload["address"] = address
         }
 
-        PlaceRegistry.add(.make(
+        output.addPlace(.make(
             name: "我的位置",
             address: payload["address"] as? String,
             coordinate: current.coordinate,
@@ -322,7 +336,7 @@ enum AssistantToolbox {
     }
 
     /// 系统地图的本地搜索：不需要任何 Key，直接用当前位置找附近的店
-    private static func nearby(_ args: [String: Any]) async -> String {
+    private static func nearby(_ args: [String: Any], output: TurnOutput) async -> String {
         let query = ((args["query"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else {
             return json(["error": "缺少要找的东西，比如「咖啡」"])
@@ -375,7 +389,7 @@ enum AssistantToolbox {
 
         for item in ordered.prefix(6) {
             guard let spot = item.placemark.location else { continue }
-            PlaceRegistry.add(.make(
+            output.addPlace(.make(
                 name: item.name ?? query,
                 address: item.placemark.title,
                 coordinate: spot.coordinate,
@@ -470,7 +484,7 @@ enum AssistantToolbox {
         }
     }
 
-    private static func webSearch(_ args: [String: Any]) async -> String {
+    private static func webSearch(_ args: [String: Any], output: TurnOutput) async -> String {
         let query = ((args["query"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else {
             return json(["error": "缺少搜索关键词"])
@@ -514,7 +528,7 @@ enum AssistantToolbox {
             // 顺手把这轮用到的网页记下来，界面上会列成「来源」
             for item in items {
                 guard let link = (item["url"] as? String).flatMap(URL.init(string:)) else { continue }
-                SourceRegistry.add(title: item["title"] as? String ?? "", url: link)
+                output.addSource(title: item["title"] as? String ?? "", url: link)
             }
 
             return json(["query": query, "results": items])
@@ -553,7 +567,7 @@ enum AssistantToolbox {
         return false
     }
 
-    private static func fetchURL(_ args: [String: Any]) async -> String {
+    private static func fetchURL(_ args: [String: Any], output: TurnOutput) async -> String {
         let raw = ((args["url"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return json(["error": "缺少 url"]) }
         guard let url = URL(string: raw),
@@ -597,7 +611,7 @@ enum AssistantToolbox {
 
             let title = firstMatch(html, pattern: "<title[^>]*>([\\s\\S]*?)</title>")
                 .map { HTMLText.plain($0) } ?? (url.host ?? url.absoluteString)
-                SourceRegistry.add(title: title, url: url)
+            output.addSource(title: title, url: url)
 
             // 先去掉导航、页眉页脚这类结构性噪声，否则前几千字全是菜单
             var cleaned = html
@@ -675,7 +689,11 @@ enum AssistantToolbox {
         return json(["days": days, "count": entries.count, "entries": payload])
     }
 
-    private static func manageTodos(_ args: [String: Any], todos: TodoStore) -> String {
+    private static func manageTodos(
+        _ args: [String: Any],
+        todos: TodoStore,
+        output: TurnOutput
+    ) -> String {
         let action = (args["action"] as? String) ?? "list"
 
         if action == "add" {
@@ -696,7 +714,7 @@ enum AssistantToolbox {
 
             todos.add(item)
             VoiceUndo.shared.record(.removeTodo(item.id), label: "加待办「\(title)」")
-            CardRegistry.add(.todo(TodoCard(
+            output.addCard(.todo(TodoCard(
                 title: title,
                 detail: item.dueDate.map { Format.relative($0) },
                 state: .added,

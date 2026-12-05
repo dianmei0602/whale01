@@ -16,7 +16,7 @@ struct CapabilitySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private let items: [Capability] = [
-        Capability(title: "天气", symbol: "cloud.sun.fill", tint: Theme.accent,
+        Capability(title: "天气", symbol: "cloud.sun.fill", tint: Theme.deepBlue,
                    prompt: "今天天气怎么样？"),
         Capability(title: "行情", symbol: "chart.line.uptrend.xyaxis", tint: Theme.coral,
                    prompt: "大盘现在怎么样？"),
@@ -24,7 +24,7 @@ struct CapabilitySheet: View {
                    prompt: "有什么值得看的游戏资讯？"),
         Capability(title: "榜单", symbol: "crown.fill", tint: Theme.journal,
                    prompt: "App Store 畅销榜现在前面是什么？"),
-        Capability(title: "待办", symbol: "checklist", tint: Theme.accentAlt,
+        Capability(title: "待办", symbol: "checklist", tint: Theme.accentFill,
                    prompt: "我今天还有什么没做完的？"),
         Capability(title: "日记", symbol: "book.closed.fill", tint: Theme.journal,
                    prompt: "回顾一下我这周的日记"),
@@ -51,7 +51,7 @@ struct CapabilitySheet: View {
                         VStack(spacing: 6) {
                             Image(systemName: item.symbol)
                                 .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.onAccent)
                                 .frame(width: 58, height: 58)
                                 .background(
                                     RoundedRectangle(cornerRadius: 15, style: .continuous)

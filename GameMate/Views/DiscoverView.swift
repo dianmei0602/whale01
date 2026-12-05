@@ -14,6 +14,7 @@ enum DiscoverSource: String, CaseIterable, Identifiable {
 
 struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var router = AppRouter.shared
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
@@ -96,7 +97,7 @@ struct DiscoverView: View {
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: router.tabReselect) { _, _ in
                 guard router.tab == .discover else { return }
-                withAnimation(.easeOut(duration: 0.2)) {
+                GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                     proxy.scrollTo("tabTop", anchor: .top)
                 }
             }
@@ -336,12 +337,12 @@ struct DiscoverView: View {
             if let discount = item.discount, discount > 0 {
                 Text("-\(discount)%")
                     .font(.gmMeta.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onAccent)
                     .lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(Theme.accent))
+                    .background(RoundedRectangle(cornerRadius: 5).fill(Theme.accentFill))
                 Text(Format.price(item.originalPrice, currency: item.currency))
                     .font(.gmMeta)
                     .foregroundStyle(Theme.tertiaryText)
@@ -466,23 +467,42 @@ private struct NewsCard: View {
         store.translation(for: item.id)
     }
 
+    private var displayedTitle: String {
+        NewsCardSemantics.displayedTitle(
+            original: item.title,
+            translation: translated,
+            showingTranslation: showTranslation
+        )
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if showTranslation, let translated {
-                Text(translated)
-                    .font(.system(size: featured ? 19 : 14, weight: featured ? .semibold : .medium))
-                    .foregroundStyle(Theme.textPrimary)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(featured ? 4 : 3)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(item.title)
-                    .font(.system(size: featured ? 19 : 14, weight: featured ? .semibold : .medium))
-                    .foregroundStyle(Theme.textPrimary)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(featured ? 4 : 3)
-                    .fixedSize(horizontal: false, vertical: true)
+        // 整卡是一个真正的 Button；翻译按钮作为 overlay 的兄弟节点，
+        // 独立命中，不会顺带打开原文。
+        Button {
+            if let link = item.link {
+                open(link)
             }
+        } label: {
+            cardContent
+        }
+        .buttonStyle(PressableCardStyle())
+        .accessibilityHint(item.link == nil ? "" : "打开原文")
+        .overlay(alignment: .bottomTrailing) {
+            if isEnglish {
+                translateButton
+                    .padding(.trailing, 14)
+            }
+        }
+    }
+
+    private var cardContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(displayedTitle)
+                .font(.system(size: featured ? 19 : 14, weight: featured ? .semibold : .medium))
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.leading)
+                .lineLimit(featured ? 4 : 3)
+                .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 5) {
                 Text(item.source)
@@ -498,7 +518,9 @@ private struct NewsCard: View {
                 Spacer(minLength: 0)
 
                 if isEnglish {
-                    translateButton
+                    // 给 overlay 里的翻译按钮留位，避免盖住来源/时间
+                    Color.clear
+                        .frame(width: 52, height: 1)
                 }
             }
         }
@@ -517,27 +539,30 @@ private struct NewsCard: View {
                 .strokeBorder(tint.opacity(0.22), lineWidth: 1)
         )
         .shadow(color: Theme.cardShadow, radius: 6, x: 0, y: 2)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if let link = item.link {
-                open(link)
-            }
-        }
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var translateButton: some View {
         Button {
-            if showTranslation {
+            switch NewsCardSemantics.translateAction(
+                showingTranslation: showTranslation,
+                hasTranslation: translated != nil,
+                isTranslating: store.isTranslating(item.id),
+                didFail: store.didFail(item.id)
+            ) {
+            case .showOriginal:
                 showTranslation = false
-            } else if translated != nil {
+            case .showTranslation:
                 showTranslation = true
-            } else {
+            case .translate, .retry:
                 Task {
                     await store.translate(item)
                     if translated != nil {
                         showTranslation = true
                     }
                 }
+            case .unavailable:
+                break
             }
         } label: {
             Group {
@@ -552,11 +577,14 @@ private struct NewsCard: View {
                         .font(.system(.caption).weight(.medium))
                 }
             }
-            .foregroundStyle(store.didFail(item.id) ? Theme.warning : Theme.accentAlt)
+            .foregroundStyle(store.didFail(item.id) ? Theme.warning : Theme.accentText)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(Capsule().fill((store.didFail(item.id) ? Theme.warning : Theme.accentAlt).opacity(0.12)))
+            .background(Capsule().fill((store.didFail(item.id) ? Theme.warning : Theme.accentText).opacity(0.12)))
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(showTranslation ? "显示原文" : "翻译标题")
     }
 }

@@ -315,8 +315,11 @@ struct SettingsView: View {
                                     Image(systemName: "xmark")
                                         .font(.system(size: 10, weight: .semibold))
                                         .foregroundStyle(.secondary)
+                                        .frame(width: 44, height: 44)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("删除这条记忆")
                             }
                         }
                         Button("清除全部记忆", role: .destructive) {
@@ -566,7 +569,6 @@ struct SettingsView: View {
                     ForEach(results) { hit in
                         Button {
                             settings.place = hit.place
-                            settings.save()
                             results = []
                             query = ""
                             hideKeyboard()
@@ -612,7 +614,6 @@ struct SettingsView: View {
             get: { settings.useCurrentLocation },
             set: { realtime in
                 settings.useCurrentLocation = realtime
-                settings.save()
                 if realtime { location.request() }
             }
         )

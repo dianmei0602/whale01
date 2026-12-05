@@ -117,17 +117,20 @@ struct SegmentedBar<Item: Hashable>: View {
     let items: [Item]
     let title: (Item) -> String
     @Binding var selection: Item
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 4) {
             ForEach(items, id: \.self) { item in
                 Button {
-                    withAnimation(.snappy) { selection = item }
+                    GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
+                        selection = item
+                    }
                 } label: {
                     Text(title(item))
                         .font(.gmSection)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        .frame(minHeight: 44)
                         .background {
                             if selection == item {
                                 Color.clear
@@ -135,6 +138,7 @@ struct SegmentedBar<Item: Hashable>: View {
                             }
                         }
                         .foregroundStyle(selection == item ? Theme.textPrimary : Theme.secondaryText)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
