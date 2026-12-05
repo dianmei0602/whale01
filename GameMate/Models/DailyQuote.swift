@@ -60,9 +60,11 @@ enum DailyQuotes {
     static let all: [DailyQuote] = loadLibrary()
 
     private static func loadLibrary() -> [DailyQuote] {
-        let bundle = Bundle(for: BundleToken.self)
-        guard let url = bundle.url(forResource: "quotes", withExtension: "txt")
-                ?? Bundle.main.url(forResource: "quotes", withExtension: "txt"),
+        let bundles = [Bundle(for: BundleToken.self), Bundle.main] + Bundle.allBundles
+        let resourceURL = bundles
+            .compactMap { $0.url(forResource: "quotes", withExtension: "txt") }
+            .first
+        guard let url = resourceURL,
               let text = try? String(contentsOf: url, encoding: .utf8) else {
             return fallback
         }
