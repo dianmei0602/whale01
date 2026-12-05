@@ -161,11 +161,17 @@ enum NewsService {
         ("https://www.yystv.cn/rss/feed", "游研社")
     ]
 
-    static func fetchGameNews() async -> [NewsItem] {
+    static func fetchGameNews(
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) async -> [NewsItem] {
         await withTaskGroup(of: [NewsItem].self) { group in
             for feed in gameFeeds {
                 group.addTask {
-                    (try? await fetchFeed(urlString: feed.url, source: feed.source)) ?? []
+                    (try? await fetchFeed(
+                        urlString: feed.url,
+                        source: feed.source,
+                        cacheBehavior: cacheBehavior
+                    )) ?? []
                 }
             }
             var all: [NewsItem] = []
@@ -177,13 +183,21 @@ enum NewsService {
     }
 
     /// 某个关键词的资讯：Hacker News 搜索，可选再挂一个 RSS 源
-    static func fetchTopicNews(query: String, extraFeed: (url: String, source: String)? = nil) async throws -> [NewsItem] {
-        async let hackerNews = fetchHackerNews(query: query)
+    static func fetchTopicNews(
+        query: String,
+        extraFeed: (url: String, source: String)? = nil,
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) async throws -> [NewsItem] {
+        async let hackerNews = fetchHackerNews(query: query, cacheBehavior: cacheBehavior)
         let hn = (try? await hackerNews) ?? []
 
         var items = hn
         if let extraFeed {
-            items += (try? await fetchFeed(urlString: extraFeed.url, source: extraFeed.source)) ?? []
+            items += (try? await fetchFeed(
+                urlString: extraFeed.url,
+                source: extraFeed.source,
+                cacheBehavior: cacheBehavior
+            )) ?? []
         }
 
         let merged = dedupeAndSort(items, limit: 60)
@@ -191,27 +205,43 @@ enum NewsService {
         return merged
     }
 
-    static func fetchLLMNews(query: String) async throws -> [NewsItem] {
+    static func fetchLLMNews(
+        query: String,
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) async throws -> [NewsItem] {
         try await fetchTopicNews(
             query: query,
-            extraFeed: ("https://huggingface.co/blog/feed.xml", "Hugging Face")
+            extraFeed: ("https://huggingface.co/blog/feed.xml", "Hugging Face"),
+            cacheBehavior: cacheBehavior
         )
     }
 
-    static func fetchNvidiaNews() async throws -> [NewsItem] {
-        try await fetchTopicNews(query: "Nvidia")
+    static func fetchNvidiaNews(
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) async throws -> [NewsItem] {
+        try await fetchTopicNews(query: "Nvidia", cacheBehavior: cacheBehavior)
     }
 
     /// 新浪财经滚动新闻，给股市页用
-    static func fetchFinanceNews() async throws -> [NewsItem] {
-        try await fetchSinaRoll(lid: 2516, fallbackSource: "新浪财经")
+    static func fetchFinanceNews(
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) async throws -> [NewsItem] {
+        try await fetchSinaRoll(
+            lid: 2516,
+            fallbackSource: "新浪财经",
+            cacheBehavior: cacheBehavior
+        )
     }
 
-    private static func fetchSinaRoll(lid: Int, fallbackSource: String) async throws -> [NewsItem] {
+    private static func fetchSinaRoll(
+        lid: Int,
+        fallbackSource: String,
+        cacheBehavior: HTTPRequestCacheBehavior
+    ) async throws -> [NewsItem] {
         guard let url = URL(string: "https://feed.mix.sina.com.cn/api/roll/get?pageid=153&lid=\(lid)&num=30&page=1") else {
             throw NewsError.badURL
         }
-        let data = try await HTTP.get(url, timeout: 20)
+        let data = try await HTTP.get(url, timeout: 20, cacheBehavior: cacheBehavior)
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let result = root["result"] as? [String: Any],
@@ -254,9 +284,18 @@ enum NewsService {
         return dedupeAndSort(items, limit: 40)
     }
 
-    static func fetchFeed(urlString: String, source: String) async throws -> [NewsItem] {
+    static func fetchFeed(
+        urlString: String,
+        source: String,
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) async throws -> [NewsItem] {
         guard let url = URL(string: urlString) else { throw NewsError.badURL }
-        let data = try await HTTP.get(url, accept: "application/rss+xml, application/xml, text/xml, */*", timeout: 20)
+        let data = try await HTTP.get(
+            url,
+            accept: "application/rss+xml, application/xml, text/xml, */*",
+            timeout: 20,
+            cacheBehavior: cacheBehavior
+        )
 
         let entries = RSSParser().parse(data: data)
         return entries.compactMap { entry in
@@ -281,7 +320,10 @@ enum NewsService {
         }
     }
 
-    static func fetchHackerNews(query: String) async throws -> [NewsItem] {
+    static func fetchHackerNews(
+        query: String,
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) async throws -> [NewsItem] {
         var components = URLComponents(string: "https://hn.algolia.com/api/v1/search")
         components?.queryItems = [
             URLQueryItem(name: "query", value: query),
@@ -290,7 +332,7 @@ enum NewsService {
         ]
         guard let url = components?.url else { throw NewsError.badURL }
 
-        let data = try await HTTP.get(url, timeout: 20)
+        let data = try await HTTP.get(url, timeout: 20, cacheBehavior: cacheBehavior)
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let hits = root["hits"] as? [[String: Any]] else {
@@ -359,6 +401,7 @@ final class NewsFeedViewModel {
     private var loadedKeywords: String = ""
     /// 只让最新一次请求的结果落地，避免快速切换时旧响应后到覆盖新内容
     private var loadToken = 0
+    private var refreshQueue = RefreshQueueState()
 
     init(kind: Kind) {
         self.kind = kind
@@ -373,11 +416,29 @@ final class NewsFeedViewModel {
             cacheMatches = (loadedKeywords == keywords)
         }
         if !force && hasLoadedFromNetwork && !items.isEmpty && cacheMatches { return }
+        guard refreshQueue.request(force: force, isLoading: isLoading) else { return }
 
+        var shouldForce = force
+        repeat {
+            await performLoad(keywords: keywords, force: shouldForce)
+            shouldForce = refreshQueue.finish()
+        } while shouldForce
+    }
+
+    private func performLoad(keywords: String, force: Bool) async {
+        let cacheMatches: Bool
+        switch kind {
+        case .games, .nvidia, .aiTech, .finance:
+            cacheMatches = true
+        case .llm:
+            cacheMatches = (loadedKeywords == keywords)
+        }
         if !cacheMatches { items = [] }
 
         // 冷启动先用磁盘上的上一份顶着，别让用户对着空屏等网络
-        if items.isEmpty, let cached = FeedCache.load([NewsItem].self, key: cacheKey(for: keywords)) {
+        if !force,
+           items.isEmpty,
+           let cached = FeedCache.load([NewsItem].self, key: cacheKey(for: keywords)) {
             items = Array(cached.value.prefix(10))
             lastUpdated = cached.savedAt
         }
@@ -393,32 +454,40 @@ final class NewsFeedViewModel {
 
         var loaded: [NewsItem] = []
         var failure: String?
+        let cacheBehavior: HTTPRequestCacheBehavior = force ? .networkOnly : .useProtocol
 
         switch kind {
         case .games:
-            loaded = await NewsService.fetchGameNews()
+            loaded = await NewsService.fetchGameNews(cacheBehavior: cacheBehavior)
             if loaded.isEmpty { failure = "暂时没有获取到游戏资讯，稍后再试" }
         case .llm:
             do {
-                loaded = try await NewsService.fetchLLMNews(query: keywords)
+                loaded = try await NewsService.fetchLLMNews(
+                    query: keywords,
+                    cacheBehavior: cacheBehavior
+                )
             } catch {
                 failure = "加载失败：\(FriendlyError.text(error))"
             }
         case .nvidia:
             do {
-                loaded = try await NewsService.fetchNvidiaNews()
+                loaded = try await NewsService.fetchNvidiaNews(cacheBehavior: cacheBehavior)
             } catch {
                 failure = "加载失败：\(FriendlyError.text(error))"
             }
         case .aiTech:
             do {
-                loaded = try await NewsService.fetchFeed(urlString: "https://www.qbitai.com/feed", source: "量子位")
+                loaded = try await NewsService.fetchFeed(
+                    urlString: "https://www.qbitai.com/feed",
+                    source: "量子位",
+                    cacheBehavior: cacheBehavior
+                )
             } catch {
                 failure = "加载失败：\(FriendlyError.text(error))"
             }
         case .finance:
             do {
-                loaded = try await NewsService.fetchFinanceNews()
+                loaded = try await NewsService.fetchFinanceNews(cacheBehavior: cacheBehavior)
             } catch {
                 failure = "加载失败：\(FriendlyError.text(error))"
             }

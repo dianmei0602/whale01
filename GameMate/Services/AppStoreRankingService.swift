@@ -18,23 +18,43 @@ enum AppStoreError: LocalizedError {
 enum AppStoreRankingService {
     private static let gamesGenreId = "6014"
 
-    static func fetch(chart: AppChart, region: String) async throws -> [AppRankItem] {
-        if let items = try? await fetchLegacy(chart: chart, region: region), !items.isEmpty {
+    static func fetch(
+        chart: AppChart,
+        region: String,
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) async throws -> [AppRankItem] {
+        if let items = try? await fetchLegacy(
+            chart: chart,
+            region: region,
+            cacheBehavior: cacheBehavior
+        ), !items.isEmpty {
             return items
         }
         if chart == .free {
-            if let items = try? await fetchMarketing(region: region), !items.isEmpty {
+            if let items = try? await fetchMarketing(
+                region: region,
+                cacheBehavior: cacheBehavior
+            ), !items.isEmpty {
                 return items
             }
         }
         throw AppStoreError.empty
     }
 
-    private static func fetchLegacy(chart: AppChart, region: String) async throws -> [AppRankItem] {
+    private static func fetchLegacy(
+        chart: AppChart,
+        region: String,
+        cacheBehavior: HTTPRequestCacheBehavior
+    ) async throws -> [AppRankItem] {
         let urlString = "https://itunes.apple.com/\(region)/rss/\(chart.legacyPath)/limit=50/genre=\(gamesGenreId)/json"
         guard let url = URL(string: urlString) else { throw AppStoreError.empty }
 
-        let data = try await HTTP.get(url, accept: "application/json", timeout: 20)
+        let data = try await HTTP.get(
+            url,
+            accept: "application/json",
+            timeout: 20,
+            cacheBehavior: cacheBehavior
+        )
 
         return try parseLegacy(data, chart: chart, region: region)
     }
@@ -79,11 +99,19 @@ enum AppStoreRankingService {
         }
     }
 
-    private static func fetchMarketing(region: String) async throws -> [AppRankItem] {
+    private static func fetchMarketing(
+        region: String,
+        cacheBehavior: HTTPRequestCacheBehavior
+    ) async throws -> [AppRankItem] {
         guard let url = URL(string: "https://rss.applemarketingtools.com/api/v2/\(region)/apps/top-free/50/apps.json") else {
             throw AppStoreError.empty
         }
-        let data = try await HTTP.get(url, accept: "application/json", timeout: 20)
+        let data = try await HTTP.get(
+            url,
+            accept: "application/json",
+            timeout: 20,
+            cacheBehavior: cacheBehavior
+        )
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let feed = root["feed"] as? [String: Any],
@@ -134,6 +162,7 @@ final class AppRankViewModel {
     private var loadedRegion: String = ""
     /// 只让最新一次请求的结果落地，避免切区域时旧响应后到覆盖新榜单
     private var loadToken = 0
+    private var refreshQueue = RefreshQueueState()
 
     init(chart: AppChart) {
         self.chart = chart
@@ -142,11 +171,23 @@ final class AppRankViewModel {
     func load(region: String, force: Bool = false) async {
         let sameRegion = (loadedRegion == region)
         if !force && hasLoadedFromNetwork && !items.isEmpty && sameRegion { return }
+        guard refreshQueue.request(force: force, isLoading: isLoading) else { return }
 
+        var shouldForce = force
+        repeat {
+            await performLoad(region: region, force: shouldForce)
+            shouldForce = refreshQueue.finish()
+        } while shouldForce
+    }
+
+    private func performLoad(region: String, force: Bool) async {
+        let sameRegion = (loadedRegion == region)
         if !sameRegion { items = [] }
 
         let key = "apprank.\(chart.rawValue).\(region)"
-        if items.isEmpty, let cached = FeedCache.load([AppRankItem].self, key: key) {
+        if !force,
+           items.isEmpty,
+           let cached = FeedCache.load([AppRankItem].self, key: key) {
             items = Array(cached.value.prefix(10))
             lastUpdated = cached.savedAt
         }
@@ -161,7 +202,12 @@ final class AppRankViewModel {
         }
 
         do {
-            let fetched = try await AppStoreRankingService.fetch(chart: chart, region: region)
+            let cacheBehavior: HTTPRequestCacheBehavior = force ? .networkOnly : .useProtocol
+            let fetched = try await AppStoreRankingService.fetch(
+                chart: chart,
+                region: region,
+                cacheBehavior: cacheBehavior
+            )
             let loaded = Array(fetched.prefix(10))
             guard token == loadToken else { return }
             items = loaded

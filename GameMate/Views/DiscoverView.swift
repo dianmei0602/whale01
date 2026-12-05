@@ -15,6 +15,7 @@ enum DiscoverSource: String, CaseIterable, Identifiable {
 struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var navigation = AppNavigationModel.shared
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
@@ -28,6 +29,7 @@ struct DiscoverView: View {
     @State private var hotZhihu = HotListViewModel(source: .zhihu)
 
     @State private var sheet: SheetTarget?
+    @State private var lastAutomaticRefreshAt: Date?
 
     private enum SheetTarget: Identifiable {
         case reading(ReadingLink)
@@ -98,12 +100,21 @@ struct DiscoverView: View {
                 GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                     proxy.scrollTo("tabTop", anchor: .top)
                 }
+                Task { await refreshAutomaticallyIfNeeded() }
             }
             .refreshable {
                 await loadCurrent(force: true)
             }
             .task {
                 await loadCurrent(force: false)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await refreshAutomaticallyIfNeeded() }
+            }
+            .onChange(of: navigation.selectedTab) { _, tab in
+                guard tab == .discover else { return }
+                Task { await refreshAutomaticallyIfNeeded() }
             }
             .onChange(of: source) { _, newSource in
                 UserDefaults.standard.set(newSource.rawValue, forKey: Self.sourceKey)
@@ -427,6 +438,20 @@ struct DiscoverView: View {
     }
 
     // MARK: - 数据
+
+    private func refreshAutomaticallyIfNeeded() async {
+        let now = Date()
+        guard DiscoverRefreshPolicy.shouldRefresh(
+            isAppActive: scenePhase == .active,
+            isDiscoverSelected: navigation.selectedTab == .discover,
+            lastAutomaticRefreshAt: lastAutomaticRefreshAt,
+            now: now
+        ) else {
+            return
+        }
+        lastAutomaticRefreshAt = now
+        await loadCurrent(force: true)
+    }
 
     private func loadCurrent(force: Bool) async {
         switch source {

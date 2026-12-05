@@ -14,7 +14,10 @@ enum SteamError: LocalizedError {
 }
 
 enum SteamService {
-    static func fetchAll(region: String) async throws -> [SteamCategory: [SteamItem]] {
+    static func fetchAll(
+        region: String,
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) async throws -> [SteamCategory: [SteamItem]] {
         var components = URLComponents(string: "https://store.steampowered.com/api/featuredcategories")
         components?.queryItems = [
             URLQueryItem(name: "cc", value: region),
@@ -22,7 +25,12 @@ enum SteamService {
         ]
         guard let url = components?.url else { throw SteamError.empty }
 
-        let data = try await HTTP.get(url, accept: "application/json", timeout: 25)
+        let data = try await HTTP.get(
+            url,
+            accept: "application/json",
+            timeout: 25,
+            cacheBehavior: cacheBehavior
+        )
 
         return try parse(data)
     }
@@ -74,6 +82,7 @@ final class SteamViewModel {
     var lastUpdated: Date?
     private var hasLoadedFromNetwork = false
     private var loadedRegion: String = ""
+    private var refreshQueue = RefreshQueueState()
 
     var items: [SteamItem] {
         sections[selected] ?? []
@@ -82,11 +91,23 @@ final class SteamViewModel {
     func load(region: String, force: Bool = false) async {
         let sameRegion = (loadedRegion == region)
         if !force && hasLoadedFromNetwork && !sections.isEmpty && sameRegion { return }
+        guard refreshQueue.request(force: force, isLoading: isLoading) else { return }
 
+        var shouldForce = force
+        repeat {
+            await performLoad(region: region, force: shouldForce)
+            shouldForce = refreshQueue.finish()
+        } while shouldForce
+    }
+
+    private func performLoad(region: String, force: Bool) async {
+        let sameRegion = (loadedRegion == region)
         if !sameRegion { sections = [:] }
 
         let key = "steam.\(region)"
-        if sections.isEmpty, let cached = FeedCache.load([SteamCategory: [SteamItem]].self, key: key) {
+        if !force,
+           sections.isEmpty,
+           let cached = FeedCache.load([SteamCategory: [SteamItem]].self, key: key) {
             sections = cached.value.mapValues { Array($0.prefix(10)) }
             lastUpdated = cached.savedAt
             if !sections.keys.contains(selected),
@@ -95,14 +116,16 @@ final class SteamViewModel {
             }
         }
 
-        if isLoading { return }
-
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
 
         do {
-            let fetched = try await SteamService.fetchAll(region: region)
+            let cacheBehavior: HTTPRequestCacheBehavior = force ? .networkOnly : .useProtocol
+            let fetched = try await SteamService.fetchAll(
+                region: region,
+                cacheBehavior: cacheBehavior
+            )
             sections = fetched.mapValues { Array($0.prefix(10)) }
             loadedRegion = region
             hasLoadedFromNetwork = true

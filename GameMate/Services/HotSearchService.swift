@@ -16,16 +16,23 @@ enum HotSearchError: LocalizedError {
 enum HotSearchService {
     private static let browserUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-    static func fetch(_ source: HotSource) async throws -> [HotTopic] {
+    static func fetch(
+        _ source: HotSource,
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) async throws -> [HotTopic] {
         switch source {
-        case .weibo: return try await fetchWeibo()
-        case .zhihu: return try await fetchZhihu()
+        case .weibo:
+            return try await fetchWeibo(cacheBehavior: cacheBehavior)
+        case .zhihu:
+            return try await fetchZhihu(cacheBehavior: cacheBehavior)
         }
     }
 
     // MARK: - 微博
 
-    private static func fetchWeibo() async throws -> [HotTopic] {
+    private static func fetchWeibo(
+        cacheBehavior: HTTPRequestCacheBehavior
+    ) async throws -> [HotTopic] {
         guard let url = URL(string: "https://weibo.com/ajax/side/hotSearch") else {
             throw HotSearchError.empty
         }
@@ -34,7 +41,8 @@ enum HotSearchService {
             url,
             accept: "application/json, text/plain, */*",
             headers: ["Referer": "https://weibo.com/"],
-            timeout: 20
+            timeout: 20,
+            cacheBehavior: cacheBehavior
         )
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -69,12 +77,19 @@ enum HotSearchService {
 
     // MARK: - 知乎
 
-    private static func fetchZhihu() async throws -> [HotTopic] {
+    private static func fetchZhihu(
+        cacheBehavior: HTTPRequestCacheBehavior
+    ) async throws -> [HotTopic] {
         guard let url = URL(string: "https://api.zhihu.com/topstory/hot-lists/total?limit=50") else {
             throw HotSearchError.empty
         }
 
-        let data = try await HTTP.get(url, accept: "application/json", timeout: 20)
+        let data = try await HTTP.get(
+            url,
+            accept: "application/json",
+            timeout: 20,
+            cacheBehavior: cacheBehavior
+        )
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = root["data"] as? [[String: Any]] else {
@@ -149,6 +164,7 @@ final class HotListViewModel {
     var errorMessage: String?
     var lastUpdated: Date?
     private var hasLoadedFromNetwork = false
+    private var refreshQueue = RefreshQueueState()
 
     init(source: HotSource) {
         self.source = source
@@ -156,21 +172,34 @@ final class HotListViewModel {
 
     func load(force: Bool = false) async {
         if !force && hasLoadedFromNetwork && !topics.isEmpty { return }
+        guard refreshQueue.request(force: force, isLoading: isLoading) else { return }
 
+        var shouldForce = force
+        repeat {
+            await performLoad(force: shouldForce)
+            shouldForce = refreshQueue.finish()
+        } while shouldForce
+    }
+
+    private func performLoad(force: Bool) async {
         let key = "hot.\(source.rawValue)"
-        if topics.isEmpty, let cached = FeedCache.load([HotTopic].self, key: key) {
+        if !force,
+           topics.isEmpty,
+           let cached = FeedCache.load([HotTopic].self, key: key) {
             topics = Array(cached.value.prefix(10))
             lastUpdated = cached.savedAt
         }
-
-        if isLoading { return }
 
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
 
         do {
-            let fetched = try await HotSearchService.fetch(source)
+            let cacheBehavior: HTTPRequestCacheBehavior = force ? .networkOnly : .useProtocol
+            let fetched = try await HotSearchService.fetch(
+                source,
+                cacheBehavior: cacheBehavior
+            )
             topics = Array(fetched.prefix(10))
             hasLoadedFromNetwork = true
             lastUpdated = Date()

@@ -15,6 +15,20 @@ enum HTTPError: LocalizedError {
     }
 }
 
+enum HTTPRequestCacheBehavior {
+    case useProtocol
+    case networkOnly
+
+    var cachePolicy: URLRequest.CachePolicy {
+        switch self {
+        case .useProtocol:
+            return .useProtocolCachePolicy
+        case .networkOnly:
+            return .reloadIgnoringLocalCacheData
+        }
+    }
+}
+
 /// 全站统一的网络出口：一处设置 UA、超时、错误判定和日志
 enum HTTP {
     static let browserUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
@@ -24,16 +38,37 @@ enum HTTP {
         accept: String = "application/json, text/html, */*",
         userAgent: String = HTTP.browserUserAgent,
         headers: [String: String] = [:],
-        timeout: TimeInterval = 25
+        timeout: TimeInterval = 25,
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
     ) async throws -> Data {
+        let request = makeGetRequest(
+            url,
+            accept: accept,
+            userAgent: userAgent,
+            headers: headers,
+            timeout: timeout,
+            cacheBehavior: cacheBehavior
+        )
+        return try await send(request, retries: 1)
+    }
+
+    static func makeGetRequest(
+        _ url: URL,
+        accept: String = "application/json, text/html, */*",
+        userAgent: String = HTTP.browserUserAgent,
+        headers: [String: String] = [:],
+        timeout: TimeInterval = 25,
+        cacheBehavior: HTTPRequestCacheBehavior = .useProtocol
+    ) -> URLRequest {
         var request = URLRequest(url: url)
         request.timeoutInterval = timeout
+        request.cachePolicy = cacheBehavior.cachePolicy
         request.setValue(accept, forHTTPHeaderField: "Accept")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         for (key, value) in headers {
             request.setValue(value, forHTTPHeaderField: key)
         }
-        return try await send(request, retries: 1)
+        return request
     }
 
     static func postJSON(
