@@ -207,8 +207,8 @@ jobs:
         run: |
           set -x
           DEVICE_UDID="$(cat sim-udid.txt)"
-          gtimeout 90 xcrun simctl boot "$DEVICE_UDID" || true
-          gtimeout 180 xcrun simctl bootstatus "$DEVICE_UDID" -b
+          gtimeout 120 xcrun simctl boot "$DEVICE_UDID" || true
+          gtimeout 420 xcrun simctl bootstatus "$DEVICE_UDID" -b
           APP_PATH="$(find build-sim/Build/Products/Debug-iphonesimulator -maxdepth 1 -type d -name '*.app' -print -quit)"
           test -n "$APP_PATH"
           gtimeout 120 xcrun simctl install "$DEVICE_UDID" "$APP_PATH"
