@@ -2,6 +2,15 @@
 
 一个用 SwiftUI 写的 iOS 单机 App：待办、天气、游戏新闻、大模型资讯、英伟达新闻、GitHub 热榜、手游免费/畅销榜、Steam 畅销榜、微博与知乎热搜、语音 AI 助手，以及播放手机里的音乐。除 AI 助手需要自备 DeepSeek Key 外，其余数据都来自公开免费接口，不需要注册任何东西。
 
+## 当前交接入口
+
+- 长期远端：[dianmei0602/whale01](https://github.com/dianmei0602/whale01)
+- 当前开发分支：[refactor/view-splits](https://github.com/dianmei0602/whale01/tree/refactor/view-splits)
+- 完整交接记录：[docs/HANDOFF_2026-12-05.md](docs/HANDOFF_2026-12-05.md)
+- 当前测试 IPA：[GitHub 预发布页](https://github.com/dianmei0602/whale01/releases/tag/gamemate-refactor-2026-12-05)
+
+旧地址 `winbot001/GameMate` 仍作为历史远端保留，但当前账号没有写权限；后续开发以 `whale01/refactor/view-splits` 为准。
+
 ## 功能一览
 
 | 页签 | 内容 | 数据来源 |
@@ -57,7 +66,7 @@ GitHub Actions 的 macOS 分钟数用完后会卡在「账户有未付款项」�
 
 | 工作流 | 干什么 | 触发 |
 | --- | --- | --- |
-| `ios-ipa` | 跑单元测试 → 编真机 Release 包 → 打成 `GameMate.ipa`（不签名） | push 到 `main` |
+| `ios-ipa` | 跑单元测试 → 编真机 Release 包 → 打成 `GameMate.ipa`（不签名） | push 到 `main` 或 `refactor/view-splits` |
 | `preview` | 编模拟器包 → 逐页截图（四个页签 + 发现页各来源 + 播放器 + 日记） | 手动 |
 
 不签名是故意的：装到真机上由 Sideloadly 用你自己的 Apple ID 重签。
@@ -65,9 +74,9 @@ GitHub Actions 的 macOS 分钟数用完后会卡在「账户有未付款项」�
 ### 路线 A（推荐）：直接用现有的 GitHub 仓库
 
 1. 打开 https://codemagic.io，用 **GitHub** 账号登录并授权（只要求读仓库 + 注册 webhook 的权限）。
-2. **Add application** → 选 GitHub → 选中 `winbot001/GameMate` → 框架选 **Flutter/Other → iOS**。
+2. **Add application** → 选 GitHub → 选中 `dianmei0602/whale01` → 框架选 **Flutter/Other → iOS**。
 3. Codemagic 会自动读取仓库根目录的 `codemagic.yaml`，工作流列表里出现 `ios-ipa` 和 `preview`。
-4. 点 `ios-ipa` 的 **Start new build**，约 5 分钟出包，在构建页面的 **Artifacts** 里下载 `GameMate.ipa`。
+4. 分支选择 `refactor/view-splits`，点 `ios-ipa` 的 **Start new build**，约 5 分钟出包，在构建页面的 **Artifacts** 里下载 `GameMate.ipa`。
 
 ### 路线 B：代码搬到 Bitbucket 私有仓库
 
