@@ -89,6 +89,21 @@ final class InteractionSemanticsTests: XCTestCase {
         XCTAssertFalse(ScrollMetrics.isNearBottom(bottomY: 900, viewportHeight: 0))
     }
 
+    func testNearBottomHysteresisPreventsBoundaryFlicker() {
+        XCTAssertTrue(
+            ScrollMetrics.nextNearBottom(currentlyNear: true, bottomY: 920, viewportHeight: 800)
+        )
+        XCTAssertFalse(
+            ScrollMetrics.nextNearBottom(currentlyNear: true, bottomY: 970, viewportHeight: 800)
+        )
+        XCTAssertTrue(
+            ScrollMetrics.nextNearBottom(currentlyNear: false, bottomY: 860, viewportHeight: 800)
+        )
+        XCTAssertTrue(
+            ScrollMetrics.nextNearBottom(currentlyNear: false, bottomY: 790, viewportHeight: 800)
+        )
+    }
+
     func testBottomEdgeYSubtractsBottomSafeAreaOnly() {
         XCTAssertEqual(
             ScrollMetrics.bottomEdgeY(totalHeight: 800, safeAreaBottom: 100),

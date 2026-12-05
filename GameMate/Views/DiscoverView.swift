@@ -232,17 +232,13 @@ struct DiscoverView: View {
                 }
             }
 
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: Space.m, alignment: .top),
-                    GridItem(.flexible(), spacing: Space.m, alignment: .top)
-                ],
-                spacing: Space.m
-            ) {
-                ForEach(Array(vm.items.dropFirst().enumerated()), id: \.element.id) { index, item in
-                    NewsCard(item: item, store: translations, tint: cardTint(index + 1)) { url in
-                        sheet = .reading(ReadingLink(url))
-                    }
+            MasonryGrid(
+                items: Array(vm.items.dropFirst()),
+                spacing: Space.m,
+                weight: { max(40, $0.title.count * 2 + 30) }
+            ) { index, item in
+                NewsCard(item: item, store: translations, tint: cardTint(index + 1)) { url in
+                    sheet = .reading(ReadingLink(url))
                 }
             }
         }
@@ -265,25 +261,34 @@ struct DiscoverView: View {
             }
             infoLine(icon: "globe.asia.australia.fill", text: "App Store \(regionName) · 游戏类畅销榜")
 
-            ForEach(Array(vm.items.enumerated()), id: \.element.id) { index, item in
+            MasonryGrid(
+                items: vm.items,
+                spacing: Space.m,
+                weight: { 90 + min(40, $0.name.count * 2) }
+            ) { index, item in
                 Button {
                     sheet = .app(item)
                 } label: {
-                    HStack(spacing: Space.m) {
-                        RankBadge(rank: item.rank)
-                        RemoteImage(url: item.artworkURL, size: 52, corner: 12)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(item.name)
-                                .font(.gmBody.weight(.semibold))
-                                .foregroundStyle(Theme.textPrimary)
-                                .lineLimit(1)
-                            Text(item.developer)
-                                .font(.gmMeta)
-                                .foregroundStyle(Theme.tertiaryText)
-                                .lineLimit(1)
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        HStack(alignment: .top) {
+                            RemoteImage(url: item.artworkURL, size: 54, corner: 13)
+                            Spacer(minLength: 0)
+                            RankBadge(rank: item.rank)
                         }
-                        Spacer(minLength: 0)
+
+                        Text(item.name)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Theme.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Text(item.developer)
+                            .font(.caption2)
+                            .foregroundStyle(Theme.tertiaryText)
+                            .lineLimit(1)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .glassRow(padding: 12, tint: cardTint(index))
                 }
                 .buttonStyle(PressableCardStyle())
@@ -318,28 +323,58 @@ struct DiscoverView: View {
             if let error = steam.errorMessage {
                 offlineNote(error)
             }
-            ForEach(Array(steam.items.enumerated()), id: \.element.id) { index, item in
+            MasonryGrid(
+                items: steam.items,
+                spacing: Space.m,
+                weight: { 120 + min(40, $0.name.count * 2) }
+            ) { index, item in
                 Button {
                     if let url = URL(string: "https://store.steampowered.com/app/\(item.id)") {
                         sheet = .reading(ReadingLink(url))
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: Space.s) {
-                        RemoteWideImage(url: item.imageURL, height: 100)
-                        HStack(spacing: Space.s) {
+                        ZStack(alignment: .topLeading) {
+                            RemoteWideImage(url: item.imageURL, height: 82)
                             RankBadge(rank: item.rank)
-                            Text(item.name)
-                                .font(.gmBody.weight(.semibold))
-                                .foregroundStyle(Theme.textPrimary)
-                                .lineLimit(1)
-                            Spacer(minLength: Space.xs)
-                            steamPrice(item)
+                                .padding(6)
                         }
+
+                        Text(item.name)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        steamPriceCompact(item)
                     }
-                    .glassRow(padding: 12, tint: cardTint(index))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassRow(padding: 10, tint: cardTint(index))
                 }
                 .buttonStyle(PressableCardStyle())
             }
+        }
+    }
+
+    private func steamPriceCompact(_ item: SteamItem) -> some View {
+        HStack(spacing: 5) {
+            if let discount = item.discount, discount > 0 {
+                Text("-\(discount)%")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(Theme.onAccent)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Theme.accentFill))
+            }
+            Text(Format.price(item.finalPrice, currency: item.currency))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .lineLimit(1)
+                .monospacedDigit()
+            Spacer(minLength: 0)
         }
     }
 
@@ -386,31 +421,39 @@ struct DiscoverView: View {
             if let error = vm.errorMessage {
                 offlineNote(error)
             }
-            ForEach(Array(vm.topics.enumerated()), id: \.element.id) { index, topic in
+            MasonryGrid(
+                items: vm.topics,
+                spacing: Space.m,
+                weight: { 50 + $0.title.count * 2 + ($0.detail.isEmpty ? 0 : 24) }
+            ) { index, topic in
                 Button {
                     if let link = topic.link { sheet = .reading(ReadingLink(link)) }
                 } label: {
-                    HStack(alignment: .top, spacing: Space.m) {
-                        RankBadge(rank: topic.rank)
-                        VStack(alignment: .leading, spacing: Space.xs) {
-                            HStack(alignment: .top, spacing: 6) {
-                                Text(topic.title)
-                                    .font(.gmBody.weight(.medium))
-                                    .foregroundStyle(Theme.textPrimary)
-                                    .multilineTextAlignment(.leading)
-                                    .lineLimit(2)
-                                if let badge = topic.badge {
-                                    TagPill(text: badge, color: badgeColor(badge))
-                                }
-                            }
-                            if !topic.detail.isEmpty {
-                                Text(topic.detail)
-                                    .font(.gmMeta)
-                                    .foregroundStyle(Theme.tertiaryText)
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        HStack(spacing: 6) {
+                            RankBadge(rank: topic.rank)
+                            Spacer(minLength: 0)
+                            if let badge = topic.badge {
+                                TagPill(text: badge, color: badgeColor(badge))
                             }
                         }
-                        Spacer(minLength: 0)
+
+                        Text(topic.title)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Theme.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .lineSpacing(2)
+                            .lineLimit(4)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        if !topic.detail.isEmpty {
+                            Text(topic.detail)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.tertiaryText)
+                                .lineLimit(2)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .glassRow(padding: 12, tint: cardTint(index))
                 }
                 .buttonStyle(PressableCardStyle())

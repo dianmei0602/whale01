@@ -152,10 +152,7 @@ struct AssistantView: View {
                                 .background(
                                     ScrollBottomAnchor(
                                         coordinateSpace: Self.scrollSpace,
-                                        bottomEdgeY: ScrollMetrics.bottomEdgeY(
-                                            totalHeight: viewport.size.height,
-                                            safeAreaBottom: viewport.safeAreaInsets.bottom
-                                        )
+                                        bottomEdgeY: viewport.size.height
                                     )
                                 )
                         }
@@ -164,12 +161,50 @@ struct AssistantView: View {
                     }
                     .scrollIndicators(.hidden)
                     .scrollDismissesKeyboard(.interactively)
-                    // iOS 17 可用的贴底判断：底部锚点 + 命名坐标系，不再依赖 iOS 18 的滚动几何
+                    // GeometryReader 已位于 safeAreaInset 内，viewport.size.height 即真实可视高度
                     .coordinateSpace(name: Self.scrollSpace)
-                    .onPreferenceChange(ScrollNearBottomKey.self) { near in
+                    .onPreferenceChange(ScrollBottomYKey.self) { bottomY in
+                        let near: Bool
+                        if model.messages.isEmpty {
+                            near = true
+                        } else {
+                            near = ScrollMetrics.nextNearBottom(
+                                currentlyNear: isNearBottom,
+                                bottomY: bottomY,
+                                viewportHeight: viewport.size.height
+                            )
+                        }
                         if near != isNearBottom {
                             isNearBottom = near
                         }
+                    }
+                    // 浮在滚动区底部而非放进 safeAreaInset：显隐时绝不改变 ScrollView 高度，彻底消除拉动抖动
+                    .overlay(alignment: .bottom) {
+                        VStack(spacing: Space.s) {
+                            if !isNearBottom && !model.messages.isEmpty {
+                                jumpToLatestButton
+                                    .transition(GMMotion.transition(reduceMotion: reduceMotion))
+                            }
+
+                            if let undoItem {
+                                UndoBanner(text: undoItem.text) {
+                                    undoItem.restore()
+                                    GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
+                                        self.undoItem = nil
+                                    }
+                                }
+                                .transition(GMMotion.transition(reduceMotion: reduceMotion))
+                            }
+                        }
+                        .padding(.bottom, Space.s)
+                        .animation(
+                            GMMotion.effective(GMMotion.standard, reduceMotion: reduceMotion),
+                            value: isNearBottom
+                        )
+                        .animation(
+                            GMMotion.effective(GMMotion.snappy, reduceMotion: reduceMotion),
+                            value: undoItem?.id
+                        )
                     }
                     .onChange(of: navigation.reselectCount) { _, _ in
                         guard navigation.selectedTab == .assistant else { return }
@@ -286,49 +321,24 @@ struct AssistantView: View {
                     onRequestClear: requestClear
                 )
             }
-            // 撤销条和「回到最新」都放进底部 inset，跟随输入条/TabBar 一起让位，
-            // 不再用固定 padding 浮在输入框或 Tab 上。
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 0) {
-                    if !isNearBottom {
-                        jumpToLatestButton
-                            .padding(.bottom, Space.s)
-                            .transition(GMMotion.transition(reduceMotion: reduceMotion))
-                    }
-
-                    if let undoItem {
-                        UndoBanner(text: undoItem.text) {
-                            undoItem.restore()
-                            GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
-                                self.undoItem = nil
-                            }
-                        }
-                        .padding(.bottom, Space.s)
-                        .transition(GMMotion.transition(reduceMotion: reduceMotion))
-                    }
-
-                    AssistantComposer(
-                        input: $input,
-                        inputFocused: $inputFocused,
-                        inputHeight: $inputHeight,
-                        hasKey: hasKey,
-                        isThinking: model.isThinking,
-                        canSend: canSend,
-                        pendingAction: model.pendingAction,
-                        errorMessage: model.errorMessage,
-                        onConfirmPending: { approved in
-                            model.confirmPendingAction(approved)
-                        },
-                        onStop: stopGenerating,
-                        onSubmit: submitInput,
-                        onVoiceTap: openVoiceInput,
-                        onVoiceLongPress: startCall,
-                        onOpenCapabilities: openCapabilities
-                    )
-                }
-                .animation(
-                    GMMotion.effective(GMMotion.standard, reduceMotion: reduceMotion),
-                    value: isNearBottom
+                AssistantComposer(
+                    input: $input,
+                    inputFocused: $inputFocused,
+                    inputHeight: $inputHeight,
+                    hasKey: hasKey,
+                    isThinking: model.isThinking,
+                    canSend: canSend,
+                    pendingAction: model.pendingAction,
+                    errorMessage: model.errorMessage,
+                    onConfirmPending: { approved in
+                        model.confirmPendingAction(approved)
+                    },
+                    onStop: stopGenerating,
+                    onSubmit: submitInput,
+                    onVoiceTap: openVoiceInput,
+                    onVoiceLongPress: startCall,
+                    onOpenCapabilities: openCapabilities
                 )
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -402,6 +412,7 @@ struct AssistantView: View {
 
     private var jumpToLatestButton: some View {
         Button {
+            isNearBottom = true
             GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                 scrollProxy?.scrollTo("bottom", anchor: .bottom)
             }

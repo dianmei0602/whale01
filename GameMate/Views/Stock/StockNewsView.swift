@@ -4,6 +4,13 @@ struct StockNewsView: View {
     let news: NewsFeedViewModel
     let onOpenLink: (ReadingLink) -> Void
 
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+        return formatter
+    }()
+
     @ViewBuilder
     var body: some View {
         if news.isLoading && news.items.isEmpty {
@@ -17,23 +24,38 @@ struct StockNewsView: View {
                 .card()
         } else {
             VStack(alignment: .leading, spacing: Space.l) {
+                if let error = news.errorMessage {
+                    HStack(spacing: 4) {
+                        Image(systemName: "wifi.slash")
+                        Text("离线内容 · \(error)")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(Theme.tertiaryText)
+                    .lineLimit(1)
+                }
+
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: Space.s) {
-                        Text(group.id)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Theme.secondaryText)
-                            .padding(.leading, 2)
+                        groupHeader(group)
 
-                        LazyVGrid(
-                            columns: [
-                                GridItem(.flexible(), spacing: Space.m),
-                                GridItem(.flexible(), spacing: Space.m)
-                            ],
-                            spacing: Space.m
-                        ) {
-                            ForEach(group.items) { item in
-                                card(item)
+                        if let lead = group.items.first {
+                            featuredCard(lead)
+                        }
+
+                        let rest = Array(group.items.dropFirst())
+                        if !rest.isEmpty {
+                            VStack(spacing: 0) {
+                                ForEach(Array(rest.enumerated()), id: \.element.id) { index, item in
+                                    newsRow(item)
+                                    if index < rest.count - 1 {
+                                        Rectangle()
+                                            .fill(Theme.stroke.opacity(0.45))
+                                            .frame(height: 0.5)
+                                            .padding(.horizontal, Space.m)
+                                    }
+                                }
                             }
+                            .glassCard(corner: 18, padding: 0, tint: Theme.accentAlt)
                         }
                     }
                 }
@@ -41,7 +63,6 @@ struct StockNewsView: View {
         }
     }
 
-    /// 按天分组，两列卡片，不再一整条竖排
     private struct NewsGroup: Identifiable {
         let id: String
         let items: [NewsItem]
@@ -49,10 +70,6 @@ struct StockNewsView: View {
 
     private var groups: [NewsGroup] {
         let calendar = Calendar.current
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月d日"
-
         var order: [String] = []
         var buckets: [String: [NewsItem]] = [:]
 
@@ -64,7 +81,7 @@ struct StockNewsView: View {
             } else if calendar.isDateInYesterday(date) {
                 key = "昨天"
             } else {
-                key = formatter.string(from: date)
+                key = Self.dayFormatter.string(from: date)
             }
             if buckets[key] == nil { order.append(key) }
             buckets[key, default: []].append(item)
@@ -73,35 +90,101 @@ struct StockNewsView: View {
         return order.map { NewsGroup(id: $0, items: buckets[$0] ?? []) }
     }
 
-    private func card(_ item: NewsItem) -> some View {
+    private func groupHeader(_ group: NewsGroup) -> some View {
+        HStack(spacing: Space.xs) {
+            Text(group.id)
+                .font(.gmSection)
+                .foregroundStyle(Theme.textPrimary)
+            Text("\(group.items.count) 条")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Theme.accentAlt)
+                .monospacedDigit()
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(Theme.accentAlt.opacity(0.14)))
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private func featuredCard(_ item: NewsItem) -> some View {
         Button {
             if let link = item.link {
                 onOpenLink(ReadingLink(link))
             }
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                HStack(spacing: Space.s) {
+                    Text(item.source)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Theme.accentAlt)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Theme.accentAlt.opacity(0.14)))
+
+                    Spacer(minLength: 0)
+
+                    Text(Format.relative(item.publishedAt))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.tertiaryText)
+                        .monospacedDigit()
+                }
+
                 Text(item.title)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(4)
+                    .lineSpacing(3)
+                    .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
-
-                Spacer(minLength: 0)
-
-                HStack(spacing: 6) {
-                    Text(item.source)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Theme.accentAlt)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(Format.relative(item.publishedAt))
-                        .font(.system(size: 10))
-                        .foregroundStyle(Theme.tertiaryText)
-                }
             }
-            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-            .glassRow(padding: Space.m, corner: 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(corner: 18, padding: Space.m, tint: Theme.accent)
+        }
+        .buttonStyle(PressableCardStyle())
+    }
+
+    private func newsRow(_ item: NewsItem) -> some View {
+        Button {
+            if let link = item.link {
+                onOpenLink(ReadingLink(link))
+            }
+        } label: {
+            HStack(alignment: .top, spacing: Space.s) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(item.title)
+                        .font(.gmBody.weight(.medium))
+                        .foregroundStyle(Theme.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .lineSpacing(2)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    HStack(spacing: Space.s) {
+                        Text(item.source)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Theme.accentAlt)
+                            .lineLimit(1)
+                        Text("·")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.tertiaryText)
+                        Text(Format.relative(item.publishedAt))
+                            .font(.caption2)
+                            .foregroundStyle(Theme.tertiaryText)
+                            .monospacedDigit()
+                        Spacer(minLength: 0)
+                    }
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .padding(.top, 4)
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
