@@ -45,6 +45,7 @@ struct EventDetailView: View {
                 .padding(20)
             }
         }
+        .background(DamingTheme.ground)
         .navigationTitle(event?.title ?? "事件")
         .navigationBarTitleDisplayMode(.inline)
     }

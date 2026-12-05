@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - daming-atlas-build
+      - "native-verify-*"
     paths:
       - "DamingAtlasNative/**"
       - ".github/workflows/build-daming-atlas-ipa.yml"
@@ -63,6 +64,20 @@ jobs:
         working-directory: DamingAtlasNative
         run: xcodegen generate
 
+      - name: Verify narrative data and native models
+        working-directory: DamingAtlasNative
+        run: |
+          swiftc -O \
+            -o build/decode-smoke \
+            DamingAtlas/Models/ContentModels.swift \
+            DamingAtlas/Models/NarrativeModels.swift \
+            DamingAtlas/Models/NarrativeStory.swift \
+            DamingAtlas/Navigation/AppRouter.swift \
+            DamingAtlas/Services/ReadingProgressStore.swift \
+            DamingAtlas/Data/ContentRepository.swift \
+            Tests/ContentBundleDecodeSmoke.swift
+          ./build/decode-smoke
+
       - name: Build device app without signing
         working-directory: DamingAtlasNative
         run: |
@@ -85,6 +100,7 @@ jobs:
           test -n "$APP_PATH"
           echo "Packaging $APP_PATH"
           test -f "$APP_PATH/content-bundle.json"
+          test -f "$APP_PATH/narrative-data.json"
           test -f "$APP_PATH/zhu_yuanzhang.png"
           test -f "$APP_PATH/DamingAtlasWeb/index.html"
           test -f "$APP_PATH/DamingAtlasWeb/content-bundle.js"
@@ -100,17 +116,17 @@ jobs:
           cp -R "$APP_PATH" ipa/Payload/DamingAtlas.app
           test -f ipa/Payload/DamingAtlas.app/DamingAtlas
           cd ipa
-          zip -qry ../DamingAtlas-0.3.2-unsigned.ipa Payload
+          zip -qry ../DamingAtlas-0.4.0-unsigned.ipa Payload
           cd ..
-          shasum -a 256 DamingAtlas-0.3.2-unsigned.ipa > DamingAtlas-0.3.2-unsigned.ipa.sha256
+          shasum -a 256 DamingAtlas-0.4.0-unsigned.ipa > DamingAtlas-0.4.0-unsigned.ipa.sha256
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: DamingAtlas-unsigned-${{ github.run_number }}
           path: |
-            DamingAtlasNative/DamingAtlas-0.3.2-unsigned.ipa
-            DamingAtlasNative/DamingAtlas-0.3.2-unsigned.ipa.sha256
+            DamingAtlasNative/DamingAtlas-0.4.0-unsigned.ipa
+            DamingAtlasNative/DamingAtlas-0.4.0-unsigned.ipa.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -122,7 +138,71 @@ jobs:
           TAG: daming-atlas-ipa-${{ github.run_number }}
         run: |
           gh release create "$TAG" \
-            DamingAtlas-0.3.2-unsigned.ipa \
-            DamingAtlas-0.3.2-unsigned.ipa.sha256 \
+            DamingAtlas-0.4.0-unsigned.ipa \
+            DamingAtlas-0.4.0-unsigned.ipa.sha256 \
             --title "大明王朝 IPA #${GITHUB_RUN_NUMBER}" \
             --notes "自动构建的未签名 iOS 真机包。请使用 Sideloadly、AltStore 或 Xcode 以你的 Apple ID 重新签名后安装。讯飞密钥不包含在 IPA 中。"
+
+  simulator-acceptance:
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: DamingAtlasNative
+        run: xcodegen generate
+
+      - name: Verify narrative data and native models
+        working-directory: DamingAtlasNative
+        run: |
+          mkdir -p build
+          swiftc -O \
+            -o build/decode-smoke \
+            DamingAtlas/Models/ContentModels.swift \
+            DamingAtlas/Models/NarrativeModels.swift \
+            DamingAtlas/Models/NarrativeStory.swift \
+            DamingAtlas/Navigation/AppRouter.swift \
+            DamingAtlas/Services/ReadingProgressStore.swift \
+            DamingAtlas/Data/ContentRepository.swift \
+            Tests/ContentBundleDecodeSmoke.swift
+          ./build/decode-smoke
+
+      - name: Build for iPhone 16 Pro simulator
+        working-directory: DamingAtlasNative
+        run: |
+          xcodebuild \
+            -project DamingAtlas.xcodeproj \
+            -scheme DamingAtlas \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,name=iPhone 16 Pro,OS=latest" \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Launch and capture iPhone 16 Pro
+        working-directory: DamingAtlasNative
+        run: |
+          xcrun simctl boot "iPhone 16 Pro" || true
+          xcrun simctl bootstatus "iPhone 16 Pro" -b
+          APP_PATH="$(find build-sim/Build/Products/Debug-iphonesimulator -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP_PATH"
+          xcrun simctl install booted "$APP_PATH"
+          xcrun simctl launch booted com.damingatlas.app
+          sleep 8
+          mkdir -p artifacts
+          xcrun simctl io booted screenshot artifacts/iphone16pro-home.png
+
+      - name: Upload simulator proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: daming-native-simulator-${{ github.run_number }}
+          path: DamingAtlasNative/artifacts/iphone16pro-home.png
+          if-no-files-found: error
+          retention-days: 14

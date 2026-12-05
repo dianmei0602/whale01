@@ -70,9 +70,10 @@ struct LibraryView: View {
             }
         }
         .navigationTitle("典籍")
+        .scrollContentBackground(.hidden)
+        .background(DamingTheme.ground)
     }
 }
-
 struct MemorialDetailView: View {
     @Environment(ContentRepository.self) private var content
     let memorialID: String
@@ -146,16 +147,5 @@ struct SourceDetailView: View {
             .navigationTitle(source.title)
             .navigationBarTitleDisplayMode(.inline)
         }
-    }
-}
-
-struct ChoiceView: View {
-    var body: some View {
-        ContentUnavailableView(
-            "甲申抉择",
-            systemImage: "seal",
-            description: Text("HTML 原型的四问流程已保留；原生版在内容路由稳定后接入逐项史料回放。")
-        )
-        .navigationTitle("甲申")
     }
 }
