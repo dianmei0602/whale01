@@ -62,8 +62,15 @@ enum DailyQuotes {
     private static func loadLibrary() -> [DailyQuote] {
         let bundles = [Bundle(for: BundleToken.self), Bundle.main] + Bundle.allBundles
         let resourceURL = bundles
-            .compactMap { $0.url(forResource: "quotes", withExtension: "txt") }
-            .first
+            .flatMap { bundle in
+                [
+                    bundle.url(forResource: "quotes", withExtension: "txt"),
+                    bundle.resourceURL?.appendingPathComponent("quotes.txt"),
+                    bundle.bundleURL.appendingPathComponent("quotes.txt")
+                ]
+            }
+            .compactMap { $0 }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
         guard let url = resourceURL,
               let text = try? String(contentsOf: url, encoding: .utf8) else {
             return fallback
