@@ -216,11 +216,23 @@ jobs:
           sleep 8
           mkdir -p artifacts
           gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-home.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-tab=episodes
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-catalog.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-reader=ep09
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-reader.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-tab=atlas
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-atlas.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-tab=choice
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-choice.png
 
       - name: Upload simulator proof
         uses: actions/upload-artifact@v4
         with:
           name: daming-native-simulator-${{ github.run_number }}
-          path: DamingAtlasNative/artifacts/iphone16pro-home.png
+          path: DamingAtlasNative/artifacts/*.png
           if-no-files-found: error
           retention-days: 14

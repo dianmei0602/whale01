@@ -1,6 +1,8 @@
+import Foundation
 import SwiftUI
 
 struct AppShellView: View {
+    @Environment(ContentRepository.self) private var content
     @State private var router = AppRouter()
     @State private var readingProgress = ReadingProgressStore()
 
@@ -47,6 +49,37 @@ struct AppShellView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .environment(router)
         .environment(readingProgress)
+        .task {
+            applyLaunchRequest()
+        }
+    }
+
+    private func applyLaunchRequest() {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let readerArgument = arguments.first(where: { $0.hasPrefix("--daming-reader=") }) {
+            let episodeID = String(readerArgument.dropFirst("--daming-reader=".count))
+            guard let episode = content.episode(id: episodeID),
+                  let beatID = episode.scenes.first?.events.first?.beats.first?.id else { return }
+            router.selectedTab = .episodes
+            router.episodesPath = [.reader(episode.id, beatID)]
+            return
+        }
+        if let episodeArgument = arguments.first(where: { $0.hasPrefix("--daming-episode=") }) {
+            let episodeID = String(episodeArgument.dropFirst("--daming-episode=".count))
+            guard content.episode(id: episodeID) != nil else { return }
+            router.selectedTab = .episodes
+            router.episodesPath = [.episode(episodeID)]
+            return
+        }
+        if let tabArgument = arguments.first(where: { $0.hasPrefix("--daming-tab=") }) {
+            switch String(tabArgument.dropFirst("--daming-tab=".count)) {
+            case "episodes": router.selectedTab = .episodes
+            case "people": router.selectedTab = .people
+            case "atlas": router.selectedTab = .atlas
+            case "choice": router.selectedTab = .choice
+            default: router.selectedTab = .home
+            }
+        }
     }
 }
 
