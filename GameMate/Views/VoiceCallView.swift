@@ -188,7 +188,7 @@ struct LegacyVoiceCallView: View {
     private var controls: some View {
         HStack(alignment: .top, spacing: 30) {
             VoiceCircleControl(
-                icon: isListening ? "waveform" : "waveform.slash",
+                icon: isListening ? "waveform" : "hand.raised.fill",
                 title: isListening ? "说完了" : "打断"
             ) {
                 tapOrb()
@@ -204,7 +204,7 @@ struct LegacyVoiceCallView: View {
             }
 
             VoiceCircleControl(
-                icon: "waveform.slash",
+                icon: "phone.down.fill",
                 title: "结束",
                 size: 64,
                 fill: GlassSoft.up,
@@ -212,6 +212,7 @@ struct LegacyVoiceCallView: View {
             ) {
                 hangUp()
             }
+            .accessibilityLabel("结束通话")
         }
         .padding(.top, 6)
     }

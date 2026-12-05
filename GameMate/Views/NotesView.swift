@@ -45,7 +45,37 @@ struct NotesView: View {
     @State private var inputHeight: CGFloat = 40
     @State private var undoItem: UndoItem?
     @State private var todosExpanded = false
+    @State private var filterKind: NotesFilterKind = .all
+    @State private var searchText = ""
     @State private var calendarMessage: String?
+
+    private static let sameYearDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+        return formatter
+    }()
+
+    private static let fullDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月d日"
+        return formatter
+    }()
+
+    private static let sameYearDateTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 HH:mm"
+        return formatter
+    }()
+
+    private static let fullDateTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月d日 HH:mm"
+        return formatter
+    }()
 
     private static let collapsedTodoLimit = 5
 
@@ -102,11 +132,31 @@ struct NotesView: View {
                         )
                         .card()
                     } else {
-                        if !todos.items.isEmpty {
-                            todoSection
-                        }
-                        if !diary.entries.isEmpty {
-                            diarySection
+                        filterAndSearchControls
+
+                        if filteredTodos.isEmpty && filteredDiary.isEmpty {
+                            VStack(spacing: Space.s) {
+                                EmptyStateView(
+                                    icon: "magnifyingglass",
+                                    title: "没有匹配的足迹",
+                                    message: "换个关键词或切换筛选看看"
+                                )
+                                Button("重置筛选") {
+                                    searchText = ""
+                                    filterKind = .all
+                                }
+                                .font(.gmMeta.weight(.semibold))
+                                .foregroundStyle(Theme.accent)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .card()
+                        } else {
+                            if !filteredTodos.isEmpty {
+                                todoSection
+                            }
+                            if !filteredDiary.isEmpty {
+                                diarySection
+                            }
                         }
                     }
                 }
@@ -200,10 +250,7 @@ struct NotesView: View {
     }
 
     private var todayLine: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月d日 EEEE"
-        return formatter.string(from: Date())
+        Format.todayTitle()
     }
 
     // MARK: - 待办进度
@@ -267,6 +314,44 @@ struct NotesView: View {
 
     // MARK: - 卡片
 
+    private var isFiltering: Bool {
+        filterKind != .all || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var filterAndSearchControls: some View {
+        VStack(spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.tertiaryText)
+                TextField("搜索待办或日记…", text: $searchText)
+                    .font(.gmBody)
+                    .foregroundStyle(Theme.textPrimary)
+                    .submitLabel(.search)
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.tertiaryText)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("清空搜索")
+                }
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, 9)
+            .softInset(in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            ChipBar(
+                items: NotesFilterKind.allCases,
+                title: { $0.rawValue },
+                selection: $filterKind
+            )
+        }
+    }
+
     private var sortedTodos: [TodoItem] {
         todos.items.sorted { lhs, rhs in
             if lhs.isDone != rhs.isDone { return !lhs.isDone }
@@ -276,14 +361,22 @@ struct NotesView: View {
         }
     }
 
+    private var filteredTodos: [TodoItem] {
+        NotesFilter.filterTodos(sortedTodos, kind: filterKind, query: searchText)
+    }
+
     private var sortedDiary: [DiaryEntry] {
         diary.entries.sorted { $0.date > $1.date }
     }
 
+    private var filteredDiary: [DiaryEntry] {
+        NotesFilter.filterDiary(sortedDiary, kind: filterKind, query: searchText)
+    }
+
     private var todoSection: some View {
-        let all = sortedTodos
-        let canCollapse = all.count > Self.collapsedTodoLimit
-        let visible = todosExpanded ? all : Array(all.prefix(Self.collapsedTodoLimit))
+        let all = filteredTodos
+        let canCollapse = !isFiltering && all.count > Self.collapsedTodoLimit
+        let visible = (todosExpanded || isFiltering) ? all : Array(all.prefix(Self.collapsedTodoLimit))
         let hidden = all.count - visible.count
 
         return labeledArea("待办", icon: "checklist", count: all.count, color: Theme.accent) {
@@ -302,7 +395,7 @@ struct NotesView: View {
     }
 
     private var diarySection: some View {
-        let all = sortedDiary
+        let all = filteredDiary
         return labeledArea("日记", icon: "book.closed.fill", count: all.count, color: Theme.journal) {
             VStack(spacing: 0) {
                 ForEach(Array(all.enumerated()), id: \.element.id) { index, entry in
@@ -498,16 +591,12 @@ struct NotesView: View {
     }
 
     private func dateTimeText(_ date: Date, allDay: Bool) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
         let sameYear = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
-
         if allDay {
-            formatter.dateFormat = sameYear ? "M月d日" : "yyyy年M月d日"
+            let formatter = sameYear ? Self.sameYearDayFormatter : Self.fullDayFormatter
             return formatter.string(from: date) + " 全天"
         }
-
-        formatter.dateFormat = sameYear ? "M月d日 HH:mm" : "yyyy年M月d日 HH:mm"
+        let formatter = sameYear ? Self.sameYearDateTimeFormatter : Self.fullDateTimeFormatter
         return formatter.string(from: date)
     }
 

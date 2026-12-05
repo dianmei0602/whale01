@@ -39,6 +39,52 @@ final class AppLifecycleCoordinatorTests: XCTestCase {
         XCTAssertEqual(taskStore.markedRunIDs, [first.id, second.id])
     }
 
+    func testStartAndImmediateSceneActivationAreDebounced() async {
+        var current = Date(timeIntervalSince1970: 1_700_000_000)
+        var syncCount = 0
+        var deliverCount = 0
+        let runner = FakeScheduledTaskRunner(results: [])
+        let taskStore = FakeScheduledTaskStore(tasks: [])
+        let coordinator = AppLifecycleCoordinator(
+            taskRunner: runner,
+            taskStore: taskStore,
+            now: { current },
+            activationCooldown: 10,
+            syncBriefs: { _, _, _ in syncCount += 1 },
+            deliverBrief: { _, _, _, _ in deliverCount += 1 }
+        )
+        let stores = makeStores()
+        let assistant = AssistantViewModel()
+
+        await coordinator.start(
+            settings: stores.settings,
+            todos: stores.todos,
+            diary: stores.diary,
+            assistant: assistant
+        )
+        current = current.addingTimeInterval(3)
+        await coordinator.sceneBecameActive(
+            settings: stores.settings,
+            todos: stores.todos,
+            diary: stores.diary,
+            assistant: assistant
+        )
+
+        XCTAssertEqual(syncCount, 1)
+        XCTAssertEqual(deliverCount, 1)
+
+        current = current.addingTimeInterval(12)
+        await coordinator.sceneBecameActive(
+            settings: stores.settings,
+            todos: stores.todos,
+            diary: stores.diary,
+            assistant: assistant
+        )
+
+        XCTAssertEqual(syncCount, 2)
+        XCTAssertEqual(deliverCount, 2)
+    }
+
     private func makeStores() -> (
         settings: SettingsStore,
         todos: TodoStore,

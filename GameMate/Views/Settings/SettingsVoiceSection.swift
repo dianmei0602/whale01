@@ -9,6 +9,7 @@ struct SettingsIFlytekSection: View {
     @State private var iflytekVoice = "x4_yezi"
     @State private var iflytekSaved = false
     @State private var iflytekMessage: String?
+    @State private var confirmClearIFlytek = false
     @State private var speech = SpeechSpeaker()
 
     var body: some View {
@@ -58,7 +59,9 @@ struct SettingsIFlytekSection: View {
                                 iflytekAppID.trimmingCharacters(in: .whitespaces).isEmpty
                             )
                         if iflytekSaved {
-                            Button("清除", role: .destructive, action: clearIFlytek)
+                            Button("清除", role: .destructive) {
+                                confirmClearIFlytek = true
+                            }
                         }
                         Spacer()
                     }
@@ -79,6 +82,12 @@ struct SettingsIFlytekSection: View {
                     summary: iflytekSaved ? iflytekVoice : "系统朗读"
                 )
             }
+        }
+        .alert("清除讯飞语音配置？", isPresented: ) {
+            Button("取消", role: .cancel) {}
+            Button("清除", role: .destructive, action: clearIFlytek)
+        } message: {
+            Text("清除后将回退到系统朗读或内置配置。")
         }
     }
 
@@ -129,6 +138,7 @@ struct SettingsVolcanoSection: View {
     @State private var volcanoSaved = false
     @State private var volcanoTesting = false
     @State private var volcanoMessage: String?
+    @State private var confirmClearVolcano = false
 
     var body: some View {
         Section {
@@ -149,7 +159,9 @@ struct SettingsVolcanoSection: View {
                 HStack(spacing: Space.m) {
                     Button("保存", action: saveVolcano)
                     if volcanoSaved {
-                        Button("清除", role: .destructive, action: clearVolcano)
+                        Button("清除", role: .destructive) {
+                            confirmClearVolcano = true
+                        }
                     }
                     Button(volcanoTesting ? "测试中…" : "测试连接") {
                         Task { await testVolcano() }
@@ -177,6 +189,12 @@ struct SettingsVolcanoSection: View {
                 )
             }
             .onAppear { loadVolcano() }
+        }
+        .alert("清除火山实时语音配置？", isPresented: ) {
+            Button("取消", role: .cancel) {}
+            Button("清除", role: .destructive, action: clearVolcano)
+        } message: {
+            Text("清除本机手动填写的凭证，若无内置凭证将回退到普通语音通话。")
         }
     }
 

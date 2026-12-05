@@ -91,8 +91,6 @@ struct DiscoverView: View {
                 .padding(.bottom, 100)
             }
             .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .dismissKeyboardOnTap()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: navigation.reselectCount) { _, _ in
@@ -119,6 +117,12 @@ struct DiscoverView: View {
             .onChange(of: source) { _, newSource in
                 UserDefaults.standard.set(newSource.rawValue, forKey: Self.sourceKey)
                 Task { await loadCurrent(force: false) }
+            }
+            .onChange(of: settings.appStoreRegion) { _, region in
+                Task { await appGrossing.load(region: region, force: true) }
+            }
+            .onChange(of: settings.steamRegion) { _, region in
+                Task { await steam.load(region: region, force: true) }
             }
             .sheet(item: $sheet) { target in
                 switch target {
@@ -298,7 +302,7 @@ struct DiscoverView: View {
             )
         )
         .onChange(of: steam.selected) { _, _ in
-            Task { await steam.load(region: settings.steamRegion, force: true) }
+            Task { await steam.load(region: settings.steamRegion, force: false) }
         }
 
         if steam.isLoading && steam.items.isEmpty {

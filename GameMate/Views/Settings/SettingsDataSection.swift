@@ -14,6 +14,7 @@ struct SettingsDataSection: View {
     @State private var backupMessage: String?
     @State private var syncingCalendar = false
     @State private var calendarMessage: String?
+    @State private var confirmClearLog = false
 
     var body: some View {
         Section {
@@ -86,6 +87,14 @@ struct SettingsDataSection: View {
             allowedContentTypes: [.json],
             onCompletion: restoreBackup
         )
+        .alert("清空诊断日志？", isPresented: $confirmClearLog) {
+            Button("取消", role: .cancel) {}
+            Button("清空", role: .destructive) {
+                AppLog.clear()
+            }
+        } message: {
+            Text("本地诊断日志文件会被清空，无法撤销。")
+        }
     }
 
     @ViewBuilder
@@ -95,7 +104,7 @@ struct SettingsDataSection: View {
                 Label("导出诊断日志", systemImage: "square.and.arrow.up")
             }
             Button("清空日志", role: .destructive) {
-                AppLog.clear()
+                confirmClearLog = true
             }
         } else {
             Text("暂无日志")

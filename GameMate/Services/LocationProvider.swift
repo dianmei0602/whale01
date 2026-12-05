@@ -5,10 +5,13 @@ import Combine
 final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
     @Published var location: CLLocation?
+    @Published var placeName: String?
     @Published var errorMessage: String?
     @Published var isRequesting = false
 
     private let manager = CLLocationManager()
+    private let geocoder = CLGeocoder()
+    private var lastGeocodedLocation: CLLocation?
 
     override init() {
         super.init()
@@ -54,11 +57,56 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         isRequesting = false
         errorMessage = nil
-        location = locations.last
+        guard let latest = locations.last else { return }
+        location = latest
+        resolvePlaceName(for: latest)
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         isRequesting = false
         errorMessage = "定位失败：\(FriendlyError.text(error))"
+    }
+
+    private func resolvePlaceName(for target: CLLocation) {
+        if let lastGeocodedLocation,
+           placeName != nil,
+           target.distance(from: lastGeocodedLocation) < 1000 {
+            return
+        }
+
+        geocoder.cancelGeocode()
+        let locale = Locale(identifier: "zh_CN")
+        geocoder.reverseGeocodeLocation(target, preferredLocale: locale) { [weak self] placemarks, _ in
+            guard let self, let placemark = placemarks?.first else { return }
+            let formatted = Self.formatPlaceName(
+                locality: placemark.locality,
+                subLocality: placemark.subLocality,
+                administrativeArea: placemark.administrativeArea
+            )
+            guard let formatted else { return }
+            DispatchQueue.main.async {
+                self.lastGeocodedLocation = target
+                self.placeName = formatted
+            }
+        }
+    }
+
+    static func formatPlaceName(
+        locality: String?,
+        subLocality: String?,
+        administrativeArea: String?
+    ) -> String? {
+        let city = (locality ?? administrativeArea)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let district = subLocality?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !city.isEmpty && !district.isEmpty && district != city {
+            return "\(city) · \(district)"
+        }
+        if !city.isEmpty {
+            return city
+        }
+        if !district.isEmpty {
+            return district
+        }
+        return nil
     }
 }

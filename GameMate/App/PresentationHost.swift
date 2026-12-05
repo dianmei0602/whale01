@@ -56,15 +56,21 @@ struct PresentationHost<Content: View>: View {
     @ViewBuilder
     private func sheetContent(_ route: AppRoute) -> some View {
         switch route {
-        case .stock:
+        case .stock(let code):
             NavigationStack {
                 ScrollView {
-                    StockView()
+                    StockView(initialCode: code)
                         .padding(.horizontal, Space.l)
                         .padding(.top, Space.s)
                         .padding(.bottom, Space.xl)
                 }
                 .scrollIndicators(.hidden)
+                .refreshable {
+                    NotificationCenter.default.post(
+                        name: .stockRefreshRequested,
+                        object: nil
+                    )
+                }
                 .background(AppBackground())
                 .navigationTitle("股票")
                 .navigationBarTitleDisplayMode(.inline)

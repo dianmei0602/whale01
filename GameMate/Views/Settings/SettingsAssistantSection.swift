@@ -19,6 +19,31 @@ struct SettingsAssistantSection: View {
     @State private var testingKey = false
     @State private var keyTestResult: String?
     @State private var keyTestOK = false
+    @State private var confirmAction: DestructiveAction?
+
+    private enum DestructiveAction: String, Identifiable {
+        case clearAssistantKey
+        case clearTavilyKey
+        case clearMemory
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .clearAssistantKey: return "清除 DeepSeek Key？"
+            case .clearTavilyKey: return "清除 Tavily Key？"
+            case .clearMemory: return "清除全部记忆？"
+            }
+        }
+
+        var message: String {
+            switch self {
+            case .clearAssistantKey: return "清除后需要重新填写才能继续和鲸鱼文字对话。"
+            case .clearTavilyKey: return "清除后联网搜索将不可用。"
+            case .clearMemory: return "所有已记住的偏好与事实会被删除，无法撤销。"
+            }
+        }
+    }
 
     var body: some View {
         Section {
@@ -58,7 +83,9 @@ struct SettingsAssistantSection: View {
                 }
 
                 if draft.hasAssistantKey {
-                    Button("清除 DeepSeek Key", role: .destructive, action: clearAssistantKey)
+                    Button("清除 DeepSeek Key", role: .destructive) {
+                        confirmAction = .clearAssistantKey
+                    }
                 }
 
                 HStack {
@@ -89,7 +116,9 @@ struct SettingsAssistantSection: View {
                             )
                     }
                     if draft.hasTavilyKey {
-                        Button("清除 Tavily Key", role: .destructive, action: clearTavilyKey)
+                        Button("清除 Tavily Key", role: .destructive) {
+                            confirmAction = .clearTavilyKey
+                        }
                     }
                 } label: {
                     Text("联网搜索 Key")
@@ -110,6 +139,29 @@ struct SettingsAssistantSection: View {
             }
         }
         .task { reloadCredentials() }
+        .alert(
+            confirmAction?.title ?? "",
+            isPresented: Binding(
+                get: { confirmAction != nil },
+                set: { if ! { confirmAction = nil } }
+            ),
+            presenting: confirmAction
+        ) { action in
+            Button("取消", role: .cancel) {}
+            Button("清除", role: .destructive) {
+                switch action {
+                case .clearAssistantKey:
+                    clearAssistantKey()
+                case .clearTavilyKey:
+                    clearTavilyKey()
+                case .clearMemory:
+                    AssistantMemory.clear()
+                    memoryFacts = []
+                }
+            }
+        } message: { action in
+            Text(action.message)
+        }
     }
 
     @ViewBuilder
@@ -144,8 +196,7 @@ struct SettingsAssistantSection: View {
                 }
             }
             Button("清除全部记忆", role: .destructive) {
-                AssistantMemory.clear()
-                memoryFacts = []
+                confirmAction = .clearMemory
             }
         }
     }

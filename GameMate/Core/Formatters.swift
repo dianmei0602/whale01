@@ -22,6 +22,27 @@ enum Format {
         return formatter
     }()
 
+    private static let monthDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M/d"
+        return formatter
+    }()
+
+    private static let todayTitleFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 EEEE"
+        return formatter
+    }()
+
+    private static let clockFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
     static func relative(_ date: Date?) -> String {
         guard let date else { return "" }
         // 刚拉回来的数据会被格式化成「0秒后」，读起来别扭
@@ -42,17 +63,15 @@ enum Format {
 
     static func monthDay(_ day: String) -> String {
         guard let date = dayParser.date(from: day) else { return day }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M/d"
-        return formatter.string(from: date)
+        return monthDayFormatter.string(from: date)
     }
 
     static func todayTitle() -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月d日 EEEE"
-        return formatter.string(from: Date())
+        todayTitleFormatter.string(from: Date())
+    }
+
+    static func clock(_ date: Date) -> String {
+        clockFormatter.string(from: date)
     }
 
     static func price(_ cents: Int?, currency: String?) -> String {

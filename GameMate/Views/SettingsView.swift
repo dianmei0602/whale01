@@ -4,25 +4,19 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
-    @State private var editing = false
     @State private var assistantDraft = SettingsAssistantDraft()
 
     var body: some View {
         NavigationStack {
             List {
-                SettingsEditLockSection(editing: $editing)
                 SettingsNotificationSection()
                 SettingsProactiveSection()
-
-                Group {
-                    SettingsAppearanceSection()
-                    SettingsAssistantSection(draft: $assistantDraft)
-                    SettingsIFlytekSection()
-                    SettingsVolcanoSection()
-                    SettingsLocationSection()
-                    SettingsDataSection()
-                }
-                .disabled(!editing)
+                SettingsAppearanceSection()
+                SettingsAssistantSection(draft: $assistantDraft)
+                SettingsIFlytekSection()
+                SettingsVolcanoSection()
+                SettingsLocationSection()
+                SettingsDataSection()
             }
             .listStyle(.insetGrouped)
             .listRowBackground(GlassSoft.glassFill)
@@ -40,11 +34,17 @@ struct SettingsView: View {
                 }
             }
         }
+        .onDisappear(perform: savePendingDrafts)
         .presentationDetents([.large])
     }
 
     private func finishEditing() {
-        // 填了 Key 直接点完成时按保存处理
+        savePendingDrafts()
+        dismiss()
+    }
+
+    private func savePendingDrafts() {
+        // 填了 Key 直接关闭或点完成时按保存处理，避免下拉退场丢草稿
         if !assistantDraft.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             assistantDraft.hasAssistantKey = SettingsActions.saveAssistantKey(assistantDraft.apiKey)
             assistantDraft.apiKey = ""
@@ -55,27 +55,6 @@ struct SettingsView: View {
             if saved {
                 assistantDraft.tavilyKey = ""
             }
-        }
-        dismiss()
-    }
-}
-
-private struct SettingsEditLockSection: View {
-    @Binding var editing: Bool
-
-    var body: some View {
-        Section {
-            Toggle(isOn: $editing) {
-                Label(
-                    editing ? "编辑模式已开启" : "设置已锁定",
-                    systemImage: editing ? "lock.open.fill" : "lock.fill"
-                )
-            }
-            .tint(Theme.accent)
-        } footer: {
-            Text(editing
-                 ? "可以修改设置；关闭这个开关或离开设置页后会重新锁定。"
-                 : "锁定状态只能查看，避免误触修改或清除 Key、备份、位置等设置。")
         }
     }
 }

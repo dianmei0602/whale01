@@ -8,9 +8,12 @@ struct StockView: View {
         var id: String { rawValue }
     }
 
+    var initialCode: String? = nil
+
     @Environment(StockStore.self) private var store
 
     @State private var segment: Segment = .market
+    @State private var openedInitialCode = false
     @State private var indices: [StockQuote] = []
     @State private var indexTrends: [String: [Double]] = [:]
     @State private var sectors: [StockService.Sector] = []
@@ -65,9 +68,9 @@ struct StockView: View {
                 StockNewsView(news: news) { sheet = .reading($0) }
             }
         }
-        .task { await reload() }
+        .task { await reload(forceNews: false) }
         .onReceive(NotificationCenter.default.publisher(for: .stockRefreshRequested)) { _ in
-            Task { await reload() }
+            Task { await reloadCurrentSegment() }
         }
         .task(id: segment) {
             if segment == .news {
@@ -89,28 +92,49 @@ struct StockView: View {
     }
 
     @MainActor
-    private func reload() async {
+    private func reloadCurrentSegment() async {
+        switch segment {
+        case .market:
+            await reload(forceNews: false)
+        case .news:
+            await news.load(force: true)
+        }
+    }
+
+    @MainActor
+    private func reload(forceNews: Bool = false) async {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
 
-        do {
-            indices = try await StockService.quotes(for: StockService.indexCodes)
+        async let indicesResult: Result<[StockQuote], Error> = {
+            do {
+                return .success(try await StockService.quotes(for: StockService.indexCodes))
+            } catch {
+                return .failure(error)
+            }
+        }()
+        async let sectorsResult = try? StockService.sectors()
+        async let watchTask: Void = loadWatchQuotes()
+
+        switch await indicesResult {
+        case .success(let fetched):
+            indices = fetched
             lastUpdated = Date()
-        } catch {
+        case .failure(let error):
             errorMessage = FriendlyError.text(error)
         }
 
-        if let list = try? await StockService.sectors() {
+        if let list = await sectorsResult {
             sectors = list
         }
 
-        Task { await loadIndexTrends() }
-        if news.items.isEmpty && !news.isLoading {
-            Task { await news.load() }
-        }
+        _ = await watchTask
 
-        await loadWatchQuotes()
+        Task { await loadIndexTrends() }
+        if forceNews || (news.items.isEmpty && !news.isLoading) {
+            Task { await news.load(force: forceNews) }
+        }
     }
 
     private func loadIndexTrends() async {
@@ -141,9 +165,20 @@ struct StockView: View {
         do {
             watchQuotes = try await StockService.quotes(for: store.codes)
             watchError = nil
+            openInitialStockIfNeeded()
         } catch {
             watchError = FriendlyError.text(error)
         }
+    }
+
+    private func openInitialStockIfNeeded() {
+        guard !openedInitialCode,
+              let initialCode,
+              let quote = watchQuotes.first(where: { $0.code == initialCode }) else {
+            return
+        }
+        openedInitialCode = true
+        sheet = .detail(quote)
     }
 }
 

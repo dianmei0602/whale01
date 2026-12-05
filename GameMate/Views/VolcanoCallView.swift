@@ -15,15 +15,20 @@ struct RealtimeCallScreen: View {
     @State private var undo = VoiceUndo.shared
     @State private var showCaptions = true
 
+    private var palette: VoicePalette { VoicePalette(colorScheme) }
+
     var body: some View {
-        ZStack {
-            background
+        GeometryReader { geometry in
+            let orbSize = min(300, max(180, geometry.size.width - 72))
 
-            VStack(spacing: 0) {
-                topBar
+            ZStack {
+                VoiceAuraBackground()
 
-                orb
-                    .padding(.top, 24)
+                VStack(spacing: 0) {
+                    VoiceTopBar(title: "鲸鱼", subtitle: "实时对话", onClose: onEnd)
+
+                    orb(size: orbSize)
+                        .padding(.top, 24)
 
                 statusView
                     .padding(.top, 16)
@@ -69,14 +74,15 @@ struct RealtimeCallScreen: View {
                     controls
                 }
 
-                Text(isIdle ? "点开始，然后直接说话" : "轻点光球可以打断")
-                    .font(.system(size: 11))
-                    .foregroundStyle(faintText)
-                    .padding(.top, 18)
-                    .padding(.bottom, 4)
+                    Text(isIdle ? "点开始，然后直接说话" : "轻点光球可以打断")
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.faint)
+                        .padding(.top, 18)
+                        .padding(.bottom, 4)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 3)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 3)
         }
     }
 
@@ -105,62 +111,10 @@ struct RealtimeCallScreen: View {
         .accessibilityLabel("开始实时对话")
     }
 
-    // MARK: - 背景
-
-    private var isDark: Bool { colorScheme == .dark }
-    private var primaryText: Color { GlassSoft.text }
-    private var secondaryText: Color { primaryText.opacity(0.55) }
-    private var faintText: Color { primaryText.opacity(0.30) }
-    private var glassFill: Color { isDark ? .white.opacity(0.10) : .black.opacity(0.055) }
-    private var glassStroke: Color { isDark ? .white.opacity(0.14) : .black.opacity(0.08) }
-
-    private var background: some View {
-        ZStack {
-            GlassSoft.base
-            RadialGradient(
-                colors: [
-                    GlassSoft.deepBlue.opacity(isDark ? 0.70 : 0.20),
-                    .clear
-                ],
-                center: .topLeading,
-                startRadius: 0,
-                endRadius: 520
-            )
-            RadialGradient(
-                colors: [
-                    GlassSoft.accent2.opacity(isDark ? 0.65 : 0.18),
-                    .clear
-                ],
-                center: .bottomTrailing,
-                startRadius: 0,
-                endRadius: 480
-            )
-        }
-        .ignoresSafeArea()
-    }
-
-    // MARK: - 顶部
-
-    private var topBar: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("鲸鱼")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(primaryText)
-                Text("实时对话")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(secondaryText)
-            }
-
-            Spacer()
-        }
-    }
-
     // MARK: - 光球
 
-    private var orb: some View {
-        let size = min(300, UIScreen.main.bounds.width - 72)
-        return VoiceOrb(
+    private func orb(size: CGFloat) -> some View {
+        VoiceOrb(
             level: session.level,
             isActive: session.isActive,
             pitch: session.pitch
@@ -186,7 +140,7 @@ struct RealtimeCallScreen: View {
                 if !session.transcript.isEmpty {
                     Text("你：\(session.transcript)")
                         .font(.system(size: 13))
-                        .foregroundStyle(secondaryText)
+                        .foregroundStyle(palette.secondary)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                 }
@@ -194,7 +148,7 @@ struct RealtimeCallScreen: View {
                 if !session.reply.isEmpty {
                     Text(session.reply)
                         .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(primaryText.opacity(0.92))
+                        .foregroundStyle(palette.primary.opacity(0.92))
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
                 }
@@ -217,11 +171,11 @@ struct RealtimeCallScreen: View {
                 Text("撤销上一步")
                     .font(.system(size: 11, weight: .medium))
             }
-            .foregroundStyle(secondaryText)
+            .foregroundStyle(palette.secondary)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(Capsule().fill(glassFill))
-            .overlay(Capsule().strokeBorder(glassStroke, lineWidth: 1))
+            .background(Capsule().fill(palette.glass))
+            .overlay(Capsule().strokeBorder(palette.stroke, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("撤销刚刚执行的操作")
@@ -237,11 +191,11 @@ struct RealtimeCallScreen: View {
                 Text("没执行？交给 App 再试一次")
                     .font(.system(size: 11, weight: .medium))
             }
-            .foregroundStyle(secondaryText)
+            .foregroundStyle(palette.secondary)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(Capsule().fill(glassFill))
-            .overlay(Capsule().strokeBorder(glassStroke, lineWidth: 1))
+            .background(Capsule().fill(palette.glass))
+            .overlay(Capsule().strokeBorder(palette.stroke, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("让 App 重新执行刚才那句")
@@ -276,13 +230,13 @@ struct RealtimeCallScreen: View {
                 Button("重试") {
                     Task { await session.restart() }
                 }
-                .foregroundStyle(primaryText)
+                .foregroundStyle(palette.primary)
 
                 if let onFallback {
                     Button("改用普通通话") {
                         onFallback()
                     }
-                    .foregroundStyle(secondaryText)
+                    .foregroundStyle(palette.secondary)
                 }
             }
             .font(.system(size: 14, weight: .semibold))
@@ -290,7 +244,7 @@ struct RealtimeCallScreen: View {
         .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(glassFill)
+                .fill(palette.glass)
         )
     }
 
@@ -298,14 +252,14 @@ struct RealtimeCallScreen: View {
 
     private var controls: some View {
         HStack(alignment: .top, spacing: 30) {
-            circleControl(
-                icon: session.isMuted ? "waveform.slash" : "waveform",
+            VoiceCircleControl(
+                icon: session.isMuted ? "mic.slash.fill" : "mic.fill",
                 title: session.isMuted ? "已静音" : "静音"
             ) {
                 session.toggleMute()
             }
 
-            circleControl(
+            VoiceCircleControl(
                 icon: showCaptions ? "captions.bubble.fill" : "captions.bubble",
                 title: "字幕"
             ) {
@@ -314,47 +268,17 @@ struct RealtimeCallScreen: View {
                 }
             }
 
-            VStack(spacing: 7) {
-                Button(action: onEnd) {
-                    Image(systemName: "waveform.slash")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(Theme.onBright)
-                        .frame(width: 64, height: 64)
-                        .background(Circle().fill(GlassSoft.up))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("结束通话")
-
-                Text("结束")
-                    .font(.system(size: 11))
-                    .foregroundStyle(secondaryText)
-            }
+            VoiceCircleControl(
+                icon: "phone.down.fill",
+                title: "结束",
+                size: 64,
+                fill: GlassSoft.up,
+                iconColor: Theme.onBright,
+                action: onEnd
+            )
+            .accessibilityLabel("结束通话")
         }
         .padding(.top, 6)
-    }
-
-    private func circleControl(
-        icon: String,
-        title: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        VStack(spacing: 7) {
-            Button(action: action) {
-                Image(systemName: icon)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(primaryText)
-                    .frame(width: 54, height: 54)
-                    .background(Circle().fill(glassFill))
-                    .overlay(
-                        Circle().strokeBorder(glassStroke, lineWidth: 1)
-                    )
-            }
-            .buttonStyle(.plain)
-
-            Text(title)
-                .font(.system(size: 11))
-                .foregroundStyle(secondaryText)
-        }
     }
 
     // MARK: - 状态
@@ -378,7 +302,7 @@ struct RealtimeCallScreen: View {
 
     private var statusColor: Color {
         if case .failed = session.state { return .orange }
-        return primaryText.opacity(0.65)
+        return palette.primary.opacity(0.65)
     }
 
     private var orbLabel: String {

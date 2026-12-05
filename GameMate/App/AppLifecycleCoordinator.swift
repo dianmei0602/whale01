@@ -31,6 +31,8 @@ final class AppLifecycleCoordinator {
     private let taskRunner: any ScheduledTaskRunning
     private let taskStore: any ScheduledTaskScheduling
     private let now: () -> Date
+    private let activationCooldown: TimeInterval
+    private var lastActivationSyncAt: Date?
     private let syncBriefs: @MainActor (
         SettingsStore,
         TodoStore,
@@ -47,6 +49,7 @@ final class AppLifecycleCoordinator {
         taskRunner: any ScheduledTaskRunning = ScheduledTaskRunner.shared,
         taskStore: any ScheduledTaskScheduling = ScheduledTaskStore.shared,
         now: @escaping () -> Date = Date.init,
+        activationCooldown: TimeInterval = 10,
         syncBriefs: @escaping @MainActor (
             SettingsStore,
             TodoStore,
@@ -66,6 +69,7 @@ final class AppLifecycleCoordinator {
         self.taskRunner = taskRunner
         self.taskStore = taskStore
         self.now = now
+        self.activationCooldown = activationCooldown
         self.syncBriefs = syncBriefs
         self.deliverBrief = deliverBrief
     }
@@ -76,10 +80,12 @@ final class AppLifecycleCoordinator {
         diary: DiaryStore,
         assistant: AssistantViewModel
     ) async {
-        await syncBriefs(settings, todos, diary)
-        await taskStore.resyncNotifications()
-        await deliverBrief(assistant, settings, todos, diary)
-        await runDueTasks(settings: settings, todos: todos, diary: diary)
+        await performActivationSyncIfNeeded(
+            settings: settings,
+            todos: todos,
+            diary: diary,
+            assistant: assistant
+        )
     }
 
     func sceneBecameActive(
@@ -88,6 +94,27 @@ final class AppLifecycleCoordinator {
         diary: DiaryStore,
         assistant: AssistantViewModel
     ) async {
+        await performActivationSyncIfNeeded(
+            settings: settings,
+            todos: todos,
+            diary: diary,
+            assistant: assistant
+        )
+    }
+
+    private func performActivationSyncIfNeeded(
+        settings: SettingsStore,
+        todos: TodoStore,
+        diary: DiaryStore,
+        assistant: AssistantViewModel
+    ) async {
+        let current = now()
+        if let lastActivationSyncAt,
+           current.timeIntervalSince(lastActivationSyncAt) < activationCooldown {
+            return
+        }
+        lastActivationSyncAt = current
+
         await syncBriefs(settings, todos, diary)
         await taskStore.resyncNotifications()
         await deliverBrief(assistant, settings, todos, diary)

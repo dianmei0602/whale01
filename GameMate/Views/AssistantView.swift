@@ -30,6 +30,8 @@ struct AssistantView: View {
     @State private var sheet: AssistantSheet?
     @State private var speaker = SpeechSpeaker()
     @State private var hasKey = false
+    @State private var isProactiveMuted = ProactiveBrief.isMutedToday()
+    @State private var cachedExportText = ""
     /// 删除后给四秒撤销机会，比二次确认轻
     @State private var undoItem: UndoItem?
 
@@ -99,8 +101,8 @@ struct AssistantView: View {
         return formatter
     }()
 
-    private var exportText: String {
-        model.messages.map { message in
+    private func refreshExportText() {
+        cachedExportText = model.messages.map { message in
             let who = message.role == .user ? "我" : "鲸鱼"
             return "[\(Self.exportFormatter.string(from: message.date))] \(who)：\(message.text)"
         }
@@ -177,6 +179,7 @@ struct AssistantView: View {
                     }
                     // 不要在这里加全局点按手势：它会抢走文字长按拖选
                     .onChange(of: model.messages.count) { _, _ in
+                        refreshExportText()
                         let trigger: AssistantScrollTrigger = model.messages.last?.role == .user
                             ? .userMessageAdded
                             : .assistantMessageAdded
@@ -188,7 +191,10 @@ struct AssistantView: View {
                         }
                     }
                     // 流式输出时如果用户已经往上翻，就别再把他拽回底部
-                    .onChange(of: model.isThinking) { _, _ in
+                    .onChange(of: model.isThinking) { _, thinking in
+                        if !thinking {
+                            refreshExportText()
+                        }
                         if AssistantChatScrollPolicy.shouldPinToLatest(
                             for: .contentChanged,
                             isNearBottom: isNearBottom
@@ -218,6 +224,7 @@ struct AssistantView: View {
                         proxy.scrollTo("bottom", anchor: .bottom)
                     }
                     .onChange(of: model.activeConversationID) { _, _ in
+                        refreshExportText()
                         guard AssistantChatScrollPolicy.shouldPinToLatest(
                             for: .conversationChanged,
                             isNearBottom: isNearBottom
@@ -230,9 +237,17 @@ struct AssistantView: View {
                         guard tab == .assistant else { return }
                         requestLatestScroll()
                     }
+                    .onChange(of: inputHeight) { _, _ in
+                        if isNearBottom { jumpToBottom(proxy) }
+                    }
+                    .onChange(of: model.pendingAction?.id) { _, id in
+                        if id != nil, isNearBottom { scrollToBottom(proxy) }
+                    }
                     .onChange(of: scenePhase) { _, phase in
+                        guard phase == .active else { return }
+                        isProactiveMuted = ProactiveBrief.isMutedToday()
                         // 回前台时只在本来就贴着底部的情况下跳，别把正在翻历史的用户拽走
-                        if phase == .active, isNearBottom { jumpToBottom(proxy) }
+                        if isNearBottom { jumpToBottom(proxy) }
                     }
                     .onChange(of: latestScrollRequest) { _, _ in
                         scheduleLatestScroll(proxy)
@@ -261,7 +276,7 @@ struct AssistantView: View {
                     statusLine: statusLine,
                     isMutedToday: isProactiveMuted,
                     hasMessages: !model.messages.isEmpty,
-                    exportText: exportText,
+                    exportText: cachedExportText,
                     onStartCall: startCall,
                     onOpenSettings: openSettings,
                     onOpenHistory: openHistory,
@@ -354,6 +369,8 @@ struct AssistantView: View {
         }
         .task {
             hasKey = model.hasAPIKey
+            isProactiveMuted = ProactiveBrief.isMutedToday()
+            refreshExportText()
             consumePendingQuestion()
             // CI 端到端测试用：带 -askAssistant 时自动问一句。
             // 用「最后一条不是同一句」判断，而不是 messages.isEmpty——
@@ -370,12 +387,7 @@ struct AssistantView: View {
         .onChange(of: navigation.selectedTab) { _, _ in
             consumePendingQuestion()
         }
-        .onDisappear {
-            // 确认卡在离开这个页面后就看不见了，别让这一轮一直挂在那儿
-            if model.pendingAction != nil {
-                model.confirmPendingAction(false)
-            }
-        }
+
         .onChange(of: sheet?.id) { _, id in
             if id == nil { hasKey = model.hasAPIKey }
         }
@@ -386,9 +398,7 @@ struct AssistantView: View {
 
     private static let scrollSpace = "assistant.chat.scroll"
 
-    private var isProactiveMuted: Bool {
-        ProactiveBrief.isMutedToday()
-    }
+
 
     private var jumpToLatestButton: some View {
         Button {
@@ -465,6 +475,7 @@ struct AssistantView: View {
         } else {
             ProactiveBrief.muteToday()
         }
+        isProactiveMuted = ProactiveBrief.isMutedToday()
         // 立刻同步已经排好的通知，不然晚上照样会响
         Task {
             await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
@@ -560,13 +571,12 @@ struct AssistantView: View {
         }
     }
 
-    /// 回车或键盘上的发送：把输入框里的文字交出去
+    /// 回车或键盘上的发送：把输入框里的文字交出去（保留键盘焦点方便连续追问，下拉列表可交互收起）
     private func submitInput() {
         guard canSend else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         let text = input
         input = ""
-        inputFocused = false
         send(text)
     }
 
