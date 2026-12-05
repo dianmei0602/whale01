@@ -90,6 +90,7 @@ struct PersonDossierView: View {
                 .padding(20)
             }
         }
+        .background(DamingTheme.ground)
         .navigationTitle(person?.name ?? "人物")
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大明王朝 · 全片行动动线（离线样例）</title>
+<style>
+:root {
+  --paper: #f2ecdf;
+  --panel: #fffaf0;
+  --ink: #211d18;
+  --muted: #756b5c;
+  --line: #d8ccb9;
+  --bian: #b54435;
+  --cai: #a87520;
+  --dang: #4d5f89;
+  --accent: #2f5d50;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 8% 0%, rgba(255,255,255,.9) 0, transparent 32%),
+    radial-gradient(circle at 96% 6%, rgba(232,216,188,.7) 0, transparent 30%),
+    var(--paper);
+  font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  line-height: 1.65;
+}
+.hero {
+  padding: 54px clamp(20px, 5vw, 74px) 26px;
+  border-bottom: 1px solid var(--line);
+}
+.eyebrow {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font: 600 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.hero h1 {
+  margin: 0;
+  font-size: clamp(40px, 7vw, 82px);
+  line-height: 1.02;
+  letter-spacing: .02em;
+}
+.hero h1 span {
+  display: block;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: .4em;
+  font-weight: 500;
+  letter-spacing: .16em;
+}
+.lede {
+  max-width: 760px;
+  margin: 20px 0 0;
+  color: #4b4439;
+  font-size: 16px;
+}
+.build-meta {
+  margin-top: 14px;
+  color: var(--muted);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  word-break: break-all;
+}
+main {
+  width: min(1240px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 10px 0 50px;
+}
+.panel {
+  margin: 22px 0;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(255, 250, 240, .82);
+  box-shadow: 0 16px 44px rgba(58, 45, 26, .06);
+}
+.panel h2 {
+  margin: 0 0 4px;
+  font-size: clamp(21px, 2.5vw, 28px);
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.panel h2 small {
+  color: var(--muted);
+  font: 500 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .12em;
+}
+.panel .note {
+  max-width: 920px;
+  margin: 6px 0 20px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+}
+.card {
+  padding: 14px 16px;
+  border: 1px solid #e4d8c4;
+  border-radius: 12px;
+  background: #fffdf8;
+}
+.card .k {
+  color: var(--muted);
+  font: 600 10px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.card .v {
+  margin-top: 3px;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.card .s {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.chart {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #e6dac6;
+  border-radius: 12px;
+  background: #fffdf8;
+}
+.chart svg { display: block; width: 100%; height: auto; }
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.legend .item { display: inline-flex; align-items: center; gap: 7px; }
+.swatch { display: inline-block; width: 22px; height: 3px; border-radius: 3px; }
+.heatmap { overflow-x: auto; padding-bottom: 6px; }
+.heatmap-inner { min-width: 850px; }
+.heatmap-row {
+  display: grid;
+  grid-template-columns: 116px repeat(10, minmax(52px, 1fr));
+  gap: 4px;
+  margin-bottom: 4px;
+  align-items: stretch;
+}
+.heatmap-row .row-label {
+  min-width: 0;
+  padding: 3px 8px 3px 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+.heatmap-row .row-label b {
+  display: block;
+  color: var(--ink);
+  font: 700 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .06em;
+}
+.heatmap-row .row-label span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.heatmap-row.head .row-label { color: var(--muted); font: 600 10px/1.4 ui-monospace, Consolas, monospace; }
+.cell {
+  min-height: 37px;
+  border: 1px solid rgba(33, 29, 24, .08);
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 10px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .02em;
+  cursor: pointer;
+  appearance: none;
+  transition: transform .12s ease, box-shadow .12s ease, outline-color .12s ease;
+}
+.cell:hover { transform: translateY(-2px); box-shadow: 0 5px 12px rgba(56,43,25,.16); outline: 2px solid rgba(33,29,24,.5); }
+.cell.active { outline: 2px solid var(--ink); outline-offset: 1px; }
+.cell.empty { border-style: dashed; border-color: #e2d6c2; background: transparent; cursor: default; color: transparent; }
+.cell.head { border: 0; background: transparent; color: var(--muted); cursor: default; font-weight: 500; }
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+.detail.hidden { display: none; }
+.detail h3 { margin: 0 0 4px; font-size: 18px; line-height: 1.4; }
+.detail .sub { color: var(--muted); font-size: 12px; }
+.detail .counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 10px;
+  color: #4c4438;
+  font-size: 12px;
+}
+.detail .counts b { font-family: ui-monospace, Consolas, monospace; }
+.bars { margin-top: 4px; }
+.bar-row {
+  display: grid;
+  grid-template-columns: 58px minmax(80px, 1fr) 30px;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.bar-row > span:first-child { color: var(--muted); }
+.bar { height: 9px; overflow: hidden; border-radius: 9px; background: #e9dfcd; }
+.bar i { display: block; height: 100%; border-radius: 9px; }
+.bar-row b { text-align: right; font: 700 11px/1 ui-monospace, Consolas, monospace; }
+.table-wrap { overflow: auto; border: 1px solid #e6dac6; border-radius: 12px; }
+table { width: 100%; min-width: 960px; border-collapse: collapse; font-size: 12.5px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid #eee4d3; text-align: right; white-space: nowrap; }
+th { position: sticky; top: 0; z-index: 1; background: #f7eedf; color: #5d5346; font-weight: 600; font-size: 11.5px; }
+th.left, td.left { text-align: left; }
+tbody tr:hover { background: #fff8eb; }
+tbody tr:last-child td { border-bottom: 0; }
+.thread-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; vertical-align: 1px; }
+.copy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.copy-grid > div { padding: 14px 16px; border: 1px solid #e6dac6; border-radius: 12px; background: #fffdf8; }
+.copy-grid h3 { margin: 0 0 6px; font-size: 15px; }
+.copy-grid p { margin: 0; color: var(--muted); font-size: 12.5px; }
+pre {
+  margin: 16px 0 0;
+  padding: 16px;
+  overflow: auto;
+  border-radius: 12px;
+  background: #211d18;
+  color: #efe6d4;
+  font: 12px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+pre code { font: inherit; }
+footer {
+  width: min(1240px, calc(100% - 40px));
+  margin: 0 auto 40px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+footer a { color: var(--accent); }
+@media (max-width: 760px) {
+  main, footer { width: min(100% - 24px, 1240px); }
+  .hero { padding: 34px 16px 20px; }
+  .detail { grid-template-columns: 1fr; }
+  .panel { border-radius: 13px; }
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <p class="eyebrow">Static / offline sample · Episode → Scene → Beat</p>
+  <h1>大明王朝<span>全片行动动线 · 数据总览</span></h1>
+  <p class="lede">把 20 集、170 场、1087 个 Beat 压成一张可读的行动动线：看边患、财政、党争三线如何此消彼长，也看每一集内部的场景密度。页面不请求任何网络资源，数据已内嵌。</p>
+  <div class="build-meta" id="build-meta"></div>
+</header>
+<main>
+  <section class="panel">
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="panel">
+    <h2>一、全片 20 集三线强度 <small>THREAD INTENSITY 0–100</small></h2>
+    <p class="note">横轴为 20 集顺序，纵轴为 0–100 的强度/行动分。三条实线是边患、财政、党争；灰色虚线是综合行动分。悬停数据点可看精确值。强度是相对指标，不是史料中的“客观数值”。</p>
+    <div class="chart" id="chart-lines" role="img" aria-label="20 集三线强度折线图"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="panel">
+    <h2>二、逐集 Scene 动线热图 <small>SCENE HEATMAP</small></h2>
+    <p class="note">每行一集，每格一场；颜色表示该场主导线（红=边患，金=财政，蓝=党争），透明度表示行动分。格子里的数字是场号与行动分。点击任意场查看事件数、Beat 数、人物/地点/不确定标记和三线分项。</p>
+    <div class="heatmap" id="heatmap"></div>
+    <div class="detail hidden" id="detail"></div>
+  </section>
+
+  <section class="panel">
+    <h2>三、20 集数据总览 <small>EPISODE TABLE</small></h2>
+    <p class="note">事件、场、Beat、人物、地点、不确定标记均可回查到 narrative-data.json；三线分数与行动分来自 action-metrics.json。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="left">集</th><th class="left">标题</th><th class="left">年份</th>
+            <th>事件</th><th>场</th><th>Beat</th><th>人物</th><th>地点</th><th>不确定</th>
+            <th>边患</th><th>财政</th><th>党争</th><th>行动分</th><th class="left">主导线</th>
+          </tr>
+        </thead>
+        <tbody id="episode-table"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>四、口径与绘制说明 <small>HOW TO READ / REUSE</small></h2>
+    <div class="copy-grid">
+      <div>
+        <h3>三线强度</h3>
+        <p>0.30×事件 thread 标签 + 0.32×章节主线基线 + 0.16×事件类别映射 + 0.22×正文关键词密度，再归一到 0–100。章节基线用于抵消源库旧 thread 标签缺失。</p>
+      </div>
+      <div>
+        <h3>行动分</h3>
+        <p>0.5×三线最高值 + 0.2×三线均值 + 0.3×事件/Beat 密度。它衡量“这一场有多紧”，不替代任何一条线的历史判断。</p>
+      </div>
+      <div>
+        <h3>不确定标记</h3>
+        <p>事件 uncertaintyFlags 数 + time.uncertainty 非 none 的事件数；地点推断数单独列出，不计入 total，避免把“可解析但待校订”误报成史实不确定。</p>
+      </div>
+      <div>
+        <h3>可回拼</h3>
+        <p>每个 Beat 都是 event.text 的连续子串；同一事件内按顺序拼接必须逐字等于原文。校验见 validation.md 第 13 条。</p>
+      </div>
+    </div>
+    <pre><code>// action-metrics.json 的关键字段
+// episodes[i].scenes[j].threadIntensity["边患线"].score  // 0-100
+// episodes[i].scenes[j].eventCount / beatCount / castCount / placeCount / uncertaintyCount
+// episodes[i].scenes[j].actionScore
+// timeline.years[k].threadIntensity["财政线"]              // 逐年均值
+
+// 三条折线的最小绘制逻辑
+const xs = (i) =&gt; padLeft + i * step;
+const ys = (v) =&gt; height - padBottom - (v / 100) * plotHeight;
+for (const name of ["边患线", "财政线", "党争线"]) {
+  const pts = episodes.map((ep, i) =&gt;
+    [xs(i), ys(ep.threadIntensity[name].score)]
+  );
+  svg.appendChild(polyline(pts, color[name]));
+}
+
+// 场景热图：一行一集，x=场号，颜色=dominantThread，透明度=actionScore/100
+// 离线打开本页时数据已内嵌；若通过 HTTP 提供，可改为 fetch("action-metrics.json")</code></pre>
+    <p class="note" style="margin-top:14px;margin-bottom:0;">完整校验、失败项与源库警告见 <a href="validation.md">validation.md</a>；原始结构见 <a href="narrative-data.json">narrative-data.json</a> 与 <a href="action-metrics.json">action-metrics.json</a>。</p>
+  </section>
+</main>
+<footer>
+  大明王朝 · narrative data engineering sample · 源库 20 集 / 238 事件 / 170 场 / 1087 Beat · 不依赖网络
+</footer>
+<script type="application/json" id="dashboard-data">{"generatedAt":"2026-12-04T19:03:28.634Z","source":{"contentVersion":"2026.11-p0","sha256":"05775d415c4c00b555837c55dc7b9b76c256def469381d294c611e185444b32c","relativePath":"..\\大明王朝iOS\\content-bundle.json"},"totals":{"episodes":20,"scenes":170,"beats":1087,"events":238,"cast":208,"places":26,"sourceRefs":7,"years":{"start":1351,"end":1662},"scenesPerEpisode":{"min":6,"max":10,"average":8.5},"beatsPerEvent":{"min":2,"max":5,"average":4.57}},"threads":[{"id":"bian","name":"边患线","displayColor":"#b54435","averageIntensity":46.3,"maxIntensity":100},{"id":"cai","name":"财政线","displayColor":"#a87520","averageIntensity":33.9,"maxIntensity":100},{"id":"dang","name":"党争线","displayColor":"#4d5f89","averageIntensity":57,"maxIntensity":100}],"episodes":[{"no":1,"title":"一个碗与一支兵","years":"1351—1356","primaryThread":"边患线","dominantThread":"边患线","actionScore":51,"threadIntensity":{"边患线":63,"财政线":28,"党争线":48},"stats":{"events":6,"scenes":6,"beats":30,"cast":11,"places":2,"uncertainty":8},"scenes":[{"no":1,"title":"韩山童刘福通颍上起事","time":{"startYear":1351,"endYear":1351,"startDate":"1351.5","endDate":"1351.5","startSortValue":135105,"endSortValue":135105,"display":"1351.5"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":52,"dominantThread":"边患线","threadIntensity":{"边患线":68,"财政线":19,"党争线":41}},{"no":2,"title":"朱元璋投郭子兴","time":{"startYear":1352,"endYear":1352,"startDate":"1352","endDate":"1352","startSortValue":135200,"endSortValue":135200,"display":"1352"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":2,"uncertaintyCount":1,"actionScore":47,"dominantThread":"边患线","threadIntensity":{"边患线":57,"财政线":3,"党争线":58}},{"no":3,"title":"取滁州","time":{"startYear":1353,"endYear":1353,"startDate":"1353","endDate":"1353","startSortValue":135300,"endSortValue":135300,"display":"1353"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":55,"dominantThread":"边患线","threadIntensity":{"边患线":69,"财政线":53,"党争线":38}},{"no":4,"title":"郭子兴据濠","time":{"startYear":1354,"endYear":1354,"startDate":"1354","endDate":"1354","startSortValue":135400,"endSortValue":135400,"display":"1354"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":2,"uncertaintyCount":1,"actionScore":51,"dominantThread":"党争线","threadIntensity":{"边患线":57,"财政线":44,"党争线":60}},{"no":5,"title":"郭子兴卒与小明王立","time":{"startYear":1355,"endYear":1355,"startDate":"1355.2","endDate":"1355.2","startSortValue":135502,"endSortValue":135502,"display":"1355.2"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":46,"dominantThread":"边患线","threadIntensity":{"边患线":56,"财政线":3,"党争线":56}},{"no":6,"title":"取集庆改应天","time":{"startYear":1356,"endYear":1356,"startDate":"1356.3","endDate":"1356.3","startSortValue":135603,"endSortValue":135603,"display":"1356.3"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":56,"dominantThread":"边患线","threadIntensity":{"边患线":71,"财政线":48,"党争线":36}}]},{"no":2,"title":"鄱阳湖的火","years":"1356—1368","primaryThread":"边患线","dominantThread":"边患线","actionScore":63,"threadIntensity":{"边患线":77,"财政线":31,"党争线":40},"stats":{"events":13,"scenes":9,"beats":63,"cast":15,"places":7,"uncertainty":19},"scenes":[{"no":1,"title":"朱升献策","time":{"startYear":1357,"endYear":1357,"startDate":"1357","endDate":"1357","startSortValue":135700,"endSortValue":135700,"display":"1357"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":53,"dominantThread":"财政线","threadIntensity":{"边患线":52,"财政线":64,"党争线":46}},{"no":2,"title":"取婺州与浙东","time":{"startYear":1358,"endYear":1358,"startDate":"1358.12","endDate":"1358.12","startSortValue":135812,"endSortValue":135812,"display":"1358.12"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":54,"dominantThread":"财政线","threadIntensity":{"边患线":54,"财政线":72,"党争线":0}},{"no":3,"title":"与陈友谅初争；龙湾之战","time":{"startYear":1359,"endYear":1360,"startDate":"1359","endDate":"1360","startSortValue":135900,"endSortValue":136000,"display":"1359—1360"},"eventCount":2,"beatCount":10,"castCount":6,"placeCount":2,"uncertaintyCount":2,"actionScore":69,"dominantThread":"边患线","threadIntensity":{"边患线":89,"财政线":2,"党争线":36}},{"no":4,"title":"受封吴国公与遣使察罕","time":{"startYear":1361,"endYear":1361,"startDate":"1361","endDate":"1361","startSortValue":136100,"endSortValue":136100,"display":"1361"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":2,"uncertaintyCount":2,"actionScore":68,"dominantThread":"边患线","threadIntensity":{"边患线":98,"财政线":4,"党争线":38}},{"no":5,"title":"明玉珍称帝重庆，建大夏；察罕帖木儿遇刺与北方变局","time":{"startYear":1362,"endYear":1362,"startDate":"1362年","endDate":"1362.6","startSortValue":136200,"endSortValue":136206,"display":"1362年—1362.6"},"eventCount":2,"beatCount":8,"castCount":7,"placeCount":2,"uncertaintyCount":3,"actionScore":63,"dominantThread":"边患线","threadIntensity":{"边患线":75,"财政线":27,"党争线":54}},{"no":6,"title":"鄱阳湖之战陈友谅战死","time":{"startYear":1363,"endYear":1363,"startDate":"1363.7","endDate":"1363.7","startSortValue":136307,"endSortValue":136307,"display":"1363.7"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":57,"dominantThread":"边患线","threadIntensity":{"边患线":73,"财政线":44,"党争线":38}},{"no":7,"title":"称吴王与武昌降；与张士诚争夺淮东","time":{"startYear":1364,"endYear":1365,"startDate":"1364.1","endDate":"1365.10","startSortValue":136401,"endSortValue":136510,"display":"1364.1—1365.10"},"eventCount":2,"beatCount":10,"castCount":6,"placeCount":2,"uncertaintyCount":2,"actionScore":55,"dominantThread":"边患线","threadIntensity":{"边患线":57,"财政线":47,"党争线":48}},{"no":8,"title":"小明王瓜步溺死与平江围城","time":{"startYear":1366,"endYear":1366,"startDate":"1366","endDate":"1366","startSortValue":136600,"endSortValue":136600,"display":"1366"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":62,"dominantThread":"边患线","threadIntensity":{"边患线":86,"财政线":6,"党争线":44}},{"no":9,"title":"平江城破张士诚死与北伐檄文；应天称帝与徐达克大都","time":{"startYear":1367,"endYear":1368,"startDate":"1367.9","endDate":"1368","startSortValue":136709,"endSortValue":136800,"display":"1367.9—1368"},"eventCount":2,"beatCount":10,"castCount":9,"placeCount":1,"uncertaintyCount":3,"actionScore":75,"dominantThread":"边患线","threadIntensity":{"边患线":95,"财政线":33,"党争线":42}}]},{"no":3,"title":"宝钞、卫所与一本黄册","years":"1368—1380","primaryThread":"财政线","dominantThread":"财政线","actionScore":55,"threadIntensity":{"边患线":49,"财政线":59,"党争线":31},"stats":{"events":6,"scenes":6,"beats":30,"cast":11,"places":4,"uncertainty":7},"scenes":[{"no":1,"title":"常遇春暴卒柳河川","time":{"startYear":1369,"endYear":1369,"startDate":"1369","endDate":"1369","startSortValue":136900,"endSortValue":136900,"display":"1369"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":44,"dominantThread":"边患线","threadIntensity":{"边患线":53,"财政线":44,"党争线":15}},{"no":2,"title":"分封诸王与开科举","time":{"startYear":1370,"endYear":1370,"startDate":"1370","endDate":"1370","startSortValue":137000,"endSortValue":137000,"display":"1370"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":48,"dominantThread":"党争线","threadIntensity":{"边患线":49,"财政线":35,"党争线":58}},{"no":3,"title":"平明升夏政权","time":{"startYear":1371,"endYear":1371,"startDate":"1371","endDate":"1371","startSortValue":137100,"endSortValue":137100,"display":"1371"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":49,"dominantThread":"边患线","threadIntensity":{"边患线":64,"财政线":43,"党争线":0}},{"no":4,"title":"徐达岭北失利与王保保","time":{"startYear":1372,"endYear":1372,"startDate":"1372","endDate":"1372","startSortValue":137200,"endSortValue":137200,"display":"1372"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":54,"dominantThread":"边患线","threadIntensity":{"边患线":72,"财政线":47,"党争线":0}},{"no":5,"title":"大明律草成、胡惟庸入中书与卫所军屯","time":{"startYear":1373,"endYear":1373,"startDate":"1373—1374","endDate":"1373—1374","startSortValue":137300,"endSortValue":137300,"display":"1373—1374"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":64,"dominantThread":"财政线","threadIntensity":{"边患线":51,"财政线":82,"党争线":60}},{"no":6,"title":"空印案","time":{"startYear":1376,"endYear":1376,"startDate":"1376","endDate":"1376","startSortValue":137600,"endSortValue":137600,"display":"1376"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":70,"dominantThread":"财政线","threadIntensity":{"边患线":3,"财政线":100,"党争线":51}}]},{"no":4,"title":"丞相之后","years":"1380—1398","primaryThread":"党争线","dominantThread":"党争线","actionScore":60,"threadIntensity":{"边患线":33,"财政线":24,"党争线":74},"stats":{"events":11,"scenes":8,"beats":53,"cast":14,"places":4,"uncertainty":16},"scenes":[{"no":1,"title":"胡惟庸案与废丞相","time":{"startYear":1380,"endYear":1380,"startDate":"1380","endDate":"1380","startSortValue":138000,"endSortValue":138000,"display":"1380"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":63,"dominantThread":"党争线","threadIntensity":{"边患线":22,"财政线":6,"党争线":91}},{"no":2,"title":"造黄册与编里甲","time":{"startYear":1381,"endYear":1381,"startDate":"1381","endDate":"1381","startSortValue":138100,"endSortValue":138100,"display":"1381"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":51,"dominantThread":"财政线","threadIntensity":{"边患线":3,"财政线":66,"党争线":51}},{"no":3,"title":"沐英平云南并留镇；设锦衣卫与马皇后崩","time":{"startYear":1381,"endYear":1382,"startDate":"1381年","endDate":"1382","startSortValue":138100,"endSortValue":138200,"display":"1381年—1382"},"eventCount":2,"beatCount":8,"castCount":6,"placeCount":2,"uncertaintyCount":2,"actionScore":57,"dominantThread":"党争线","threadIntensity":{"边患线":35,"财政线":30,"党争线":67}},{"no":4,"title":"徐达卒与郭桓案","time":{"startYear":1385,"endYear":1385,"startDate":"1385","endDate":"1385","startSortValue":138500,"endSortValue":138500,"display":"1385"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":60,"dominantThread":"党争线","threadIntensity":{"边患线":12,"财政线":64,"党争线":79}},{"no":5,"title":"纳哈出降与辽东平","time":{"startYear":1387,"endYear":1387,"startDate":"1387","endDate":"1387","startSortValue":138700,"endSortValue":138700,"display":"1387"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":2,"actionScore":54,"dominantThread":"边患线","threadIntensity":{"边患线":66,"财政线":50,"党争线":45}},{"no":6,"title":"捕鱼儿海蓝玉大捷；李善长族诛","time":{"startYear":1388,"endYear":1390,"startDate":"1388","endDate":"1390","startSortValue":138800,"endSortValue":139000,"display":"1388—1390"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":2,"uncertaintyCount":3,"actionScore":58,"dominantThread":"党争线","threadIntensity":{"边患线":41,"财政线":2,"党争线":68}},{"no":7,"title":"朱标薨与立朱允炆为皇太孙","time":{"startYear":1392,"endYear":1392,"startDate":"1392","endDate":"1392","startSortValue":139200,"endSortValue":139200,"display":"1392"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":57,"dominantThread":"党争线","threadIntensity":{"边患线":12,"财政线":3,"党争线":82}},{"no":8,"title":"蓝玉案；朱元璋崩与建文即位","time":{"startYear":1393,"endYear":1398,"startDate":"1393","endDate":"1398","startSortValue":139300,"endSortValue":139800,"display":"1393—1398"},"eventCount":2,"beatCount":10,"castCount":7,"placeCount":1,"uncertaintyCount":3,"actionScore":74,"dominantThread":"党争线","threadIntensity":{"边患线":49,"财政线":7,"党争线":96}}]},{"no":5,"title":"金川门","years":"1398—1402","primaryThread":"党争线","dominantThread":"党争线","actionScore":60,"threadIntensity":{"边患线":30,"财政线":4,"党争线":84},"stats":{"events":8,"scenes":8,"beats":40,"cast":13,"places":3,"uncertainty":11},"scenes":[{"no":1,"title":"削藩逼反与靖难起兵","time":{"startYear":1399,"endYear":1399,"startDate":"1399.7","endDate":"1399.7","startSortValue":139907,"endSortValue":139907,"display":"1399.7"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":68,"dominantThread":"党争线","threadIntensity":{"边患线":55,"财政线":3,"党争线":95}},{"no":2,"title":"真定之败与李景隆代帅","time":{"startYear":1399,"endYear":1399,"startDate":"1399.8","endDate":"1399.8","startSortValue":139908,"endSortValue":139908,"display":"1399.8"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":58,"dominantThread":"党争线","threadIntensity":{"边患线":39,"财政线":3,"党争线":80}},{"no":3,"title":"白沟河之战","time":{"startYear":1400,"endYear":1400,"startDate":"1400.4","endDate":"1400.4","startSortValue":140004,"endSortValue":140004,"display":"1400.4"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":56,"dominantThread":"党争线","threadIntensity":{"边患线":40,"财政线":3,"党争线":76}},{"no":4,"title":"铁铉守济南","time":{"startYear":1400,"endYear":1400,"startDate":"1400.5","endDate":"1400.5","startSortValue":140005,"endSortValue":140005,"display":"1400.5"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":54,"dominantThread":"党争线","threadIntensity":{"边患线":40,"财政线":6,"党争线":73}},{"no":5,"title":"东昌大捷","time":{"startYear":1400,"endYear":1400,"startDate":"1400.12","endDate":"1400.12","startSortValue":140012,"endSortValue":140012,"display":"1400.12"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":53,"dominantThread":"党争线","threadIntensity":{"边患线":40,"财政线":6,"党争线":71}},{"no":6,"title":"方孝孺拒草诏被诛","time":{"startYear":1402,"endYear":1402,"startDate":"1402.6","endDate":"1402.6","startSortValue":140206,"endSortValue":140206,"display":"1402.6"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":66,"dominantThread":"党争线","threadIntensity":{"边患线":3,"财政线":3,"党争线":99}},{"no":7,"title":"建文帝下落","time":{"startYear":1402,"endYear":1402,"startDate":"1402.6","endDate":"1402.6","startSortValue":140206,"endSortValue":140206,"display":"1402.6"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":60,"dominantThread":"党争线","threadIntensity":{"边患线":3,"财政线":3,"党争线":87}},{"no":8,"title":"灵璧溃败与金川门之变","time":{"startYear":1402,"endYear":1402,"startDate":"1402.6","endDate":"1402.6","startSortValue":140206,"endSortValue":140206,"display":"1402.6"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":64,"dominantThread":"党争线","threadIntensity":{"边患线":23,"财政线":8,"党争线":92}}]},{"no":6,"title":"天子守边","years":"1402—1424","primaryThread":"边患线","dominantThread":"边患线","actionScore":57,"threadIntensity":{"边患线":65,"财政线":35,"党争线":33},"stats":{"events":15,"scenes":10,"beats":75,"cast":18,"places":6,"uncertainty":21},"scenes":[{"no":1,"title":"永乐即位与内阁雏形","time":{"startYear":1402,"endYear":1402,"startDate":"1402年","endDate":"1402年","startSortValue":140200,"endSortValue":140200,"display":"1402年"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":45,"dominantThread":"党争线","threadIntensity":{"边患线":38,"财政线":17,"党争线":56}},{"no":2,"title":"足利义满与勘合贸易；立朱高炽为太子与朱高煦争储","time":{"startYear":1404,"endYear":1404,"startDate":"1404年","endDate":"1404.4","startSortValue":140400,"endSortValue":140404,"display":"1404年—1404.4"},"eventCount":2,"beatCount":10,"castCount":7,"placeCount":2,"uncertaintyCount":2,"actionScore":61,"dominantThread":"边患线","threadIntensity":{"边患线":71,"财政线":29,"党争线":33}},{"no":3,"title":"郑和首下西洋","time":{"startYear":1405,"endYear":1405,"startDate":"1405.6","endDate":"1405.6","startSortValue":140506,"endSortValue":140506,"display":"1405.6"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":65,"dominantThread":"边患线","threadIntensity":{"边患线":90,"财政线":56,"党争线":10}},{"no":4,"title":"安南之役与设交趾布政司；永乐大典成书","time":{"startYear":1407,"endYear":1408,"startDate":"1407.6","endDate":"1408.12","startSortValue":140706,"endSortValue":140812,"display":"1407.6—1408.12"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":2,"uncertaintyCount":2,"actionScore":60,"dominantThread":"边患线","threadIntensity":{"边患线":70,"财政线":33,"党争线":31}},{"no":5,"title":"丘福败没与五次亲征漠北","time":{"startYear":1409,"endYear":1409,"startDate":"1409.7","endDate":"1409.7","startSortValue":140907,"endSortValue":140907,"display":"1409.7"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":70,"dominantThread":"边患线","threadIntensity":{"边患线":100,"财政线":51,"党争线":6}},{"no":6,"title":"疏浚会通河；解缙之死","time":{"startYear":1411,"endYear":1415,"startDate":"1411.2","endDate":"1415.1","startSortValue":141102,"endSortValue":141501,"display":"1411.2—1415.1"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":2,"uncertaintyCount":3,"actionScore":46,"dominantThread":"边患线","threadIntensity":{"边患线":44,"财政线":34,"党争线":40}},{"no":7,"title":"设东厂","time":{"startYear":1420,"endYear":1420,"startDate":"1420年","endDate":"1420年","startSortValue":142000,"endSortValue":142000,"display":"1420年"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":48,"dominantThread":"党争线","threadIntensity":{"边患线":40,"财政线":20,"党争线":61}},{"no":8,"title":"唐赛儿起事；迁都北京","time":{"startYear":1420,"endYear":1421,"startDate":"1420.2","endDate":"1421.1","startSortValue":142002,"endSortValue":142101,"display":"1420.2—1421.1"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":3,"uncertaintyCount":3,"actionScore":64,"dominantThread":"边患线","threadIntensity":{"边患线":76,"财政线":57,"党争线":11}},{"no":9,"title":"三大殿火灾","time":{"startYear":1421,"endYear":1421,"startDate":"1421.4","endDate":"1421.4","startSortValue":142104,"endSortValue":142104,"display":"1421.4"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":52,"dominantThread":"财政线","threadIntensity":{"边患线":48,"财政线":67,"党争线":18}},{"no":10,"title":"赵王高燧谋毒案；朱棣崩于榆木川","time":{"startYear":1423,"endYear":1424,"startDate":"1423.5","endDate":"1424.7","startSortValue":142305,"endSortValue":142407,"display":"1423.5—1424.7"},"eventCount":2,"beatCount":10,"castCount":6,"placeCount":2,"uncertaintyCount":4,"actionScore":58,"dominantThread":"边患线","threadIntensity":{"边患线":66,"财政线":4,"党争线":60}}]},{"no":7,"title":"停船的账","years":"1424—1435","primaryThread":"财政线","dominantThread":"财政线","actionScore":59,"threadIntensity":{"边患线":32,"财政线":70,"党争线":31},"stats":{"events":11,"scenes":8,"beats":55,"cast":15,"places":6,"uncertainty":18},"scenes":[{"no":1,"title":"洪熙即位与暴崩","time":{"startYear":1425,"endYear":1425,"startDate":"1425.5","endDate":"1425.5","startSortValue":142505,"endSortValue":142505,"display":"1425.5"},"eventCount":1,"beatCount":5,"castCount":6,"placeCount":2,"uncertaintyCount":2,"actionScore":58,"dominantThread":"财政线","threadIntensity":{"边患线":5,"财政线":77,"党争线":62}},{"no":2,"title":"朱高煦叛乱被诛","time":{"startYear":1426,"endYear":1426,"startDate":"1426.8","endDate":"1426.8","startSortValue":142608,"endSortValue":142608,"display":"1426.8"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":2,"uncertaintyCount":2,"actionScore":42,"dominantThread":"党争线","threadIntensity":{"边患线":33,"财政线":44,"党争线":47}},{"no":3,"title":"弃交趾；宣宗亲征兀良哈·宽河之捷","time":{"startYear":1427,"endYear":1428,"startDate":"1427年","endDate":"1428.9","startSortValue":142700,"endSortValue":142809,"display":"1427年—1428.9"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":3,"uncertaintyCount":3,"actionScore":63,"dominantThread":"财政线","threadIntensity":{"边患线":63,"财政线":74,"党争线":12}},{"no":4,"title":"夏原吉卒","time":{"startYear":1430,"endYear":1430,"startDate":"1430.1","endDate":"1430.1","startSortValue":143001,"endSortValue":143001,"display":"1430.1"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":63,"dominantThread":"财政线","threadIntensity":{"边患线":8,"财政线":89,"党争线":29}},{"no":5,"title":"况钟、周忱江南赋税改革","time":{"startYear":1430,"endYear":1430,"startDate":"1430.9","endDate":"1430.9","startSortValue":143009,"endSortValue":143009,"display":"1430.9"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":68,"dominantThread":"财政线","threadIntensity":{"边患线":0,"财政线":100,"党争线":17}},{"no":6,"title":"郑和第七次下西洋；亦失哈巡视奴儿干","time":{"startYear":1431,"endYear":1432,"startDate":"1431.12","endDate":"1432年","startSortValue":143112,"endSortValue":143200,"display":"1431.12—1432年"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":2,"uncertaintyCount":4,"actionScore":59,"dominantThread":"财政线","threadIntensity":{"边患线":60,"财政线":68,"党争线":10}},{"no":7,"title":"郑和卒于古里","time":{"startYear":1433,"endYear":1433,"startDate":"1433年","endDate":"1433年","startSortValue":143300,"endSortValue":143300,"display":"1433年"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":2,"actionScore":61,"dominantThread":"财政线","threadIntensity":{"边患线":55,"财政线":82,"党争线":12}},{"no":8,"title":"王振入宫；宣德帝崩与三杨辅政","time":{"startYear":1435,"endYear":1435,"startDate":"1435.1","endDate":"1435.1","startSortValue":143501,"endSortValue":143501,"display":"1435.1"},"eventCount":2,"beatCount":10,"castCount":7,"placeCount":1,"uncertaintyCount":3,"actionScore":56,"dominantThread":"党争线","threadIntensity":{"边患线":5,"财政线":46,"党争线":64}}]},{"no":8,"title":"王先生与瓦剌太师","years":"1435—1449","primaryThread":"边患线","dominantThread":"边患线","actionScore":65,"threadIntensity":{"边患线":85,"财政线":41,"党争线":33},"stats":{"events":6,"scenes":6,"beats":30,"cast":11,"places":5,"uncertainty":6},"scenes":[{"no":1,"title":"正统改元，九岁天子坐朝","time":{"startYear":1436,"endYear":1436,"startDate":"1436年","endDate":"1436年","startSortValue":143600,"endSortValue":143600,"display":"1436年"},"eventCount":1,"beatCount":5,"castCount":6,"placeCount":1,"uncertaintyCount":1,"actionScore":47,"dominantThread":"党争线","threadIntensity":{"边患线":41,"财政线":10,"党争线":60}},{"no":2,"title":"王骥一征麓川","time":{"startYear":1441,"endYear":1441,"startDate":"1441.12","endDate":"1441.12","startSortValue":144112,"endSortValue":144112,"display":"1441.12"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":71,"dominantThread":"边患线","threadIntensity":{"边患线":100,"财政线":52,"党争线":11}},{"no":3,"title":"铁牌被毁，司礼监掌了批红","time":{"startYear":1442,"endYear":1442,"startDate":"1442年","endDate":"1442年","startSortValue":144200,"endSortValue":144200,"display":"1442年"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":62,"dominantThread":"边患线","threadIntensity":{"边患线":83,"财政线":18,"党争线":61}},{"no":4,"title":"三征麓川，账本压垮了东南","time":{"startYear":1443,"endYear":1443,"startDate":"1443年","endDate":"1443年","startSortValue":144300,"endSortValue":144300,"display":"1443年"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":64,"dominantThread":"边患线","threadIntensity":{"边患线":86,"财政线":72,"党争线":13}},{"no":5,"title":"叶宗留与邓茂七：矿课与租佃逼出的两场兵火","time":{"startYear":1448,"endYear":1448,"startDate":"1448年","endDate":"1448年","startSortValue":144800,"endSortValue":144800,"display":"1448年"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":71,"dominantThread":"边患线","threadIntensity":{"边患线":100,"财政线":52,"党争线":9}},{"no":6,"title":"土木堡：二十万人停在没有水的地方","time":{"startYear":1449,"endYear":1449,"startDate":"1449.8","endDate":"1449.8","startSortValue":144908,"endSortValue":144908,"display":"1449.8"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":72,"dominantThread":"边患线","threadIntensity":{"边患线":100,"财政线":43,"党争线":41}}]},{"no":9,"title":"九门之外","years":"1449—1457","primaryThread":"边患线","dominantThread":"边患线","actionScore":62,"threadIntensity":{"边患线":80,"财政线":11,"党争线":49},"stats":{"events":10,"scenes":10,"beats":50,"cast":12,"places":4,"uncertainty":13},"scenes":[{"no":1,"title":"贡马两千与一场绝婚：也先翻脸","time":{"startYear":1449,"endYear":1449,"startDate":"1449.7","endDate":"1449.7","startSortValue":144907,"endSortValue":144907,"display":"1449.7"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":2,"uncertaintyCount":1,"actionScore":71,"dominantThread":"边患线","threadIntensity":{"边患线":100,"财政线":57,"党争线":6}},{"no":2,"title":"樊忠一棰：王振死于乱军","time":{"startYear":1449,"endYear":1449,"startDate":"1449.8","endDate":"1449.8","startSortValue":144908,"endSortValue":144908,"display":"1449.8"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":66,"dominantThread":"边患线","threadIntensity":{"边患线":91,"财政线":8,"党争线":65}},{"no":3,"title":"孙太后定策：监国、兵部与不许南迁","time":{"startYear":1449,"endYear":1449,"startDate":"1449.9","endDate":"1449.9","startSortValue":144909,"endSortValue":144909,"display":"1449.9"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":66,"dominantThread":"边患线","threadIntensity":{"边患线":91,"财政线":6,"党争线":57}},{"no":4,"title":"于谦闭九门：把胜负押在城外","time":{"startYear":1449,"endYear":1449,"startDate":"1449.10","endDate":"1449.10","startSortValue":144910,"endSortValue":144910,"display":"1449.10"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":69,"dominantThread":"边患线","threadIntensity":{"边患线":100,"财政线":3,"党争线":36}},{"no":5,"title":"德胜门外的五日：也先退兵","time":{"startYear":1449,"endYear":1449,"startDate":"1449.10","endDate":"1449.10","startSortValue":144910,"endSortValue":144910,"display":"1449.10"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":69,"dominantThread":"边患线","threadIntensity":{"边患线":100,"财政线":6,"党争线":36}},{"no":6,"title":"太上皇归国，住进南宫","time":{"startYear":1450,"endYear":1450,"startDate":"1450.8","endDate":"1450.8","startSortValue":145008,"endSortValue":145008,"display":"1450.8"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":65,"dominantThread":"边患线","threadIntensity":{"边患线":89,"财政线":18,"党争线":45}},{"no":7,"title":"景泰易储：把侄子换成儿子","time":{"startYear":1452,"endYear":1452,"startDate":"1452.5","endDate":"1452.5","startSortValue":145205,"endSortValue":145205,"display":"1452.5"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":48,"dominantThread":"党争线","threadIntensity":{"边患线":38,"财政线":0,"党争线":62}},{"no":8,"title":"也先之死：漠北重新碎掉","time":{"startYear":1455,"endYear":1455,"startDate":"1455年","endDate":"1455年","startSortValue":145500,"endSortValue":145500,"display":"1455年"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":65,"dominantThread":"边患线","threadIntensity":{"边患线":90,"财政线":8,"党争线":57}},{"no":9,"title":"夺门：一夜之间换回一个皇帝","time":{"startYear":1457,"endYear":1457,"startDate":"1457.1","endDate":"1457.1","startSortValue":145701,"endSortValue":145701,"display":"1457.1"},"eventCount":1,"beatCount":5,"castCount":6,"placeCount":1,"uncertaintyCount":2,"actionScore":47,"dominantThread":"党争线","threadIntensity":{"边患线":46,"财政线":3,"党争线":60}},{"no":10,"title":"天顺元年，于谦死于「意欲」","time":{"startYear":1457,"endYear":1457,"startDate":"1457.1","endDate":"1457.1","startSortValue":145701,"endSortValue":145701,"display":"1457.1"},"eventCount":1,"beatCount":5,"castCount":6,"placeCount":1,"uncertaintyCount":1,"actionScore":50,"dominantThread":"党争线","threadIntensity":{"边患线":56,"财政线":0,"党争线":65}}]},{"no":10,"title":"西厂与流民","years":"1457—1487","primaryThread":"党争线","dominantThread":"党争线","actionScore":71,"threadIntensity":{"边患线":17,"财政线":9,"党争线":96},"stats":{"events":17,"scenes":10,"beats":84,"cast":15,"places":3,"uncertainty":24},"scenes":[{"no":1,"title":"郕王薨于西内：一桩没有验状的死","time":{"startYear":1457,"endYear":1457,"startDate":"1457.2","endDate":"1457.2","startSortValue":145702,"endSortValue":145702,"display":"1457.2"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":61,"dominantThread":"党争线","threadIntensity":{"边患线":3,"财政线":3,"党争线":90}},{"no":2,"title":"石亨、曹吉祥：夺门功臣坐满朝堂；徐有贞贬金齿：出主意的人先出局","time":{"startYear":1458,"endYear":1458,"startDate":"1458年","endDate":"1458年","startSortValue":145800,"endSortValue":145800,"display":"1458年"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":2,"uncertaintyCount":2,"actionScore":74,"dominantThread":"党争线","threadIntensity":{"边患线":13,"财政线":3,"党争线":100}},{"no":3,"title":"李贤说「夺门非功」；石亨瘐死狱中","time":{"startYear":1459,"endYear":1460,"startDate":"1459年","endDate":"1460.2","startSortValue":145900,"endSortValue":146002,"display":"1459年—1460.2"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":1,"uncertaintyCount":3,"actionScore":75,"dominantThread":"党争线","threadIntensity":{"边患线":31,"财政线":0,"党争线":100}},{"no":4,"title":"曹钦之乱：京营的门从里面被撞开","time":{"startYear":1461,"endYear":1461,"startDate":"1461.7","endDate":"1461.7","startSortValue":146107,"endSortValue":146107,"display":"1461.7"},"eventCount":1,"beatCount":4,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":66,"dominantThread":"党争线","threadIntensity":{"边患线":70,"财政线":3,"党争线":92}},{"no":5,"title":"天顺八年：英宗崩，遗诏罢殉葬；吴后一月而废","time":{"startYear":1464,"endYear":1464,"startDate":"1464.1","endDate":"1464.8","startSortValue":146401,"endSortValue":146408,"display":"1464.1—1464.8"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":1,"uncertaintyCount":3,"actionScore":70,"dominantThread":"党争线","threadIntensity":{"边患线":2,"财政线":0,"党争线":94}},{"no":6,"title":"安乐堂里的皇子；认子，立储","time":{"startYear":1470,"endYear":1475,"startDate":"1470.7","endDate":"1475.5","startSortValue":147007,"endSortValue":147505,"display":"1470.7—1475.5"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":1,"uncertaintyCount":4,"actionScore":70,"dominantThread":"党争线","threadIntensity":{"边患线":3,"财政线":3,"党争线":94}},{"no":7,"title":"纪淑妃暴卒","time":{"startYear":1475,"endYear":1475,"startDate":"1475.6","endDate":"1475.6","startSortValue":147506,"endSortValue":147506,"display":"1475.6"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":64,"dominantThread":"党争线","threadIntensity":{"边患线":6,"财政线":3,"党争线":94}},{"no":8,"title":"西厂开门；商辂请罢西厂","time":{"startYear":1477,"endYear":1477,"startDate":"1477.1","endDate":"1477.5","startSortValue":147701,"endSortValue":147705,"display":"1477.1—1477.5"},"eventCount":2,"beatCount":10,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":73,"dominantThread":"党争线","threadIntensity":{"边患线":9,"财政线":19,"党争线":97}},{"no":9,"title":"汪直监军辽东；尚铭发汪直","time":{"startYear":1479,"endYear":1482,"startDate":"1479年","endDate":"1482年","startSortValue":147900,"endSortValue":148200,"display":"1479年—1482年"},"eventCount":2,"beatCount":10,"castCount":4,"placeCount":2,"uncertaintyCount":2,"actionScore":76,"dominantThread":"党争线","threadIntensity":{"边患线":41,"财政线":26,"党争线":97}},{"no":10,"title":"万贵妃之死；成化帝崩，弘治改元","time":{"startYear":1487,"endYear":1487,"startDate":"1487.1","endDate":"1487.8","startSortValue":148701,"endSortValue":148708,"display":"1487.1—1487.8"},"eventCount":2,"beatCount":10,"castCount":4,"placeCount":1,"uncertaintyCount":3,"actionScore":73,"dominantThread":"党争线","threadIntensity":{"边患线":4,"财政线":21,"党争线":97}}]},{"no":11,"title":"十八年的修补","years":"1487—1505","primaryThread":"财政线","dominantThread":"财政线","actionScore":58,"threadIntensity":{"边患线":24,"财政线":63,"党争线":38},"stats":{"events":11,"scenes":8,"beats":55,"cast":12,"places":7,"uncertainty":12},"scenes":[{"no":1,"title":"追尊纪淑妃、访母族，万贵妃旧案存疑","time":{"startYear":1488,"endYear":1488,"startDate":"1488","endDate":"1488","startSortValue":148800,"endSortValue":148800,"display":"1488"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":2,"actionScore":49,"dominantThread":"党争线","threadIntensity":{"边患线":0,"财政线":38,"党争线":64}},{"no":2,"title":"弘治改元，逐万安、裁传奉官","time":{"startYear":1488,"endYear":1488,"startDate":"1488","endDate":"1488","startSortValue":148800,"endSortValue":148800,"display":"1488"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":53,"dominantThread":"党争线","threadIntensity":{"边患线":3,"财政线":35,"党争线":71}},{"no":3,"title":"汪直、尚铭余波，西厂罢不复设；刘健、谢迁、李东阳入阁，票拟定制","time":{"startYear":1489,"endYear":1490,"startDate":"1489","endDate":"1490","startSortValue":148900,"endSortValue":149000,"display":"1489—1490"},"eventCount":2,"beatCount":10,"castCount":6,"placeCount":1,"uncertaintyCount":2,"actionScore":54,"dominantThread":"党争线","threadIntensity":{"边患线":1,"财政线":47,"党争线":61}},{"no":4,"title":"叶淇改开中纳银、盐法一变边储始虚","time":{"startYear":1492,"endYear":1492,"startDate":"1492","endDate":"1492","startSortValue":149200,"endSortValue":149200,"display":"1492"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":71,"dominantThread":"财政线","threadIntensity":{"边患线":55,"财政线":100,"党争线":6}},{"no":5,"title":"江南逋赋与周忱平米法余绪","time":{"startYear":1493,"endYear":1493,"startDate":"1493","endDate":"1493","startSortValue":149300,"endSortValue":149300,"display":"1493"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":67,"dominantThread":"财政线","threadIntensity":{"边患线":3,"财政线":100,"党争线":6}},{"no":6,"title":"哈密贡使与闭关绝贡；杨一清督理陕西马政、复茶马","time":{"startYear":1495,"endYear":1495,"startDate":"1495","endDate":"1495","startSortValue":149500,"endSortValue":149500,"display":"1495"},"eventCount":2,"beatCount":10,"castCount":2,"placeCount":3,"uncertaintyCount":2,"actionScore":65,"dominantThread":"财政线","threadIntensity":{"边患线":60,"财政线":78,"党争线":7}},{"no":7,"title":"《问刑条例》颁行，弘治新政收束","time":{"startYear":1500,"endYear":1500,"startDate":"1500","endDate":"1500","startSortValue":150000,"endSortValue":150000,"display":"1500"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":44,"dominantThread":"党争线","threadIntensity":{"边患线":6,"财政线":45,"党争线":55}},{"no":8,"title":"小王子犯边、弘治整饬边备；弘治帝崩，顾命托孤","time":{"startYear":1501,"endYear":1505,"startDate":"1501","endDate":"1505.5","startSortValue":150100,"endSortValue":150505,"display":"1501—1505.5"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":3,"uncertaintyCount":2,"actionScore":56,"dominantThread":"财政线","threadIntensity":{"边患线":40,"财政线":61,"党争线":40}}]},{"no":12,"title":"豹房与宁王","years":"1505—1521","primaryThread":"党争线","dominantThread":"党争线","actionScore":68,"threadIntensity":{"边患线":32,"财政线":23,"党争线":84},"stats":{"events":21,"scenes":10,"beats":105,"cast":11,"places":11,"uncertainty":27},"scenes":[{"no":1,"title":"正德即位，八虎用事；王守仁抗疏下狱、廷杖谪龙场","time":{"startYear":1506,"endYear":1506,"startDate":"1506","endDate":"1506.12","startSortValue":150600,"endSortValue":150612,"display":"1506—1506.12"},"eventCount":2,"beatCount":10,"castCount":6,"placeCount":1,"uncertaintyCount":2,"actionScore":73,"dominantThread":"党争线","threadIntensity":{"边患线":7,"财政线":0,"党争线":100}},{"no":2,"title":"豹房另立，正德别居与义子；立枷与廷杖，言官杖毙","time":{"startYear":1507,"endYear":1507,"startDate":"1507","endDate":"1507","startSortValue":150700,"endSortValue":150700,"display":"1507"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":73,"dominantThread":"党争线","threadIntensity":{"边患线":6,"财政线":3,"党争线":100}},{"no":3,"title":"王阳明龙场悟道；刘瑾括边屯、罚米输边","time":{"startYear":1508,"endYear":1509,"startDate":"1508","endDate":"1509","startSortValue":150800,"endSortValue":150900,"display":"1508—1509"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":2,"uncertaintyCount":3,"actionScore":60,"dominantThread":"党争线","threadIntensity":{"边患线":32,"财政线":36,"党争线":70}},{"no":4,"title":"安化王朱寘鐇叛乱；杨一清联张永，献俘夜计除刘瑾","time":{"startYear":1510,"endYear":1510,"startDate":"1510.4","endDate":"1510.8","startSortValue":151004,"endSortValue":151008,"display":"1510.4—1510.8"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":2,"uncertaintyCount":2,"actionScore":71,"dominantThread":"党争线","threadIntensity":{"边患线":40,"财政线":7,"党争线":91}},{"no":5,"title":"刘瑾凌迟、抄家清算；刘六刘七起于畿南马户","time":{"startYear":1510,"endYear":1511,"startDate":"1510.8","endDate":"1511","startSortValue":151008,"endSortValue":151100,"display":"1510.8—1511"},"eventCount":2,"beatCount":10,"castCount":6,"placeCount":2,"uncertaintyCount":4,"actionScore":69,"dominantThread":"党争线","threadIntensity":{"边患线":23,"财政线":49,"党争线":85}},{"no":6,"title":"刘六刘七平定，狼山之役；蒙古贡使与宣大互市之议","time":{"startYear":1512,"endYear":1513,"startDate":"1512.7","endDate":"1513","startSortValue":151207,"endSortValue":151300,"display":"1512.7—1513"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":5,"uncertaintyCount":2,"actionScore":57,"dominantThread":"党争线","threadIntensity":{"边患线":53,"财政线":54,"党争线":60}},{"no":7,"title":"遣使乌思藏迎佛、自号大庆法王；王琼荐王阳明巡抚南赣","time":{"startYear":1514,"endYear":1516,"startDate":"1514","endDate":"1516","startSortValue":151400,"endSortValue":151600,"display":"1514—1516"},"eventCount":2,"beatCount":10,"castCount":6,"placeCount":2,"uncertaintyCount":2,"actionScore":71,"dominantThread":"党争线","threadIntensity":{"边患线":20,"财政线":47,"党争线":89}},{"no":8,"title":"佛郎机贡使至广州、满剌加告急；应州大捷与正德自封大将军","time":{"startYear":1517,"endYear":1517,"startDate":"1517","endDate":"1517.10","startSortValue":151700,"endSortValue":151710,"display":"1517—1517.10"},"eventCount":2,"beatCount":10,"castCount":5,"placeCount":3,"uncertaintyCount":3,"actionScore":61,"dominantThread":"党争线","threadIntensity":{"边患线":66,"财政线":29,"党争线":67}},{"no":9,"title":"正德南巡之议与廷杖谏臣；宁王朱宸濠叛于南昌","time":{"startYear":1519,"endYear":1519,"startDate":"1519.2","endDate":"1519.6","startSortValue":151902,"endSortValue":151906,"display":"1519.2—1519.6"},"eventCount":2,"beatCount":10,"castCount":6,"placeCount":2,"uncertaintyCount":2,"actionScore":70,"dominantThread":"党争线","threadIntensity":{"边患线":35,"财政线":3,"党争线":91}},{"no":10,"title":"王阳明四十三天平叛；献俘与正德亲征闹剧；正德崩于豹房，无嗣死因存疑","time":{"startYear":1519,"endYear":1521,"startDate":"1519.7","endDate":"1521.3","startSortValue":151907,"endSortValue":152103,"display":"1519.7—1521.3"},"eventCount":3,"beatCount":15,"castCount":7,"placeCount":3,"uncertaintyCount":5,"actionScore":74,"dominantThread":"党争线","threadIntensity":{"边患线":33,"财政线":11,"党争线":86}}]},{"no":13,"title":"议礼与青词","years":"1521—1550","primaryThread":"党争线","dominantThread":"党争线","actionScore":65,"threadIntensity":{"边患线":26,"财政线":13,"党争线":88},"stats":{"events":6,"scenes":6,"beats":28,"cast":12,"places":3,"uncertainty":7},"scenes":[{"no":1,"title":"杨廷和迎立嘉靖、收江彬定京营","time":{"startYear":1521,"endYear":1521,"startDate":"1521.3","endDate":"1521.3","startSortValue":152103,"endSortValue":152103,"display":"1521.3"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":2,"uncertaintyCount":1,"actionScore":68,"dominantThread":"党争线","threadIntensity":{"边患线":18,"财政线":0,"党争线":100}},{"no":2,"title":"嘉靖即位、大礼议开端与左顺门前夜","time":{"startYear":1521,"endYear":1521,"startDate":"1521.4","endDate":"1521.4","startSortValue":152104,"endSortValue":152104,"display":"1521.4"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":64,"dominantThread":"党争线","threadIntensity":{"边患线":0,"财政线":10,"党争线":95}},{"no":3,"title":"大礼议与左顺门廷杖","time":{"startYear":1524,"endYear":1524,"startDate":"1524.7","endDate":"1524.7","startSortValue":152407,"endSortValue":152407,"display":"1524.7"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":66,"dominantThread":"党争线","threadIntensity":{"边患线":3,"财政线":10,"党争线":97}},{"no":4,"title":"壬寅宫变","time":{"startYear":1542,"endYear":1542,"startDate":"1542.10","endDate":"1542.10","startSortValue":154210,"endSortValue":154210,"display":"1542.10"},"eventCount":1,"beatCount":5,"castCount":2,"placeCount":1,"uncertaintyCount":2,"actionScore":65,"dominantThread":"党争线","threadIntensity":{"边患线":3,"财政线":3,"党争线":96}},{"no":5,"title":"夏言议复河套弃市","time":{"startYear":1548,"endYear":1548,"startDate":"1548.10","endDate":"1548.10","startSortValue":154810,"endSortValue":154810,"display":"1548.10"},"eventCount":1,"beatCount":4,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":71,"dominantThread":"党争线","threadIntensity":{"边患线":58,"财政线":11,"党争线":100}},{"no":6,"title":"庚戌之变","time":{"startYear":1550,"endYear":1550,"startDate":"1550.8","endDate":"1550.8","startSortValue":155008,"endSortValue":155008,"display":"1550.8"},"eventCount":1,"beatCount":4,"castCount":3,"placeCount":2,"uncertaintyCount":1,"actionScore":56,"dominantThread":"边患线","threadIntensity":{"边患线":72,"财政线":44,"党争线":38}}]},{"no":14,"title":"潮水与刀","years":"1550—1567","primaryThread":"边患线","dominantThread":"边患线","actionScore":62,"threadIntensity":{"边患线":72,"财政线":33,"党争线":54},"stats":{"events":9,"scenes":9,"beats":38,"cast":16,"places":4,"uncertainty":10},"scenes":[{"no":1,"title":"严嵩专擅朝政","time":{"startYear":1551,"endYear":1551,"startDate":"1551年","endDate":"1551年","startSortValue":155100,"endSortValue":155100,"display":"1551年"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":64,"dominantThread":"边患线","threadIntensity":{"边患线":87,"财政线":11,"党争线":71}},{"no":2,"title":"倭患大炽与王直徐海","time":{"startYear":1553,"endYear":1553,"startDate":"1553年","endDate":"1553年","startSortValue":155300,"endSortValue":155300,"display":"1553年"},"eventCount":1,"beatCount":4,"castCount":3,"placeCount":2,"uncertaintyCount":1,"actionScore":70,"dominantThread":"边患线","threadIntensity":{"边患线":100,"财政线":51,"党争线":13}},{"no":3,"title":"王江泾大捷与张经被斩","time":{"startYear":1555,"endYear":1555,"startDate":"1555.5","endDate":"1555.5","startSortValue":155505,"endSortValue":155505,"display":"1555.5"},"eventCount":1,"beatCount":4,"castCount":6,"placeCount":1,"uncertaintyCount":1,"actionScore":65,"dominantThread":"边患线","threadIntensity":{"边患线":90,"财政线":9,"党争线":68}},{"no":4,"title":"杨继盛劾严嵩死西市","time":{"startYear":1555,"endYear":1555,"startDate":"1555.10","endDate":"1555.10","startSortValue":155510,"endSortValue":155510,"display":"1555.10"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":51,"dominantThread":"党争线","threadIntensity":{"边患线":42,"财政线":9,"党争线":68}},{"no":5,"title":"胡宗宪诱降徐海与王直","time":{"startYear":1557,"endYear":1557,"startDate":"1557年","endDate":"1557年","startSortValue":155700,"endSortValue":155700,"display":"1557年"},"eventCount":1,"beatCount":4,"castCount":5,"placeCount":2,"uncertaintyCount":2,"actionScore":70,"dominantThread":"边患线","threadIntensity":{"边患线":99,"财政线":17,"党争线":51}},{"no":6,"title":"戚继光台州九捷与鸳鸯阵","time":{"startYear":1561,"endYear":1561,"startDate":"1561年","endDate":"1561年","startSortValue":156100,"endSortValue":156100,"display":"1561年"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":69,"dominantThread":"边患线","threadIntensity":{"边患线":100,"财政线":50,"党争线":3}},{"no":7,"title":"严世蕃弃市与严嵩抄家","time":{"startYear":1565,"endYear":1565,"startDate":"1565.3","endDate":"1565.3","startSortValue":156503,"endSortValue":156503,"display":"1565.3"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":2,"uncertaintyCount":1,"actionScore":56,"dominantThread":"党争线","threadIntensity":{"边患线":38,"财政线":50,"党争线":71}},{"no":8,"title":"海瑞上治安疏","time":{"startYear":1566,"endYear":1566,"startDate":"1566.2","endDate":"1566.2","startSortValue":156602,"endSortValue":156602,"display":"1566.2"},"eventCount":1,"beatCount":5,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":57,"dominantThread":"党争线","threadIntensity":{"边患线":50,"财政线":47,"党争线":71}},{"no":9,"title":"嘉靖崩于西苑","time":{"startYear":1566,"endYear":1566,"startDate":"1566.12","endDate":"1566.12","startSortValue":156612,"endSortValue":156612,"display":"1566.12"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":55,"dominantThread":"党争线","threadIntensity":{"边患线":46,"财政线":49,"党争线":70}}]},{"no":15,"title":"白银换轨","years":"1567—1582","primaryThread":"财政线","dominantThread":"财政线","actionScore":63,"threadIntensity":{"边患线":22,"财政线":82,"党争线":35},"stats":{"events":9,"scenes":9,"beats":38,"cast":8,"places":6,"uncertainty":11},"scenes":[{"no":1,"title":"隆庆开关（月港开海）","time":{"startYear":1567,"endYear":1567,"startDate":"1567年","endDate":"1567年","startSortValue":156700,"endSortValue":156700,"display":"1567年"},"eventCount":1,"beatCount":4,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":68,"dominantThread":"财政线","threadIntensity":{"边患线":61,"财政线":95,"党争线":9}},{"no":2,"title":"俺答封贡与十一处互市","time":{"startYear":1571,"endYear":1571,"startDate":"1571.5","endDate":"1571.5","startSortValue":157105,"endSortValue":157105,"display":"1571.5"},"eventCount":1,"beatCount":5,"castCount":4,"placeCount":3,"uncertaintyCount":1,"actionScore":66,"dominantThread":"财政线","threadIntensity":{"边患线":65,"财政线":91,"党争线":9}},{"no":3,"title":"张居正逐高拱","time":{"startYear":1572,"endYear":1572,"startDate":"1572.6","endDate":"1572.6","startSortValue":157206,"endSortValue":157206,"display":"1572.6"},"eventCount":1,"beatCount":4,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":52,"dominantThread":"党争线","threadIntensity":{"边患线":4,"财政线":35,"党争线":71}},{"no":4,"title":"万历初政与考成法","time":{"startYear":1573,"endYear":1573,"startDate":"1573年","endDate":"1573年","startSortValue":157300,"endSortValue":157300,"display":"1573年"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":67,"dominantThread":"财政线","threadIntensity":{"边患线":3,"财政线":94,"党争线":61}},{"no":5,"title":"夺情之争","time":{"startYear":1577,"endYear":1577,"startDate":"1577.9","endDate":"1577.9","startSortValue":157709,"endSortValue":157709,"display":"1577.9"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":52,"dominantThread":"党争线","threadIntensity":{"边患线":6,"财政线":44,"党争线":69}},{"no":6,"title":"潘季驯四任总河、束水攻沙","time":{"startYear":1578,"endYear":1578,"startDate":"1578年","endDate":"1578年","startSortValue":157800,"endSortValue":157800,"display":"1578年"},"eventCount":1,"beatCount":4,"castCount":3,"placeCount":1,"uncertaintyCount":1,"actionScore":67,"dominantThread":"财政线","threadIntensity":{"边患线":13,"财政线":100,"党争线":9}},{"no":7,"title":"清丈天下田亩","time":{"startYear":1578,"endYear":1578,"startDate":"1578年","endDate":"1578年","startSortValue":157800,"endSortValue":157800,"display":"1578年"},"eventCount":1,"beatCount":4,"castCount":3,"placeCount":0,"uncertaintyCount":2,"actionScore":67,"dominantThread":"财政线","threadIntensity":{"边患线":0,"财政线":100,"党争线":12}},{"no":8,"title":"一条鞭法通行全国","time":{"startYear":1581,"endYear":1581,"startDate":"1581年","endDate":"1581年","startSortValue":158100,"endSortValue":158100,"display":"1581年"},"eventCount":1,"beatCount":5,"castCount":2,"placeCount":0,"uncertaintyCount":1,"actionScore":70,"dominantThread":"财政线","threadIntensity":{"边患线":41,"财政线":100,"党争线":9}},{"no":9,"title":"张居正卒","time":{"startYear":1582,"endYear":1582,"startDate":"1582.6","endDate":"1582.6","startSortValue":158206,"endSortValue":158206,"display":"1582.6"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":61,"dominantThread":"财政线","threadIntensity":{"边患线":7,"财政线":83,"党争线":70}}]},{"no":16,"title":"清算之后","years":"1582—1600","primaryThread":"党争线","dominantThread":"党争线","actionScore":62,"threadIntensity":{"边患线":39,"财政线":33,"党争线":70},"stats":{"events":11,"scenes":8,"beats":44,"cast":23,"places":7,"uncertainty":15},"scenes":[{"no":1,"title":"张居正身后抄家","time":{"startYear":1584,"endYear":1584,"startDate":"1584.4","endDate":"1584.4","startSortValue":158404,"endSortValue":158404,"display":"1584.4"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":2,"uncertaintyCount":1,"actionScore":70,"dominantThread":"党争线","threadIntensity":{"边患线":7,"财政线":48,"党争线":100}},{"no":2,"title":"郑贵妃封皇贵妃与国本之争起","time":{"startYear":1586,"endYear":1586,"startDate":"1586年","endDate":"1586年","startSortValue":158600,"endSortValue":158600,"display":"1586年"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":68,"dominantThread":"党争线","threadIntensity":{"边患线":9,"财政线":9,"党争线":100}},{"no":3,"title":"申时行去位与国本僵局；宁夏哱拜之役","time":{"startYear":1591,"endYear":1592,"startDate":"1591年","endDate":"1592.2","startSortValue":159100,"endSortValue":159202,"display":"1591年—1592.2"},"eventCount":2,"beatCount":7,"castCount":4,"placeCount":2,"uncertaintyCount":3,"actionScore":61,"dominantThread":"党争线","threadIntensity":{"边患线":40,"财政线":28,"党争线":75}},{"no":4,"title":"壬辰援朝与平壤大捷","time":{"startYear":1592,"endYear":1592,"startDate":"1592.4","endDate":"1592.4","startSortValue":159204,"endSortValue":159204,"display":"1592.4"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":53,"dominantThread":"边患线","threadIntensity":{"边患线":67,"财政线":53,"党争线":41}},{"no":5,"title":"碧蹄馆之战","time":{"startYear":1593,"endYear":1593,"startDate":"1593.1","endDate":"1593.1","startSortValue":159301,"endSortValue":159301,"display":"1593.1"},"eventCount":1,"beatCount":4,"castCount":3,"placeCount":1,"uncertaintyCount":2,"actionScore":54,"dominantThread":"边患线","threadIntensity":{"边患线":72,"财政线":15,"党争线":44}},{"no":6,"title":"三王并封之议；遣矿税使四出","time":{"startYear":1593,"endYear":1596,"startDate":"1593.1","endDate":"1596年","startSortValue":159301,"endSortValue":159600,"display":"1593.1—1596年"},"eventCount":2,"beatCount":8,"castCount":7,"placeCount":3,"uncertaintyCount":2,"actionScore":63,"dominantThread":"党争线","threadIntensity":{"边患线":26,"财政线":36,"党争线":77}},{"no":7,"title":"忧危竑议与第一次妖书","time":{"startYear":1598,"endYear":1598,"startDate":"1598年","endDate":"1598年","startSortValue":159800,"endSortValue":159800,"display":"1598年"},"eventCount":1,"beatCount":4,"castCount":3,"placeCount":1,"uncertaintyCount":2,"actionScore":66,"dominantThread":"党争线","threadIntensity":{"边患线":9,"财政线":7,"党争线":99}},{"no":8,"title":"丁酉再役与露梁海战；播州杨应龙与海龙屯","time":{"startYear":1598,"endYear":1600,"startDate":"1598.11","endDate":"1600.6","startSortValue":159811,"endSortValue":160006,"display":"1598.11—1600.6"},"eventCount":2,"beatCount":8,"castCount":8,"placeCount":3,"uncertaintyCount":3,"actionScore":60,"dominantThread":"边患线","threadIntensity":{"边患线":69,"财政线":51,"党争线":41}}]},{"no":17,"title":"白山黑水间","years":"1600—1620","primaryThread":"边患线","dominantThread":"边患线","actionScore":59,"threadIntensity":{"边患线":64,"财政线":29,"党争线":47},"stats":{"events":13,"scenes":9,"beats":54,"cast":22,"places":5,"uncertainty":17},"scenes":[{"no":1,"title":"册立朱常洛为皇太子","time":{"startYear":1601,"endYear":1601,"startDate":"1601.10","endDate":"1601.10","startSortValue":160110,"endSortValue":160110,"display":"1601.10"},"eventCount":1,"beatCount":5,"castCount":5,"placeCount":1,"uncertaintyCount":1,"actionScore":50,"dominantThread":"党争线","threadIntensity":{"边患线":46,"财政线":14,"党争线":63}},{"no":2,"title":"续忧危竑议与癸卯妖书","time":{"startYear":1603,"endYear":1603,"startDate":"1603.11","endDate":"1603.11","startSortValue":160311,"endSortValue":160311,"display":"1603.11"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":50,"dominantThread":"党争线","threadIntensity":{"边患线":44,"财政线":10,"党争线":66}},{"no":3,"title":"顾宪成重建东林书院；矿税民变与高淮激变辽东","time":{"startYear":1604,"endYear":1606,"startDate":"1604年","endDate":"1606年","startSortValue":160400,"endSortValue":160600,"display":"1604年—1606年"},"eventCount":2,"beatCount":8,"castCount":7,"placeCount":3,"uncertaintyCount":2,"actionScore":60,"dominantThread":"边患线","threadIntensity":{"边患线":71,"财政线":36,"党争线":36}},{"no":4,"title":"辛亥京察与齐楚浙党","time":{"startYear":1611,"endYear":1611,"startDate":"1611年","endDate":"1611年","startSortValue":161100,"endSortValue":161100,"display":"1611年"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":48,"dominantThread":"党争线","threadIntensity":{"边患线":38,"财政线":10,"党争线":62}},{"no":5,"title":"福王朱常洵就藩洛阳；梃击案","time":{"startYear":1614,"endYear":1615,"startDate":"1614年","endDate":"1615.5","startSortValue":161400,"endSortValue":161505,"display":"1614年—1615.5"},"eventCount":2,"beatCount":8,"castCount":6,"placeCount":2,"uncertaintyCount":3,"actionScore":54,"dominantThread":"党争线","threadIntensity":{"边患线":48,"财政线":30,"党争线":60}},{"no":6,"title":"辽饷加派","time":{"startYear":1618,"endYear":1618,"startDate":"1618年","endDate":"1618年","startSortValue":161800,"endSortValue":161800,"display":"1618年"},"eventCount":1,"beatCount":4,"castCount":3,"placeCount":0,"uncertaintyCount":1,"actionScore":64,"dominantThread":"边患线","threadIntensity":{"边患线":87,"财政线":73,"党争线":4}},{"no":7,"title":"努尔哈赤七大恨与抚顺之陷；熊廷弼经略辽东","time":{"startYear":1618,"endYear":1619,"startDate":"1618.4","endDate":"1619年","startSortValue":161804,"endSortValue":161900,"display":"1618.4—1619年"},"eventCount":2,"beatCount":8,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":75,"dominantThread":"边患线","threadIntensity":{"边患线":99,"财政线":27,"党争线":39}},{"no":8,"title":"萨尔浒之战","time":{"startYear":1619,"endYear":1619,"startDate":"1619.3","endDate":"1619.3","startSortValue":161903,"endSortValue":161903,"display":"1619.3"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":69,"dominantThread":"边患线","threadIntensity":{"边患线":100,"财政线":33,"党争线":13}},{"no":9,"title":"万历崩；红丸案","time":{"startYear":1620,"endYear":1620,"startDate":"1620.8","endDate":"1620.9","startSortValue":162008,"endSortValue":162009,"display":"1620.8—1620.9"},"eventCount":2,"beatCount":9,"castCount":6,"placeCount":1,"uncertaintyCount":4,"actionScore":57,"dominantThread":"党争线","threadIntensity":{"边患线":38,"财政线":26,"党争线":66}}]},{"no":18,"title":"九千岁","years":"1620—1627","primaryThread":"党争线","dominantThread":"党争线","actionScore":63,"threadIntensity":{"边患线":30,"财政线":12,"党争线":86},"stats":{"events":10,"scenes":10,"beats":39,"cast":23,"places":4,"uncertainty":16},"scenes":[{"no":1,"title":"移宫案","time":{"startYear":1620,"endYear":1620,"startDate":"1620.9","endDate":"1620.9","startSortValue":162009,"endSortValue":162009,"display":"1620.9"},"eventCount":1,"beatCount":4,"castCount":7,"placeCount":1,"uncertaintyCount":1,"actionScore":66,"dominantThread":"党争线","threadIntensity":{"边患线":7,"财政线":0,"党争线":100}},{"no":2,"title":"王安被杀与客魏得势","time":{"startYear":1621,"endYear":1621,"startDate":"1621年","endDate":"1621年","startSortValue":162100,"endSortValue":162100,"display":"1621年"},"eventCount":1,"beatCount":4,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":67,"dominantThread":"党争线","threadIntensity":{"边患线":12,"财政线":3,"党争线":100}},{"no":3,"title":"徐鸿儒起事与鲁南漕道震动","time":{"startYear":1622,"endYear":1622,"startDate":"1622年","endDate":"1622年","startSortValue":162200,"endSortValue":162200,"display":"1622年"},"eventCount":1,"beatCount":2,"castCount":2,"placeCount":1,"uncertaintyCount":1,"actionScore":53,"dominantThread":"边患线","threadIntensity":{"边患线":68,"财政线":56,"党争线":47}},{"no":4,"title":"广宁失守与经抚之争","time":{"startYear":1622,"endYear":1622,"startDate":"1622.1","endDate":"1622.1","startSortValue":162201,"endSortValue":162201,"display":"1622.1"},"eventCount":1,"beatCount":4,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":62,"dominantThread":"党争线","threadIntensity":{"边患线":72,"财政线":3,"党争线":85}},{"no":5,"title":"魏忠贤提督东厂","time":{"startYear":1623,"endYear":1623,"startDate":"1623年","endDate":"1623年","startSortValue":162300,"endSortValue":162300,"display":"1623年"},"eventCount":1,"beatCount":5,"castCount":6,"placeCount":1,"uncertaintyCount":1,"actionScore":66,"dominantThread":"党争线","threadIntensity":{"边患线":3,"财政线":19,"党争线":96}},{"no":6,"title":"杨涟劾魏忠贤二十四罪","time":{"startYear":1624,"endYear":1624,"startDate":"1624.6","endDate":"1624.6","startSortValue":162406,"endSortValue":162406,"display":"1624.6"},"eventCount":1,"beatCount":4,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":67,"dominantThread":"党争线","threadIntensity":{"边患线":6,"财政线":3,"党争线":100}},{"no":7,"title":"六君子之狱","time":{"startYear":1625,"endYear":1625,"startDate":"1625年","endDate":"1625年","startSortValue":162500,"endSortValue":162500,"display":"1625年"},"eventCount":1,"beatCount":4,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":66,"dominantThread":"党争线","threadIntensity":{"边患线":7,"财政线":0,"党争线":100}},{"no":8,"title":"宁远大捷与努尔哈赤之死","time":{"startYear":1626,"endYear":1626,"startDate":"1626.1","endDate":"1626.1","startSortValue":162601,"endSortValue":162601,"display":"1626.1"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":2,"actionScore":54,"dominantThread":"边患线","threadIntensity":{"边患线":72,"财政线":11,"党争线":46}},{"no":9,"title":"苏州民变（开读之变）","time":{"startYear":1626,"endYear":1626,"startDate":"1626.3","endDate":"1626.3","startSortValue":162603,"endSortValue":162603,"display":"1626.3"},"eventCount":1,"beatCount":4,"castCount":4,"placeCount":1,"uncertaintyCount":1,"actionScore":63,"dominantThread":"党争线","threadIntensity":{"边患线":35,"财政线":11,"党争线":89}},{"no":10,"title":"天启崩与魏忠贤投缳","time":{"startYear":1627,"endYear":1627,"startDate":"1627.8","endDate":"1627.8","startSortValue":162708,"endSortValue":162708,"display":"1627.8"},"eventCount":1,"beatCount":4,"castCount":5,"placeCount":1,"uncertaintyCount":2,"actionScore":67,"dominantThread":"党争线","threadIntensity":{"边患线":14,"财政线":9,"党争线":100}}]},{"no":19,"title":"加派与煤山","years":"1627—1644","primaryThread":"财政线","dominantThread":"财政线","actionScore":64,"threadIntensity":{"边患线":58,"财政线":64,"党争线":31},"stats":{"events":28,"scenes":10,"beats":107,"cast":39,"places":9,"uncertainty":46},"scenes":[{"no":1,"title":"崇祯平台召对与定逆案；陕北大旱与裁驿站","time":{"startYear":1628,"endYear":1628,"startDate":"1628年","endDate":"1628年","startSortValue":162800,"endSortValue":162800,"display":"1628年"},"eventCount":2,"beatCount":8,"castCount":5,"placeCount":3,"uncertaintyCount":4,"actionScore":63,"dominantThread":"财政线","threadIntensity":{"边患线":46,"财政线":75,"党争线":35}},{"no":2,"title":"高迎祥、李自成、张献忠起；袁崇焕斩毛文龙；己巳之变","time":{"startYear":1629,"endYear":1629,"startDate":"1629年","endDate":"1629.10","startSortValue":162900,"endSortValue":162910,"display":"1629年—1629.10"},"eventCount":3,"beatCount":12,"castCount":10,"placeCount":5,"uncertaintyCount":4,"actionScore":65,"dominantThread":"边患线","threadIntensity":{"边患线":67,"财政线":55,"党争线":39}},{"no":3,"title":"袁崇焕凌迟于市；大凌河之围与祖大寿降；孔有德登州兵变","time":{"startYear":1630,"endYear":1631,"startDate":"1630.8","endDate":"1631.11","startSortValue":163008,"endSortValue":163111,"display":"1630.8—1631.11"},"eventCount":3,"beatCount":13,"castCount":7,"placeCount":3,"uncertaintyCount":5,"actionScore":64,"dominantThread":"边患线","threadIntensity":{"边患线":65,"财政线":58,"党争线":28}},{"no":4,"title":"车厢峡受降与复叛；高迎祥黑水峪被俘、李自成继为闯王；皇太极改国号大清","time":{"startYear":1634,"endYear":1636,"startDate":"1634年","endDate":"1636.4","startSortValue":163400,"endSortValue":163604,"display":"1634年—1636.4"},"eventCount":3,"beatCount":10,"castCount":9,"placeCount":2,"uncertaintyCount":4,"actionScore":63,"dominantThread":"财政线","threadIntensity":{"边患线":53,"财政线":68,"党争线":24}},{"no":5,"title":"杨嗣昌四正六隅与剿饷；孙承宗高阳殉国；卢象升巨鹿战死","time":{"startYear":1637,"endYear":1638,"startDate":"1637年","endDate":"1638.12","startSortValue":163700,"endSortValue":163812,"display":"1637年—1638.12"},"eventCount":3,"beatCount":13,"castCount":7,"placeCount":1,"uncertaintyCount":6,"actionScore":62,"dominantThread":"财政线","threadIntensity":{"边患线":60,"财政线":61,"党争线":31}},{"no":6,"title":"傅宗龙项城败死；洛阳陷、福王朱常洵被杀","time":{"startYear":1641,"endYear":1641,"startDate":"1641年","endDate":"1641.1","startSortValue":164100,"endSortValue":164101,"display":"1641年—1641.1"},"eventCount":2,"beatCount":6,"castCount":6,"placeCount":1,"uncertaintyCount":3,"actionScore":66,"dominantThread":"财政线","threadIntensity":{"边患线":71,"财政线":84,"党争线":3}},{"no":7,"title":"松锦之战与洪承畴降清；田贵妃去世与末世宫闱；汪乔年襄城败死","time":{"startYear":1641,"endYear":1642,"startDate":"1641.8","endDate":"1642年","startSortValue":164108,"endSortValue":164200,"display":"1641.8—1642年"},"eventCount":3,"beatCount":9,"castCount":9,"placeCount":3,"uncertaintyCount":4,"actionScore":64,"dominantThread":"财政线","threadIntensity":{"边患线":53,"财政线":69,"党争线":36}},{"no":8,"title":"周延儒督师虚报与赐死；皇太极死、多尔衮摄政；孙传庭潼关败亡","time":{"startYear":1643,"endYear":1643,"startDate":"1643年","endDate":"1643.10","startSortValue":164300,"endSortValue":164310,"display":"1643年—1643.10"},"eventCount":3,"beatCount":11,"castCount":9,"placeCount":3,"uncertaintyCount":5,"actionScore":62,"dominantThread":"财政线","threadIntensity":{"边患线":61,"财政线":63,"党争线":29}},{"no":9,"title":"李自成建大顺、北上；崇祯自缢煤山、王承恩殉；大顺军入北京","time":{"startYear":1644,"endYear":1644,"startDate":"1644.1","endDate":"1644.3.19","startSortValue":164401,"endSortValue":164403,"display":"1644.1—1644.3.19"},"eventCount":3,"beatCount":12,"castCount":13,"placeCount":3,"uncertaintyCount":6,"actionScore":63,"dominantThread":"财政线","threadIntensity":{"边患线":34,"财政线":66,"党争线":43}},{"no":10,"title":"吴三桂开关与一片石之战；清军入北京；张献忠据蜀建大西","time":{"startYear":1644,"endYear":1644,"startDate":"1644.4","endDate":"1644.8","startSortValue":164404,"endSortValue":164408,"display":"1644.4—1644.8"},"eventCount":3,"beatCount":13,"castCount":9,"placeCount":3,"uncertaintyCount":5,"actionScore":66,"dominantThread":"边患线","threadIntensity":{"边患线":68,"财政线":55,"党争线":34}}]},{"no":20,"title":"最后的年号","years":"1644—1662","primaryThread":"党争线","dominantThread":"党争线","actionScore":62,"threadIntensity":{"边患线":47,"财政线":18,"党争线":75},"stats":{"events":17,"scenes":10,"beats":69,"cast":21,"places":8,"uncertainty":31},"scenes":[{"no":1,"title":"弘光立于南京","time":{"startYear":1644,"endYear":1644,"startDate":"1644.5","endDate":"1644.5","startSortValue":164405,"endSortValue":164405,"display":"1644.5"},"eventCount":1,"beatCount":4,"castCount":6,"placeCount":1,"uncertaintyCount":1,"actionScore":65,"dominantThread":"党争线","threadIntensity":{"边患线":16,"财政线":9,"党争线":95}},{"no":2,"title":"李自成九宫山之死；隆武立于福州","time":{"startYear":1645,"endYear":1645,"startDate":"1645年","endDate":"1645.闰6","startSortValue":164500,"endSortValue":164500,"display":"1645年—1645.闰6"},"eventCount":2,"beatCount":8,"castCount":7,"placeCount":2,"uncertaintyCount":3,"actionScore":57,"dominantThread":"党争线","threadIntensity":{"边患线":32,"财政线":26,"党争线":67}},{"no":3,"title":"马士英当国与阮大铖复用；伪太子案","time":{"startYear":1645,"endYear":1645,"startDate":"1645年","endDate":"1645.3","startSortValue":164500,"endSortValue":164503,"display":"1645年—1645.3"},"eventCount":2,"beatCount":8,"castCount":7,"placeCount":1,"uncertaintyCount":4,"actionScore":72,"dominantThread":"党争线","threadIntensity":{"边患线":17,"财政线":26,"党争线":95}},{"no":4,"title":"左良玉东下清君侧","time":{"startYear":1645,"endYear":1645,"startDate":"1645.3","endDate":"1645.3","startSortValue":164503,"endSortValue":164503,"display":"1645.3"},"eventCount":1,"beatCount":4,"castCount":5,"placeCount":2,"uncertaintyCount":2,"actionScore":60,"dominantThread":"党争线","threadIntensity":{"边患线":55,"财政线":0,"党争线":83}},{"no":5,"title":"史可法扬州殉国；弘光亡、南京降","time":{"startYear":1645,"endYear":1645,"startDate":"1645.4","endDate":"1645.5","startSortValue":164504,"endSortValue":164505,"display":"1645.4—1645.5"},"eventCount":2,"beatCount":9,"castCount":5,"placeCount":1,"uncertaintyCount":4,"actionScore":65,"dominantThread":"党争线","threadIntensity":{"边患线":60,"财政线":6,"党争线":80}},{"no":6,"title":"江阴、嘉定拒剃发；郑成功起兵海上","time":{"startYear":1645,"endYear":1646,"startDate":"1645.6","endDate":"1646年","startSortValue":164506,"endSortValue":164600,"display":"1645.6—1646年"},"eventCount":2,"beatCount":8,"castCount":6,"placeCount":2,"uncertaintyCount":4,"actionScore":60,"dominantThread":"边患线","threadIntensity":{"边患线":69,"财政线":35,"党争线":60}},{"no":7,"title":"隆武亡、永历立于肇庆","time":{"startYear":1646,"endYear":1646,"startDate":"1646.11","endDate":"1646.11","startSortValue":164611,"endSortValue":164611,"display":"1646.11"},"eventCount":1,"beatCount":4,"castCount":3,"placeCount":1,"uncertaintyCount":2,"actionScore":67,"dominantThread":"党争线","threadIntensity":{"边患线":16,"财政线":0,"党争线":100}},{"no":8,"title":"张献忠死于凤凰山；多尔衮卒、顺治亲政","time":{"startYear":1646,"endYear":1650,"startDate":"1646.11","endDate":"1650.12","startSortValue":164611,"endSortValue":165012,"display":"1646.11—1650.12"},"eventCount":2,"beatCount":8,"castCount":6,"placeCount":2,"uncertaintyCount":4,"actionScore":58,"dominantThread":"党争线","threadIntensity":{"边患线":56,"财政线":0,"党争线":69}},{"no":9,"title":"永历入缅；郑成功围南京","time":{"startYear":1659,"endYear":1659,"startDate":"1659年","endDate":"1659.6","startSortValue":165900,"endSortValue":165906,"display":"1659年—1659.6"},"eventCount":2,"beatCount":8,"castCount":3,"placeCount":2,"uncertaintyCount":3,"actionScore":59,"dominantThread":"边患线","threadIntensity":{"边患线":67,"财政线":27,"党争线":65}},{"no":10,"title":"郑成功收复台湾；永历遇害、明祚终","time":{"startYear":1662,"endYear":1662,"startDate":"1662.2","endDate":"1662.4","startSortValue":166202,"endSortValue":166204,"display":"1662.2—1662.4"},"eventCount":2,"beatCount":8,"castCount":4,"placeCount":2,"uncertaintyCount":4,"actionScore":56,"dominantThread":"党争线","threadIntensity":{"边患线":59,"财政线":28,"党争线":63}}]}]}</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("dashboard-data").textContent);
+  var THREADS = DATA.threads;
+  var THREAD_NAMES = THREADS.map(function (t) { return t.name; });
+  var COLOR = {};
+  THREADS.forEach(function (t) { COLOR[t.name] = t.displayColor; });
+  var NS = "http://www.w3.org/2000/svg";
+  var fmt = function (n) { return String(n).padStart(2, "0"); };
+  var esc = function (value) {
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+    });
+  };
+  var hexToRgb = function (hex) {
+    var h = hex.replace("#", "");
+    if (h.length === 3) h = h.split("").map(function (c) { return c + c; }).join("");
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  };
+  var rgba = function (hex, alpha) {
+    var c = hexToRgb(hex);
+    return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + alpha.toFixed(3) + ")";
+  };
+
+  document.getElementById("build-meta").textContent =
+    "源库 contentVersion " + DATA.source.contentVersion + " · sha256 " +
+    DATA.source.sha256.slice(0, 16) + "… · 生成 " + DATA.generatedAt;
+
+  var cards = [
+    ["Episodes", DATA.totals.episodes, "20 集"],
+    ["Scenes", DATA.totals.scenes, "每集 6–10 场"],
+    ["Beats", DATA.totals.beats, "每事件 2–5 段"],
+    ["Events", DATA.totals.events, "全部覆盖"],
+    ["Cast", DATA.totals.cast, "可解析人物"],
+    ["Places", DATA.totals.places, "可解析地点"],
+    ["SourceRefs", DATA.totals.sourceRefs, "书目级引用"],
+    ["Years", DATA.totals.years.start + "–" + DATA.totals.years.end, "全片时间线"]
+  ];
+  document.getElementById("cards").innerHTML = cards.map(function (item) {
+    return '<div class="card"><div class="k">' + esc(item[0]) + '</div><div class="v">' + esc(item[1]) + '</div><div class="s">' + esc(item[2]) + '</div></div>';
+  }).join("");
+
+  function svgEl(name, attrs) {
+    var el = document.createElementNS(NS, name);
+    Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); });
+    return el;
+  }
+
+  function drawThreadChart() {
+    var width = 1120;
+    var height = 390;
+    var pad = { left: 54, right: 24, top: 26, bottom: 62 };
+    var plotW = width - pad.left - pad.right;
+    var plotH = height - pad.top - pad.bottom;
+    var xs = function (i) { return pad.left + (i * plotW) / (DATA.episodes.length - 1); };
+    var ys = function (v) { return pad.top + plotH - (v / 100) * plotH; };
+    var svg = svgEl("svg", { viewBox: "0 0 " + width + " " + height, role: "img", "aria-label": "20 集三线强度折线图" });
+
+    for (var value = 0; value <= 100; value += 20) {
+      svg.appendChild(svgEl("line", {
+        x1: pad.left, y1: ys(value), x2: width - pad.right, y2: ys(value),
+        stroke: "#e7dcc9", "stroke-width": 1
+      }));
+      var yLabel = svgEl("text", {
+        x: pad.left - 10, y: ys(value) + 4, "text-anchor": "end",
+        fill: "#8b7f6e", "font-size": 11, "font-family": "ui-monospace, Consolas, monospace"
+      });
+      yLabel.textContent = String(value);
+      svg.appendChild(yLabel);
+    }
+
+    DATA.episodes.forEach(function (ep, i) {
+      var x = xs(i);
+      var tick = svgEl("text", {
+        x: x, y: height - pad.bottom + 20, "text-anchor": "end",
+        fill: "#756b5c", "font-size": 10, "font-family": "ui-monospace, Consolas, monospace",
+        transform: "rotate(-32 " + x + " " + (height - pad.bottom + 20) + ")"
+      });
+      tick.textContent = "E" + fmt(ep.no);
+      svg.appendChild(tick);
+    });
+
+    THREAD_NAMES.forEach(function (name) {
+      var points = DATA.episodes.map(function (ep, i) {
+        return xs(i) + "," + ys(ep.threadIntensity[name]);
+      }).join(" ");
+      svg.appendChild(svgEl("polyline", {
+        points: points, fill: "none", stroke: COLOR[name], "stroke-width": 2.6,
+        "stroke-linejoin": "round", "stroke-linecap": "round", opacity: .92
+      }));
+      DATA.episodes.forEach(function (ep, i) {
+        var dot = svgEl("circle", {
+          cx: xs(i), cy: ys(ep.threadIntensity[name]), r: 3.2,
+          fill: "#fffdf8", stroke: COLOR[name], "stroke-width": 1.8
+        });
+        var title = svgEl("title", {});
+        title.textContent = "E" + fmt(ep.no) + " " + name + " " + ep.threadIntensity[name] + " / 100";
+        dot.appendChild(title);
+        svg.appendChild(dot);
+      });
+    });
+
+    var actionPoints = DATA.episodes.map(function (ep, i) {
+      return xs(i) + "," + ys(ep.actionScore);
+    }).join(" ");
+    svg.appendChild(svgEl("polyline", {
+      points: actionPoints, fill: "none", stroke: "#6f6659", "stroke-width": 1.5,
+      "stroke-dasharray": "4 5", opacity: .65
+    }));
+
+    var axisTitle = svgEl("text", {
+      x: pad.left, y: 16, fill: "#756b5c", "font-size": 11,
+      "font-family": "ui-monospace, Consolas, monospace"
+    });
+    axisTitle.textContent = "强度 / 行动分 0–100";
+    svg.appendChild(axisTitle);
+
+    document.getElementById("chart-lines").appendChild(svg);
+  }
+
+  function drawLegend() {
+    var html = THREADS.map(function (t) {
+      return '<span class="item"><i class="swatch" style="background:' + t.displayColor + '"></i>' +
+        esc(t.name) + ' · 均值 ' + t.averageIntensity + '</span>';
+    }).join("");
+    html += '<span class="item"><i class="swatch" style="background:repeating-linear-gradient(90deg,#6f6659 0 4px,transparent 4px 8px)"></i>行动分（综合）</span>';
+    document.getElementById("legend").innerHTML = html;
+  }
+
+  var episodeByNo = {};
+  DATA.episodes.forEach(function (ep) { episodeByNo[ep.no] = ep; });
+
+  function sceneTitle(ep, scene) {
+    return "E" + fmt(ep.no) + " · S" + fmt(scene.no) + " " + scene.title;
+  }
+
+  function drawHeatmap() {
+    var html = '<div class="heatmap-inner"><div class="heatmap-row head"><div class="row-label">集 / 场</div>';
+    for (var i = 0; i < 10; i += 1) html += '<div class="cell head">S' + (i + 1) + '</div>';
+    html += "</div>";
+
+    DATA.episodes.forEach(function (ep) {
+      html += '<div class="heatmap-row"><div class="row-label"><b>E' + fmt(ep.no) + '</b><span>' + esc(ep.title) + '</span></div>';
+      var byNo = {};
+      ep.scenes.forEach(function (scene) { byNo[scene.no] = scene; });
+      for (var no = 1; no <= 10; no += 1) {
+        var scene = byNo[no];
+        if (!scene) {
+          html += '<div class="cell empty">·</div>';
+          continue;
+        }
+        var color = COLOR[scene.dominantThread] || "#6f6659";
+        var alpha = 0.28 + 0.62 * (scene.actionScore / 100);
+        var textColor = alpha > 0.56 ? "#fffdf8" : "#211d18";
+        var tip = sceneTitle(ep, scene) + " | 事件 " + scene.eventCount + " · Beat " + scene.beatCount +
+          " · 人物 " + scene.castCount + " · 地点 " + scene.placeCount +
+          " · 不确定 " + scene.uncertaintyCount + " | 边 " + scene.threadIntensity["边患线"] +
+          " / 财 " + scene.threadIntensity["财政线"] + " / 党 " + scene.threadIntensity["党争线"];
+        html += '<button type="button" class="cell" data-ep="' + ep.no + '" data-sc="' + scene.no +
+          '" style="background:' + rgba(color, alpha) + ";color:" + textColor +
+          '" title="' + esc(tip) + '">S' + scene.no + " · " + scene.actionScore + "</button>";
+      }
+      html += "</div>";
+    });
+    html += "</div>";
+    document.getElementById("heatmap").innerHTML = html;
+  }
+
+  function bar(label, value, color) {
+    return '<div class="bar-row"><span>' + esc(label) + '</span><div class="bar"><i style="width:' +
+      value + "%;background:" + color + '"></i></div><b>' + value + "</b></div>";
+  }
+
+  function showScene(epNo, sceneNo) {
+    var ep = episodeByNo[epNo];
+    if (!ep) return;
+    var scene = null;
+    ep.scenes.forEach(function (item) { if (item.no === sceneNo) scene = item; });
+    if (!scene) return;
+
+    var html = '<div><h3>' + esc(sceneTitle(ep, scene)) + '</h3>' +
+      '<div class="sub">' + esc(ep.years) + ' · ' + esc(scene.time.display) +
+      ' · 主导线 ' + esc(scene.dominantThread) + ' · 行动分 ' + scene.actionScore + '</div>' +
+      '<div class="counts">' +
+      '<span>事件 <b>' + scene.eventCount + '</b></span>' +
+      '<span>Beat <b>' + scene.beatCount + '</b></span>' +
+      '<span>人物 <b>' + scene.castCount + '</b></span>' +
+      '<span>地点 <b>' + scene.placeCount + '</b></span>' +
+      '<span>不确定标记 <b>' + scene.uncertaintyCount + '</b></span>' +
+      '</div></div>' +
+      '<div class="bars">' +
+      bar("边患线", scene.threadIntensity["边患线"], COLOR["边患线"]) +
+      bar("财政线", scene.threadIntensity["财政线"], COLOR["财政线"]) +
+      bar("党争线", scene.threadIntensity["党争线"], COLOR["党争线"]) +
+      '</div>';
+    var detail = document.getElementById("detail");
+    detail.innerHTML = html;
+    detail.classList.remove("hidden");
+
+    document.querySelectorAll(".cell.active").forEach(function (cell) { cell.classList.remove("active"); });
+    var target = document.querySelector('.cell[data-ep="' + epNo + '"][data-sc="' + sceneNo + '"]');
+    if (target) target.classList.add("active");
+  }
+
+  document.getElementById("heatmap").addEventListener("click", function (event) {
+    var cell = event.target.closest("button.cell[data-ep]");
+    if (!cell) return;
+    showScene(Number(cell.getAttribute("data-ep")), Number(cell.getAttribute("data-sc")));
+  });
+
+  function drawTable() {
+    var rows = DATA.episodes.map(function (ep) {
+      var color = COLOR[ep.dominantThread] || "#6f6659";
+      return "<tr>" +
+        '<td class="left">E' + fmt(ep.no) + "</td>" +
+        '<td class="left">' + esc(ep.title) + "</td>" +
+        '<td class="left">' + esc(ep.years) + "</td>" +
+        "<td>" + ep.stats.events + "</td>" +
+        "<td>" + ep.stats.scenes + "</td>" +
+        "<td>" + ep.stats.beats + "</td>" +
+        "<td>" + ep.stats.cast + "</td>" +
+        "<td>" + ep.stats.places + "</td>" +
+        "<td>" + ep.stats.uncertainty + "</td>" +
+        "<td>" + ep.threadIntensity["边患线"] + "</td>" +
+        "<td>" + ep.threadIntensity["财政线"] + "</td>" +
+        "<td>" + ep.threadIntensity["党争线"] + "</td>" +
+        "<td><b>" + ep.actionScore + "</b></td>" +
+        '<td class="left"><i class="thread-dot" style="background:' + color + '"></i>' + esc(ep.dominantThread) + "</td>" +
+        "</tr>";
+    }).join("");
+    document.getElementById("episode-table").innerHTML = rows;
+  }
+
+  drawThreadChart();
+  drawLegend();
+  drawHeatmap();
+  drawTable();
+  showScene(DATA.episodes[0].no, DATA.episodes[0].scenes[0].no);
+})();
+</script>
+</body>
+</html>

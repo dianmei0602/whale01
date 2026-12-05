@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - daming-atlas-build
+      - "native-verify-*"
     paths:
       - "DamingAtlasNative/**"
       - ".github/workflows/build-daming-atlas-ipa.yml"
@@ -21,8 +22,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen and coreutils
+        run: brew install xcodegen coreutils
 
       - name: Inject TTS default configuration
         id: tts_config
@@ -63,6 +64,21 @@ jobs:
         working-directory: DamingAtlasNative
         run: xcodegen generate
 
+      - name: Verify narrative data and native models
+        working-directory: DamingAtlasNative
+        run: |
+          mkdir -p build
+          swiftc -O \
+            -o build/decode-smoke \
+            DamingAtlas/Models/ContentModels.swift \
+            DamingAtlas/Models/NarrativeModels.swift \
+            DamingAtlas/Models/NarrativeStory.swift \
+            DamingAtlas/Navigation/AppRouter.swift \
+            DamingAtlas/Services/ReadingProgressStore.swift \
+            DamingAtlas/Data/ContentRepository.swift \
+            Tests/ContentBundleDecodeSmoke.swift
+          ./build/decode-smoke
+
       - name: Build device app without signing
         working-directory: DamingAtlasNative
         run: |
@@ -85,6 +101,7 @@ jobs:
           test -n "$APP_PATH"
           echo "Packaging $APP_PATH"
           test -f "$APP_PATH/content-bundle.json"
+          test -f "$APP_PATH/narrative-data.json"
           test -f "$APP_PATH/zhu_yuanzhang.png"
           test -f "$APP_PATH/DamingAtlasWeb/index.html"
           test -f "$APP_PATH/DamingAtlasWeb/content-bundle.js"
@@ -100,17 +117,17 @@ jobs:
           cp -R "$APP_PATH" ipa/Payload/DamingAtlas.app
           test -f ipa/Payload/DamingAtlas.app/DamingAtlas
           cd ipa
-          zip -qry ../DamingAtlas-0.3.2-unsigned.ipa Payload
+          zip -qry ../DamingAtlas-0.4.0-unsigned.ipa Payload
           cd ..
-          shasum -a 256 DamingAtlas-0.3.2-unsigned.ipa > DamingAtlas-0.3.2-unsigned.ipa.sha256
+          shasum -a 256 DamingAtlas-0.4.0-unsigned.ipa > DamingAtlas-0.4.0-unsigned.ipa.sha256
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: DamingAtlas-unsigned-${{ github.run_number }}
           path: |
-            DamingAtlasNative/DamingAtlas-0.3.2-unsigned.ipa
-            DamingAtlasNative/DamingAtlas-0.3.2-unsigned.ipa.sha256
+            DamingAtlasNative/DamingAtlas-0.4.0-unsigned.ipa
+            DamingAtlasNative/DamingAtlas-0.4.0-unsigned.ipa.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -122,7 +139,109 @@ jobs:
           TAG: daming-atlas-ipa-${{ github.run_number }}
         run: |
           gh release create "$TAG" \
-            DamingAtlas-0.3.2-unsigned.ipa \
-            DamingAtlas-0.3.2-unsigned.ipa.sha256 \
+            DamingAtlas-0.4.0-unsigned.ipa \
+            DamingAtlas-0.4.0-unsigned.ipa.sha256 \
             --title "大明王朝 IPA #${GITHUB_RUN_NUMBER}" \
             --notes "自动构建的未签名 iOS 真机包。请使用 Sideloadly、AltStore 或 Xcode 以你的 Apple ID 重新签名后安装。讯飞密钥不包含在 IPA 中。"
+
+  simulator-acceptance:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen and coreutils
+        run: brew install xcodegen coreutils
+
+      - name: Generate Xcode project
+        working-directory: DamingAtlasNative
+        run: xcodegen generate
+
+      - name: Prepare iPhone 16 Pro simulator
+        working-directory: DamingAtlasNative
+        run: |
+          if ! xcrun simctl list runtimes | grep -q "^iOS"; then
+            xcodebuild -downloadPlatform iOS
+          fi
+          RUNTIME_ID="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["identifier"] for x in d["runtimes"] if x.get("isAvailable") and x["name"].startswith("iOS")))')"
+          DEVICE_TYPE_ID="$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["identifier"] for x in d["devicetypes"] if x["name"] == "iPhone 16 Pro"))')"
+          test -n "$RUNTIME_ID"
+          test -n "$DEVICE_TYPE_ID"
+          DEVICE_UDID="$(xcrun simctl create "Daming iPhone 16 Pro ${GITHUB_RUN_ID}" "$DEVICE_TYPE_ID" "$RUNTIME_ID")"
+          echo "$DEVICE_UDID" > sim-udid.txt
+          echo "Created simulator $DEVICE_UDID"
+
+      - name: Verify narrative data and native models
+        working-directory: DamingAtlasNative
+        run: |
+          mkdir -p build
+          swiftc -O \
+            -o build/decode-smoke \
+            DamingAtlas/Models/ContentModels.swift \
+            DamingAtlas/Models/NarrativeModels.swift \
+            DamingAtlas/Models/NarrativeStory.swift \
+            DamingAtlas/Navigation/AppRouter.swift \
+            DamingAtlas/Services/ReadingProgressStore.swift \
+            DamingAtlas/Data/ContentRepository.swift \
+            Tests/ContentBundleDecodeSmoke.swift
+          ./build/decode-smoke
+
+      - name: Build for iPhone 16 Pro simulator
+        working-directory: DamingAtlasNative
+        run: |
+          DEVICE_UDID="$(cat sim-udid.txt)"
+          xcodebuild \
+            -project DamingAtlas.xcodeproj \
+            -scheme DamingAtlas \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$DEVICE_UDID" \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Launch and capture iPhone 16 Pro
+        working-directory: DamingAtlasNative
+        run: |
+          set -x
+          DEVICE_UDID="$(cat sim-udid.txt)"
+          gtimeout 120 xcrun simctl boot "$DEVICE_UDID" || true
+          gtimeout 420 xcrun simctl bootstatus "$DEVICE_UDID" -b
+          APP_PATH="$(find build-sim/Build/Products/Debug-iphonesimulator -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP_PATH"
+          gtimeout 120 xcrun simctl install "$DEVICE_UDID" "$APP_PATH"
+          gtimeout 60 xcrun simctl launch "$DEVICE_UDID" com.damingatlas.app
+          sleep 8
+          mkdir -p artifacts
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-home.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-tab=episodes
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-catalog.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-reader=ep09
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-reader.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-reader=ep19
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-reader-e19.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-tab=people
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-people.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-person=zhangjuzheng
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-person-dossier.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-tab=atlas
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-atlas.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-tab=choice
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-choice.png
+
+      - name: Upload simulator proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: daming-native-simulator-${{ github.run_number }}
+          path: DamingAtlasNative/artifacts/*.png
+          if-no-files-found: error
+          retention-days: 14

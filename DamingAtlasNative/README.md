@@ -1,20 +1,62 @@
 # DamingAtlas Native
 
-SwiftUI 原生骨架，目标 iOS 17+。
+SwiftUI 原生 App，目标 iOS 17+。
 
-## 已建立
+## 原生结构
 
-- 五个入口：卷首、时序、人物、典籍、甲申
-- Typed `AppRoute` 与每 Tab 独立导航路径
-- `ContentRepository` 从统一 `content-bundle.json` 读取人物、事件、章节、关系、地点、来源和奏疏
-- 人物分册、帝王/名将/能臣/权臣入口
-- 人物画像位与“无可靠传世画像”的明确标注
-- 事件、章节、人物、奏疏、史料详情路由
-- 全库搜索基础实现
+- 根视图为 `AppShellView`，不再默认进入 WebView。
+- `ContentRepository` 异步加载并解码 `content-bundle.json` 与 `narrative-data.json`。
+- 原生五层结构：Episode → Scene → Event → Beat → Source。
+- 20 集、170 场、1,087 个 Beat、238 个事件。
+- 每集独立记录当前 Beat，重进后从上次阅读位置继续。
+- 阅读页隐藏 Tab Bar，人物与事件通过原生 Sheet 打开。
+
+## 页面
+
+| Tab | 原生页面 |
+| --- | --- |
+| 放映 | `HomeView` |
+| 20集 | `EpisodeCatalogView` |
+| 人物 | `PeopleView` |
+| 全图 | `ActionAtlasView` |
+| 甲申 | `ChoiceView` |
+
+`LibraryView` 从放映页进入，保留三线、制度、奏疏、文献与来源。
+
+## 数据
+
+原生资源：
+
+- `DamingAtlas/Resources/content-bundle.json`
+- `DamingAtlas/Resources/narrative-data.json`
+
+同步：
+
+```powershell
+cd ..\大明王朝文案
+node .\sync_native_resources.js
+```
+
+验证：
+
+```powershell
+cd ..\DamingAtlasNative
+swiftc -O -o Tests\decode-smoke.exe `
+  DamingAtlas\Models\ContentModels.swift `
+  DamingAtlas\Models\NarrativeModels.swift `
+  DamingAtlas\Models\NarrativeStory.swift `
+  DamingAtlas\Navigation\AppRouter.swift `
+  DamingAtlas\Services\ReadingProgressStore.swift `
+  DamingAtlas\Data\ContentRepository.swift `
+  Tests\ContentBundleDecodeSmoke.swift
+Tests\decode-smoke.exe
+```
+
+Windows 本机可验证模型解码、20 集结构、原文回拼与阅读进度。SwiftUI 编译与模拟器验收由 macOS runner 执行。
+
+验收清单：`ACCEPTANCE.md`。
 
 ## 生成工程
-
-工程文件由 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 生成，仓库不保存易冲突的 `project.pbxproj`：
 
 ```bash
 brew install xcodegen
@@ -23,24 +65,23 @@ xcodegen generate
 open DamingAtlas.xcodeproj
 ```
 
-当前机器是 Windows，无法执行 Xcode 编译或 iOS Simulator 真机验收。请在 macOS 上生成工程并用 iPhone 16 Pro 模拟器验证。
+## 自动构建
 
-## 自动构建 IPA
+推送到 `daming-atlas-build` 会触发 GitHub Actions：
 
-公开构建分支 `daming-atlas-build` 会通过 GitHub Actions 的 macOS runner 生成未签名真机 IPA，并发布到仓库 Releases。工作流位于根目录 `.github/workflows/build-daming-atlas-ipa.yml`。
+- 编译并运行 `Tests/ContentBundleDecodeSmoke.swift`
+- 用 XcodeGen 生成工程
+- 构建未签名 iPhone 应用
+- 检查 `content-bundle.json`、`narrative-data.json`、App 二进制和应用图标
+- 在 iPhone 16 Pro 模拟器截图验收首页、篇目、E09、E19、人物、核心详传、全图和甲申
+- 发布 `DamingAtlas-0.4.0-unsigned.ipa`
 
-未签名 IPA 不能直接安装到普通 iPhone。下载后使用 Sideloadly 或 AltStore，以自己的 Apple ID 重新签名；免费开发者签名通常 7 天到期。正式分发需要 Apple Developer 证书与匹配的 provisioning profile。
+当前版本：`0.4.0 (10)`。
 
-当前 IPA 内嵌完整 Web 原型，并通过 App 内直连讯飞 WebSocket 使用 `x4_yezi`（讯飞小露）。首次点朗读时输入 APPID、APIKey、APISecret，凭据只保存在当前 App 的本地沙盒，不写入安装包、源码或 Git 仓库。
+## 发布前继续加固
 
-## 数据同步
-
-内容包由内容构建器生成，不要直接编辑 `Resources/content-bundle.json`：
-
-```powershell
-cd ..\大明王朝文案
-node .\build_content_bundle.js
-node .\sync_native_resources.js
-```
-
-地图和画像资源尚未迁移到原生 target；原生地图是下一阶段工作，不在这一版骨架中伪装成已完成。
+- 精确阅读进度目前记录到 Beat；滚动像素位置不跨设备持久化。
+- 地点层级仍为原库区域级推断。
+- 史料来源仍为书目级，卷次、篇目、页码待补。
+- iPhone 16 Pro 模拟器核心页面已经通过视觉验收。
+- 仍需自动交互测试覆盖人物/事件 Sheet 开合，并完成极端动态字体、VoiceOver 和真机签名播放验收。

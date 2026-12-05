@@ -4,8 +4,8 @@ import SwiftUI
 struct DamingAtlasApp: App {
     var body: some Scene {
         WindowGroup {
-            DamingWebPrototypeView()
-                .ignoresSafeArea()
+            RootBootstrapView()
+                .preferredColorScheme(.dark)
         }
     }
 }

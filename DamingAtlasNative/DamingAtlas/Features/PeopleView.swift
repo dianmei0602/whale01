@@ -56,6 +56,7 @@ struct PeopleView: View {
         }
         .searchable(text: $query, prompt: "姓名、身份、事件或地点")
         .navigationTitle("人物")
+        .scrollContentBackground(.hidden)
         .background(DamingTheme.ground)
     }
 }
