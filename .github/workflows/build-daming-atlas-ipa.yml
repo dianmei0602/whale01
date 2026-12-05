@@ -22,8 +22,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen and coreutils
+        run: brew install xcodegen coreutils
 
       - name: Inject TTS default configuration
         id: tts_config
@@ -152,8 +152,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen and coreutils
+        run: brew install xcodegen coreutils
 
       - name: Generate Xcode project
         working-directory: DamingAtlasNative
@@ -207,25 +207,15 @@ jobs:
         run: |
           set -x
           DEVICE_UDID="$(cat sim-udid.txt)"
-          open -a Simulator
-          sleep 5
-          perl -e 'alarm 60; exec @ARGV' xcrun simctl boot "$DEVICE_UDID" || true
-          BOOTED=0
-          for _ in {1..60}; do
-            if xcrun simctl list devices | grep "$DEVICE_UDID" | grep -q "(Booted)"; then
-              BOOTED=1
-              break
-            fi
-            sleep 2
-          done
-          test "$BOOTED" -eq 1
+          gtimeout 90 xcrun simctl boot "$DEVICE_UDID" || true
+          gtimeout 180 xcrun simctl bootstatus "$DEVICE_UDID" -b
           APP_PATH="$(find build-sim/Build/Products/Debug-iphonesimulator -maxdepth 1 -type d -name '*.app' -print -quit)"
           test -n "$APP_PATH"
-          xcrun simctl install "$DEVICE_UDID" "$APP_PATH"
-          xcrun simctl launch "$DEVICE_UDID" com.damingatlas.app
+          gtimeout 120 xcrun simctl install "$DEVICE_UDID" "$APP_PATH"
+          gtimeout 60 xcrun simctl launch "$DEVICE_UDID" com.damingatlas.app
           sleep 8
           mkdir -p artifacts
-          xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-home.png
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-home.png
 
       - name: Upload simulator proof
         uses: actions/upload-artifact@v4
