@@ -121,7 +121,12 @@ final class SettingsStore {
         } else {
             place = .empty
         }
-        useCurrentLocation = defaults.bool(forKey: Keys.useLocation)
+        if defaults.object(forKey: Keys.useLocation) == nil {
+            // 首次安装没有手动城市时直接使用实时定位；老用户已有选择则原样保留
+            useCurrentLocation = !place.isSet
+        } else {
+            useCurrentLocation = defaults.bool(forKey: Keys.useLocation)
+        }
         appStoreRegion = defaults.string(forKey: Keys.appStoreRegion) ?? "cn"
         steamRegion = defaults.string(forKey: Keys.steamRegion) ?? "cn"
         aiKeywords = defaults.string(forKey: Keys.aiKeywords) ?? "LLM"

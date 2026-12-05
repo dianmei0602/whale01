@@ -7,6 +7,7 @@ struct DashboardView: View {
     @Environment(TodoStore.self) private var todos
     @Environment(StockStore.self) private var stock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     private enum SheetTarget: String, Identifiable {
         case player
@@ -72,6 +73,14 @@ struct DashboardView: View {
         .task {
             await refreshAll()
         }
+        .onChange(of: navigation.selectedTab) { _, tab in
+            guard tab == .home else { return }
+            Task { await refreshWeatherForVisibleSurface() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await refreshWeatherForVisibleSurface() }
+        }
         .onChange(of: stock.codes) { _, _ in
             Task { await loadWatchQuotes() }
         }
@@ -79,10 +88,10 @@ struct DashboardView: View {
             Task { await weather.load(place: newPlace) }
         }
         .onChange(of: settings.useCurrentLocation) { _, enabled in
-            if enabled {
-                location.request()
-            } else {
+            if !enabled {
                 Task { await weather.load(place: settings.place) }
+            } else {
+                Task { await refreshWeatherForVisibleSurface() }
             }
         }
         .onChange(of: location.location) { _, newLocation in
@@ -94,6 +103,10 @@ struct DashboardView: View {
                     placeName: "当前位置"
                 )
             }
+        }
+        .onChange(of: location.errorMessage) { _, message in
+            guard let message, settings.useCurrentLocation else { return }
+            handleLocationFailure(message)
         }
     }
 
@@ -189,20 +202,13 @@ struct DashboardView: View {
 
     private var weatherCard: some View {
         Button {
-            if weather.snapshot != nil {
-                sheet = .weather
-            } else if !settings.place.isSet {
-                settings.useCurrentLocation = true
-                location.request()
-            }
+            handleWeatherCardTap()
         } label: {
             VStack(alignment: .leading, spacing: Space.m) {
                 HStack(spacing: 5) {
                     Image(systemName: "location.fill")
                         .font(.system(size: 10))
-                    Text(weather.placeName.isEmpty
-                         ? (settings.place.isSet ? settings.place.name : "未设置城市")
-                         : weather.placeName)
+                    Text(weatherLocationName)
                         .font(.gmMeta.weight(.semibold))
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
@@ -235,14 +241,12 @@ struct DashboardView: View {
                                 .foregroundStyle(Theme.secondaryText)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
-                        } else if weather.isLoading {
+                        } else if weather.isLoading || location.isRequesting {
                             ProgressView()
                                 .tint(Theme.accent)
                                 .padding(.vertical, Space.s)
                         } else {
-                            Text(settings.place.isSet
-                                 ? (weather.errorMessage ?? "天气加载失败")
-                                 : "还没设置城市，点这里使用当前位置")
+                            Text(weatherMessage)
                                 .font(.gmMeta)
                                 .foregroundStyle(Theme.secondaryText)
                         }
@@ -406,13 +410,99 @@ struct DashboardView: View {
     // MARK: - 数据
 
     private func refreshAll() async {
-        if settings.useCurrentLocation {
-            location.request()
-        }
-        let weatherTask = Task { await weather.load(place: settings.place) }
+        let weatherTask = Task { await refreshWeatherForVisibleSurface() }
         let quotesTask = Task { await loadWatchQuotes() }
         _ = await weatherTask.value
         _ = await quotesTask.value
+    }
+
+    private var weatherLocationName: String {
+        if !weather.placeName.isEmpty {
+            return weather.placeName
+        }
+        if settings.place.isSet {
+            return settings.place.name
+        }
+        return settings.useCurrentLocation ? "当前位置" : "未设置城市"
+    }
+
+    private var weatherMessage: String {
+        if settings.useCurrentLocation {
+            return weather.errorMessage
+                ?? location.errorMessage
+                ?? "定位失败，点这里重试"
+        }
+        if settings.place.isSet {
+            return weather.errorMessage ?? "天气加载失败"
+        }
+        return "还没设置城市，点这里使用当前位置"
+    }
+
+    private func handleWeatherCardTap() {
+        if weather.snapshot != nil {
+            sheet = .weather
+            return
+        }
+        if !settings.place.isSet && !settings.useCurrentLocation {
+            settings.useCurrentLocation = true
+        }
+        if settings.useCurrentLocation &&
+            (location.authorizationStatus == .denied || location.authorizationStatus == .restricted) {
+            navigation.send(.present(.settings))
+            return
+        }
+        if !settings.useCurrentLocation && !settings.place.isSet {
+            navigation.send(.present(.settings))
+            return
+        }
+        Task { await refreshWeatherForVisibleSurface() }
+    }
+
+    private func refreshWeatherForVisibleSurface() async {
+        let action = DashboardWeatherRefreshPolicy.action(
+            isAppActive: scenePhase == .active,
+            isHomeSelected: navigation.selectedTab == .home,
+            useCurrentLocation: settings.useCurrentLocation,
+            savedPlace: settings.place
+        )
+        await performWeatherRefresh(action)
+    }
+
+    private func performWeatherRefresh(_ action: DashboardWeatherRefreshAction) async {
+        switch action {
+        case .idle:
+            return
+        case .savedPlace(let place):
+            await weather.load(place: place)
+        case .currentLocation(let fallback):
+            weather.prepareForLocationLookup()
+
+            if location.authorizationStatus == .denied || location.authorizationStatus == .restricted {
+                if let fallback {
+                    await weather.load(place: fallback)
+                } else {
+                    weather.reportLocationFailure("定位权限被拒绝，可在系统设置中开启")
+                }
+                return
+            }
+
+            if let current = location.location {
+                await weather.load(
+                    latitude: current.coordinate.latitude,
+                    longitude: current.coordinate.longitude,
+                    placeName: "当前位置"
+                )
+            }
+            location.request()
+        }
+    }
+
+    private func handleLocationFailure(_ message: String) {
+        if settings.place.isSet {
+            Task { await weather.load(place: settings.place) }
+        } else {
+            weather.reportLocationFailure(message)
+        }
     }
 
     private func loadWatchQuotes() async {

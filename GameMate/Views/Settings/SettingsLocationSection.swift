@@ -79,6 +79,7 @@ struct SettingsNotificationSection: View {
 
 struct SettingsLocationSection: View {
     @Environment(SettingsStore.self) private var settings
+    @Environment(\.scenePhase) private var scenePhase
 
     @StateObject private var location = LocationProvider()
     @State private var showPlace = false
@@ -110,6 +111,19 @@ struct SettingsLocationSection: View {
                 )
             }
         }
+        .task {
+            requestLocationIfEnabled()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                requestLocationIfEnabled()
+            }
+        }
+    }
+
+    private func requestLocationIfEnabled() {
+        guard settings.useCurrentLocation else { return }
+        location.request()
     }
 
     @ViewBuilder

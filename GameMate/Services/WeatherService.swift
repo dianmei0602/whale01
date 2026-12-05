@@ -221,6 +221,21 @@ final class WeatherViewModel {
 
     private var lastPlace: Place?
 
+    func prepareForLocationLookup() {
+        guard snapshot == nil else { return }
+        isLoading = true
+        errorMessage = nil
+        if placeName.isEmpty {
+            placeName = "当前位置"
+        }
+    }
+
+    func reportLocationFailure(_ message: String) {
+        guard snapshot == nil else { return }
+        isLoading = false
+        errorMessage = message
+    }
+
     func load(place: Place) async {
         guard place.isSet else {
             lastPlace = place
