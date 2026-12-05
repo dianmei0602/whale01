@@ -190,10 +190,14 @@ jobs:
       - name: Launch and capture iPhone 16 Pro
         working-directory: DamingAtlasNative
         run: |
+          set -x
           DEVICE_UDID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["udid"] for v in d["devices"].values() for x in v if x["name"] == "iPhone 16 Pro"))')"
           test -n "$DEVICE_UDID"
           echo "Using simulator $DEVICE_UDID"
-          xcrun simctl boot "$DEVICE_UDID" || true
+          xcrun simctl shutdown all || true
+          open -a Simulator
+          sleep 5
+          perl -e 'alarm 60; exec @ARGV' xcrun simctl boot "$DEVICE_UDID" || true
           BOOTED=0
           for _ in {1..60}; do
             if xcrun simctl list devices | grep "$DEVICE_UDID" | grep -q "(Booted)"; then
