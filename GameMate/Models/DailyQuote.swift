@@ -62,15 +62,8 @@ enum DailyQuotes {
     private static func loadLibrary() -> [DailyQuote] {
         let bundles = [Bundle(for: BundleToken.self), Bundle.main] + Bundle.allBundles
         let resourceURL = bundles
-            .flatMap { bundle in
-                [
-                    bundle.url(forResource: "quotes", withExtension: "txt"),
-                    bundle.resourceURL?.appendingPathComponent("quotes.txt"),
-                    bundle.bundleURL.appendingPathComponent("quotes.txt")
-                ]
-            }
-            .compactMap { $0 }
-            .first { FileManager.default.fileExists(atPath: $0.path) }
+            .compactMap(quoteResourceURL)
+            .first
         guard let url = resourceURL,
               let text = try? String(contentsOf: url, encoding: .utf8) else {
             return fallback
@@ -87,6 +80,21 @@ enum DailyQuotes {
         }
 
         return quotes.isEmpty ? fallback : quotes
+    }
+
+    /// 单元测试宿主可能嵌套在 App/PlugIns/*.xctest，向父目录再找几层。
+    private static func quoteResourceURL(in bundle: Bundle) -> URL? {
+        var candidates = [bundle.url(forResource: "quotes", withExtension: "txt")]
+        var directory = bundle.bundleURL
+
+        for _ in 0..<4 {
+            candidates.append(directory.appendingPathComponent("quotes.txt"))
+            directory.deleteLastPathComponent()
+        }
+
+        return candidates
+            .compactMap { $0 }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     private final class BundleToken {}
