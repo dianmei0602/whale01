@@ -146,7 +146,7 @@ jobs:
 
   simulator-acceptance:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -158,6 +158,20 @@ jobs:
       - name: Generate Xcode project
         working-directory: DamingAtlasNative
         run: xcodegen generate
+
+      - name: Prepare iPhone 16 Pro simulator
+        working-directory: DamingAtlasNative
+        run: |
+          if ! xcrun simctl list runtimes | grep -q "^iOS"; then
+            xcodebuild -downloadPlatform iOS
+          fi
+          RUNTIME_ID="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["identifier"] for x in d["runtimes"] if x.get("isAvailable") and x["name"].startswith("iOS")))')"
+          DEVICE_TYPE_ID="$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["identifier"] for x in d["devicetypes"] if x["name"] == "iPhone 16 Pro"))')"
+          test -n "$RUNTIME_ID"
+          test -n "$DEVICE_TYPE_ID"
+          DEVICE_UDID="$(xcrun simctl create "Daming iPhone 16 Pro ${GITHUB_RUN_ID}" "$DEVICE_TYPE_ID" "$RUNTIME_ID")"
+          echo "$DEVICE_UDID" > sim-udid.txt
+          echo "Created simulator $DEVICE_UDID"
 
       - name: Verify narrative data and native models
         working-directory: DamingAtlasNative
@@ -177,12 +191,13 @@ jobs:
       - name: Build for iPhone 16 Pro simulator
         working-directory: DamingAtlasNative
         run: |
+          DEVICE_UDID="$(cat sim-udid.txt)"
           xcodebuild \
             -project DamingAtlas.xcodeproj \
             -scheme DamingAtlas \
             -configuration Debug \
             -sdk iphonesimulator \
-            -destination "platform=iOS Simulator,name=iPhone 16 Pro,OS=latest" \
+            -destination "platform=iOS Simulator,id=$DEVICE_UDID" \
             -derivedDataPath build-sim \
             CODE_SIGNING_ALLOWED=NO \
             build
@@ -191,10 +206,7 @@ jobs:
         working-directory: DamingAtlasNative
         run: |
           set -x
-          DEVICE_UDID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["udid"] for v in d["devices"].values() for x in v if x["name"] == "iPhone 16 Pro"))')"
-          test -n "$DEVICE_UDID"
-          echo "Using simulator $DEVICE_UDID"
-          xcrun simctl shutdown all || true
+          DEVICE_UDID="$(cat sim-udid.txt)"
           open -a Simulator
           sleep 5
           perl -e 'alarm 60; exec @ARGV' xcrun simctl boot "$DEVICE_UDID" || true
