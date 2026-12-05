@@ -12,14 +12,11 @@ struct DashboardView: View {
         case player
         case weather
         case library
-        case stock
-        case proactive
-        case settings
 
         var id: String { rawValue }
     }
 
-    @State private var router = AppRouter.shared
+    @State private var navigation = AppNavigationModel.shared
     @StateObject private var location = LocationProvider()
     @State private var weather = WeatherViewModel()
     @State private var watchQuotes: [StockQuote] = []
@@ -49,8 +46,8 @@ struct DashboardView: View {
             .refreshable { await refreshAll() }
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
-            .onChange(of: router.tabReselect) { _, _ in
-                guard router.tab == .home else { return }
+            .onChange(of: navigation.reselectCount) { _, _ in
+                guard navigation.selectedTab == .home else { return }
                 GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                     proxy.scrollTo("tabTop", anchor: .top)
                 }
@@ -68,36 +65,12 @@ struct DashboardView: View {
                             placeName: weather.placeName.isEmpty ? settings.place.name : weather.placeName
                         )
                     }
-                case .stock:
-                    stockSheet
-                case .proactive:
-                    ProactiveCenterView()
-                case .settings:
-                    SettingsView()
                 }
             }
             }
         }
         .task {
             await refreshAll()
-            if router.pendingStockOpen {
-                router.pendingStockOpen = false
-                sheet = .stock
-            }
-            if router.pendingProactiveOpen {
-                router.pendingProactiveOpen = false
-                sheet = .proactive
-            }
-        }
-        .onChange(of: router.pendingProactiveOpen) { _, open in
-            guard open else { return }
-            router.pendingProactiveOpen = false
-            sheet = .proactive
-        }
-        .onChange(of: router.pendingStockOpen) { _, open in
-            guard open else { return }
-            router.pendingStockOpen = false
-            sheet = .stock
         }
         .onChange(of: stock.codes) { _, _ in
             Task { await loadWatchQuotes() }
@@ -131,13 +104,13 @@ struct DashboardView: View {
             HStack(spacing: Space.s) {
                 if VolcanoConfig.isConfigured || AssistantViewModel.currentAPIKey != nil {
                     HeaderIconButton(systemName: "phone.fill") {
-                        router.requestCall()
+                        navigation.requestCall()
                     }
                     .accessibilityLabel("和鲸鱼实时通话")
                 }
 
                 HeaderIconButton(systemName: "gearshape.fill") {
-                    sheet = .settings
+                    navigation.send(.present(.settings))
                 }
                 .accessibilityLabel("设置")
             }
@@ -155,7 +128,7 @@ struct DashboardView: View {
                 "主动消息",
                 note: "\(items.count) 条 · 最近 \(ProactiveMessages.timeText(items[0].nextRun))",
                 actionTitle: "管理",
-                action: { sheet = .proactive }
+                action: { navigation.send(.present(.proactive)) }
             ) {
                 VStack(spacing: 0) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
@@ -318,7 +291,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var stockCard: some View {
         Button {
-            sheet = .stock
+            navigation.send(.present(.stock(code: nil)))
         } label: {
             VStack(alignment: .leading, spacing: Space.m) {
                 HStack(spacing: Space.s) {
@@ -405,35 +378,6 @@ struct DashboardView: View {
                 .frame(width: 64, alignment: .trailing)
         }
         .padding(.vertical, 7)
-    }
-
-    private var stockSheet: some View {
-        NavigationStack {
-            ScrollView {
-                StockView()
-                    .padding(.horizontal, Space.l)
-                    .padding(.top, Space.s)
-                    .padding(.bottom, Space.xl)
-            }
-            .scrollIndicators(.hidden)
-            .background(AppBackground())
-            .navigationTitle("股票")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        NotificationCenter.default.post(name: .stockRefreshRequested, object: nil)
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    .accessibilityLabel("刷新行情")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { sheet = nil }
-                }
-            }
-        }
-        .presentationDetents([.large])
     }
 
     // MARK: - 醍醐灌顶

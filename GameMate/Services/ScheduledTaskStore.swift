@@ -19,14 +19,14 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     ) async {
         let identifier = response.notification.request.identifier
         await MainActor.run {
-            let router = AppRouter.shared
+            let navigation = AppNavigationModel.shared
             if identifier.hasPrefix("task-") {
-                router.tab = .home
-                router.pendingProactiveOpen = true
+                navigation.send(.selectTab(.home))
+                navigation.send(.present(.proactive))
             } else if identifier.hasPrefix("brief-") {
-                router.tab = .assistant
+                navigation.send(.selectTab(.assistant))
             } else if identifier.hasPrefix("alarm-") {
-                router.tab = .home
+                navigation.send(.selectTab(.home))
             }
         }
     }

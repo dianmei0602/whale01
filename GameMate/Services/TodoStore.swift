@@ -9,15 +9,27 @@ final class TodoStore {
     private(set) var loadError: String?
 
     private let fileURL: URL
+    private let syncsReminders: Bool
 
-    init() {
+    convenience init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        fileURL = base.appendingPathComponent("todos.json")
+        self.init(fileURL: base.appendingPathComponent("todos.json"))
+    }
+
+    init(fileURL: URL, syncsReminders: Bool = true) {
+        self.fileURL = fileURL
+        self.syncsReminders = syncsReminders
+        try? FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         load()
-        let snapshot = items
-        Task { await Reminders.sync(snapshot) }
+        if syncsReminders {
+            let snapshot = items
+            Task { await Reminders.sync(snapshot) }
+        }
     }
 
     var active: [TodoItem] {
@@ -160,7 +172,9 @@ final class TodoStore {
         } catch {
             AppLog.error("待办保存失败：\(error.localizedDescription)")
         }
-        let snapshot = items
-        Task { await Reminders.sync(snapshot) }
+        if syncsReminders {
+            let snapshot = items
+            Task { await Reminders.sync(snapshot) }
+        }
     }
 }

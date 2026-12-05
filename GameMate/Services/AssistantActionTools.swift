@@ -812,22 +812,28 @@ enum AssistantActionTools {
     }
 
     private static func openScreen(_ args: [String: Any]) -> String {
-        let router = AppRouter.shared
+        let navigation = AppNavigationModel.shared
+        let screen = ((args["screen"] as? String) ?? "").lowercased()
 
-        switch ((args["screen"] as? String) ?? "").lowercased() {
-        case "home": router.tab = .home
-        case "assistant": router.tab = .assistant
-        case "call": router.requestCall()
-        case "notes": router.tab = .notes
-        case "discover": router.tab = .discover
+        switch screen {
+        case "home":
+            navigation.send(.selectTab(.home))
+        case "assistant":
+            navigation.send(.selectTab(.assistant))
+        case "call":
+            navigation.requestCall()
+        case "notes":
+            navigation.send(.selectTab(.notes))
+        case "discover":
+            navigation.send(.selectTab(.discover))
         case "stock":
-            router.tab = .home
-            router.pendingStockOpen = true
+            navigation.send(.selectTab(.home))
+            navigation.send(.present(.stock(code: nil)))
         default:
             return json(["error": "screen 只能是 home / assistant / call / notes / discover / stock"])
         }
 
-        return json(["opened": router.tab.rawValue])
+        return json(["opened": screen])
     }
 
     // MARK: - 描述与编码

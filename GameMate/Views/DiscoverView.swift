@@ -15,7 +15,7 @@ enum DiscoverSource: String, CaseIterable, Identifiable {
 struct DiscoverView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var router = AppRouter.shared
+    @State private var navigation = AppNavigationModel.shared
 
     @State private var source: DiscoverSource = DiscoverView.initialSource
 
@@ -32,13 +32,11 @@ struct DiscoverView: View {
     private enum SheetTarget: Identifiable {
         case reading(ReadingLink)
         case app(AppRankItem)
-        case settings
 
         var id: String {
             switch self {
             case .reading(let link): return "read-" + link.id
             case .app(let item): return "app-" + item.id
-            case .settings: return "settings"
             }
         }
     }
@@ -95,8 +93,8 @@ struct DiscoverView: View {
             .dismissKeyboardOnTap()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
-            .onChange(of: router.tabReselect) { _, _ in
-                guard router.tab == .discover else { return }
+            .onChange(of: navigation.reselectCount) { _, _ in
+                guard navigation.selectedTab == .discover else { return }
                 GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                     proxy.scrollTo("tabTop", anchor: .top)
                 }
@@ -118,8 +116,6 @@ struct DiscoverView: View {
                         .ignoresSafeArea()
                 case .app(let item):
                     AppDetailView(item: item, region: settings.appStoreRegion)
-                case .settings:
-                    SettingsView()
                 }
             }
             }
@@ -142,7 +138,7 @@ struct DiscoverView: View {
     private var header: some View {
         PageHeader(title: "发现", subtitle: "资讯、榜单和热搜") {
             HeaderIconButton(systemName: "gearshape.fill") {
-                sheet = .settings
+                navigation.send(.present(.settings))
             }
             .accessibilityLabel("设置")
         }

@@ -11,7 +11,7 @@ struct AssistantView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var bridge = CommandBridge.shared
-    @State private var router = AppRouter.shared
+    @State private var navigation = AppNavigationModel.shared
     @State private var input = ""
     @State private var sendTask: Task<Void, Never>?
     @State private var inputFocused = false
@@ -36,7 +36,6 @@ struct AssistantView: View {
         let text: String
     }
     private enum AssistantSheet: Identifiable {
-        case settings
         case text(SelectedText)
         case voice
         case background
@@ -46,7 +45,6 @@ struct AssistantView: View {
 
         var id: String {
             switch self {
-            case .settings: return "settings"
             case .text(let value): return "text-\(value.id)"
             case .voice: return "voice"
             case .background: return "background"
@@ -83,7 +81,8 @@ struct AssistantView: View {
 
     /// 快捷指令带来的问题：有 Key 直接问，没 Key 先放进输入框，别把用户的话弄丢
     private func consumePendingQuestion() {
-        guard let command = bridge.pending else { return }
+        guard navigation.selectedTab == .assistant,
+              let command = bridge.pending else { return }
 
         switch command {
         case .ask(let text):
@@ -101,22 +100,22 @@ struct AssistantView: View {
             }
 
         case .addTodo, .addDiary:
-            // 由 RootView 写进 store，这里不掺和
+            // 由 AppShell 写进 store，这里不掺和
             break
 
         case .startCall:
-            bridge.pending = nil
-            startCall()
+            // 由 AppShell 转成类型化路由，避免每个页面各开一次通话
+            break
         }
     }
 
     private func startCall() {
         guard hasKey || VolcanoConfig.isConfigured else {
-            sheet = .settings
+            navigation.send(.present(.settings))
             return
         }
         speaker.stop()
-        router.requestCall()
+        navigation.requestCall()
     }
 
     /// 小屏也留出气泡与右侧空白，别让长消息顶出屏幕
@@ -138,7 +137,7 @@ struct AssistantView: View {
 
             Menu {
                 Button {
-                    sheet = .settings
+                    navigation.send(.present(.settings))
                 } label: {
                     Label("设置", systemImage: "gearshape")
                 }
@@ -269,8 +268,8 @@ struct AssistantView: View {
                         isNearBottom = near
                     }
                 }
-                .onChange(of: router.tabReselect) { _, _ in
-                    guard router.tab == .assistant else { return }
+                .onChange(of: navigation.reselectCount) { _, _ in
+                    guard navigation.selectedTab == .assistant else { return }
                     GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                         proxy.scrollTo("tabTop", anchor: .top)
                     }
@@ -358,8 +357,6 @@ struct AssistantView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $sheet) { route in
                 switch route {
-                case .settings:
-                    SettingsView()
                 case .text(let selection):
                     TextSelectionSheet(text: selection.text)
                 case .voice:
@@ -404,6 +401,9 @@ struct AssistantView: View {
         .onChange(of: bridge.pending) { _, _ in
             consumePendingQuestion()
         }
+        .onChange(of: navigation.selectedTab) { _, _ in
+            consumePendingQuestion()
+        }
         .onDisappear {
             // 确认卡在离开这个页面后就看不见了，别让这一轮一直挂在那儿
             if model.pendingAction != nil {
@@ -439,7 +439,7 @@ struct AssistantView: View {
                 .foregroundStyle(Theme.secondaryText)
                 .multilineTextAlignment(.center)
             Button("去设置里填写") {
-                sheet = .settings
+                navigation.send(.present(.settings))
             }
             .font(.gmSection)
             .foregroundStyle(Theme.onAccent)

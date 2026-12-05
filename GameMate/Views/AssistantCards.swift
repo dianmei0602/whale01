@@ -114,7 +114,7 @@ struct TodoCardView: View {
     let card: TodoCard
 
     @Environment(TodoStore.self) private var todos
-    @State private var router = AppRouter.shared
+    @State private var navigation = AppNavigationModel.shared
 
     private var linked: TodoItem? {
         guard let id = card.todoID else { return nil }
@@ -155,7 +155,7 @@ struct TodoCardView: View {
 
             if linked != nil {
                 Button {
-                    router.tab = .notes
+                    navigation.send(.selectTab(.notes))
                 } label: {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
@@ -199,7 +199,7 @@ struct TodoCardView: View {
 struct DiaryCardView: View {
     let card: DiaryCard
 
-    @State private var router = AppRouter.shared
+    @State private var navigation = AppNavigationModel.shared
 
     var body: some View {
         HStack(spacing: Space.m) {
@@ -225,7 +225,7 @@ struct DiaryCardView: View {
             Spacer(minLength: 0)
 
             Button {
-                router.tab = .notes
+                navigation.send(.selectTab(.notes))
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))

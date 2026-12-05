@@ -1,0 +1,127 @@
+import Foundation
+import Observation
+import SwiftUI
+
+@MainActor
+protocol ScheduledTaskRunning: AnyObject {
+    var isRunning: Bool { get }
+
+    func run(
+        _ task: ScheduledTask,
+        settings: SettingsStore,
+        todos: TodoStore,
+        diary: DiaryStore
+    ) async -> Bool
+}
+
+extension ScheduledTaskRunner: ScheduledTaskRunning {}
+
+@MainActor
+protocol ScheduledTaskScheduling: AnyObject {
+    func resyncNotifications() async
+    func dueTasks(now: Date) -> [ScheduledTask]
+    func markRun(id: UUID, at date: Date)
+}
+
+extension ScheduledTaskStore: ScheduledTaskScheduling {}
+
+@MainActor
+@Observable
+final class AppLifecycleCoordinator {
+    private let taskRunner: any ScheduledTaskRunning
+    private let taskStore: any ScheduledTaskScheduling
+    private let now: () -> Date
+    private let syncBriefs: @MainActor (
+        SettingsStore,
+        TodoStore,
+        DiaryStore
+    ) async -> Void
+    private let deliverBrief: @MainActor (
+        AssistantViewModel,
+        SettingsStore,
+        TodoStore,
+        DiaryStore
+    ) async -> Void
+
+    init(
+        taskRunner: any ScheduledTaskRunning = ScheduledTaskRunner.shared,
+        taskStore: any ScheduledTaskScheduling = ScheduledTaskStore.shared,
+        now: @escaping () -> Date = Date.init,
+        syncBriefs: @escaping @MainActor (
+            SettingsStore,
+            TodoStore,
+            DiaryStore
+        ) async -> Void = { settings, todos, diary in
+            await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
+        },
+        deliverBrief: @escaping @MainActor (
+            AssistantViewModel,
+            SettingsStore,
+            TodoStore,
+            DiaryStore
+        ) async -> Void = { assistant, settings, todos, diary in
+            await assistant.deliverBriefIfDue(todos: todos, diary: diary, settings: settings)
+        }
+    ) {
+        self.taskRunner = taskRunner
+        self.taskStore = taskStore
+        self.now = now
+        self.syncBriefs = syncBriefs
+        self.deliverBrief = deliverBrief
+    }
+
+    func start(
+        settings: SettingsStore,
+        todos: TodoStore,
+        diary: DiaryStore,
+        assistant: AssistantViewModel
+    ) async {
+        await syncBriefs(settings, todos, diary)
+        await taskStore.resyncNotifications()
+        await deliverBrief(assistant, settings, todos, diary)
+        await runDueTasks(settings: settings, todos: todos, diary: diary)
+    }
+
+    func sceneBecameActive(
+        settings: SettingsStore,
+        todos: TodoStore,
+        diary: DiaryStore,
+        assistant: AssistantViewModel
+    ) async {
+        await syncBriefs(settings, todos, diary)
+        await taskStore.resyncNotifications()
+        await deliverBrief(assistant, settings, todos, diary)
+        await runDueTasks(settings: settings, todos: todos, diary: diary)
+    }
+
+    func runActiveLoop(
+        scenePhase: ScenePhase,
+        settings: SettingsStore,
+        todos: TodoStore,
+        diary: DiaryStore
+    ) async {
+        guard scenePhase == .active else { return }
+        while !Task.isCancelled {
+            await runDueTasks(settings: settings, todos: todos, diary: diary)
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+        }
+    }
+
+    func runDueTasks(
+        settings: SettingsStore,
+        todos: TodoStore,
+        diary: DiaryStore
+    ) async {
+        guard !taskRunner.isRunning else { return }
+        for task in taskStore.dueTasks(now: now()) {
+            let finished = await taskRunner.run(
+                task,
+                settings: settings,
+                todos: todos,
+                diary: diary
+            )
+            guard finished else { break }
+            taskStore.markRun(id: task.id, at: now())
+        }
+    }
+}

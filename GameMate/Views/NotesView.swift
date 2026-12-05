@@ -37,14 +37,13 @@ struct NotesView: View {
     @Environment(DiaryStore.self) private var diary
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var router = AppRouter.shared
+    @State private var navigation = AppNavigationModel.shared
     @State private var mode: Mode = NotesView.initialMode
     @State private var editor: EditorTarget?
     @State private var draft = ""
     @State private var inputFocused = false
     @State private var inputHeight: CGFloat = 40
     @State private var undoItem: UndoItem?
-    @State private var showSettings = false
     @State private var todosExpanded = false
     @State private var calendarMessage: String?
 
@@ -120,8 +119,8 @@ struct NotesView: View {
             .dismissKeyboardOnTap()
             .background(AppBackground())
             .toolbar(.hidden, for: .navigationBar)
-            .onChange(of: router.tabReselect) { _, _ in
-                guard router.tab == .notes else { return }
+            .onChange(of: navigation.reselectCount) { _, _ in
+                guard navigation.selectedTab == .notes else { return }
                 GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
                     proxy.scrollTo("tabTop", anchor: .top)
                 }
@@ -149,9 +148,6 @@ struct NotesView: View {
                     GMMotion.effective(GMMotion.spring, reduceMotion: reduceMotion),
                     value: undoItem?.id
                 )
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
             }
             .alert(
                 "系统日历",
@@ -198,7 +194,7 @@ struct NotesView: View {
             detail: "\(todos.active.count) 待办 · \(diary.entries.count) 日记"
         ) {
             HeaderIconButton(systemName: "gearshape.fill") {
-                showSettings = true
+                navigation.send(.present(.settings))
             }
         }
     }
