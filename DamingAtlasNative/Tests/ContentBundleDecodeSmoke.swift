@@ -10,7 +10,14 @@ enum ContentBundleDecodeSmoke {
         precondition(bundle.people.count == 208)
         precondition(bundle.events.count == 238)
         precondition(bundle.chapters.count == 20)
-        precondition(bundle.people.allSatisfy { !$0.eventIds.isEmpty })
+        precondition(bundle.people.allSatisfy {
+            !$0.bio.isEmpty && !$0.arc.isEmpty && !$0.eventIds.isEmpty && !$0.sourceRefs.isEmpty
+        })
+        let corePeople = bundle.people.filter { $0.contentTier == "core" }
+        precondition(corePeople.count == 31)
+        precondition(corePeople.allSatisfy {
+            $0.stages.count >= 5 && !$0.memoir.isEmpty && $0.deeds.count >= 6
+        })
         precondition(bundle.memorials.count == 8)
         precondition(bundle.works.count == 15)
 
@@ -25,6 +32,7 @@ enum ContentBundleDecodeSmoke {
         let repository = ContentRepository(bundle: bundle, narrative: narrative)
         precondition(repository.episodes.count == 20)
         precondition(repository.episode(id: "ep09")?.stats.beats == 50)
+        precondition(repository.episode(id: "ep19")?.stats.beats == 107)
 
         let eventsByID = Dictionary(uniqueKeysWithValues: bundle.events.map { ($0.id, $0) })
         var seen = Set<String>()
@@ -66,6 +74,6 @@ enum ContentBundleDecodeSmoke {
         precondition(progress.progress(for: firstEpisode.id)?.beatID == firstBeat.id)
         precondition(progress.mostRecentEpisode?.episodeID == firstEpisode.id)
 
-        print("decoded \(bundle.people.count) people, \(narrative.episodes.count) episodes, \(narrative.totals.scenes) scenes, \(narrative.totals.beats) beats; progress restored")
+        print("decoded \(bundle.people.count) people (\(corePeople.count) core dossiers), \(narrative.episodes.count) episodes, \(narrative.totals.scenes) scenes, \(narrative.totals.beats) beats; progress restored")
     }
 }

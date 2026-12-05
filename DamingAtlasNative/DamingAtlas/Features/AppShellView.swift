@@ -58,10 +58,9 @@ struct AppShellView: View {
         let arguments = ProcessInfo.processInfo.arguments
         if let readerArgument = arguments.first(where: { $0.hasPrefix("--daming-reader=") }) {
             let episodeID = String(readerArgument.dropFirst("--daming-reader=".count))
-            guard let episode = content.episode(id: episodeID),
-                  let beatID = episode.scenes.first?.events.first?.beats.first?.id else { return }
+            guard let episode = content.episode(id: episodeID) else { return }
             router.selectedTab = .episodes
-            router.episodesPath = [.reader(episode.id, beatID)]
+            router.episodesPath = [.reader(episode.id, nil)]
             return
         }
         if let episodeArgument = arguments.first(where: { $0.hasPrefix("--daming-episode=") }) {
@@ -69,6 +68,13 @@ struct AppShellView: View {
             guard content.episode(id: episodeID) != nil else { return }
             router.selectedTab = .episodes
             router.episodesPath = [.episode(episodeID)]
+            return
+        }
+        if let personArgument = arguments.first(where: { $0.hasPrefix("--daming-person=") }) {
+            let personID = String(personArgument.dropFirst("--daming-person=".count))
+            guard content.peopleByID[personID] != nil else { return }
+            router.selectedTab = .people
+            router.peoplePath = [.person(personID)]
             return
         }
         if let tabArgument = arguments.first(where: { $0.hasPrefix("--daming-tab=") }) {

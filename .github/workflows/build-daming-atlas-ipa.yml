@@ -222,6 +222,15 @@ jobs:
           gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-reader=ep09
           sleep 3
           gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-reader.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-reader=ep19
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-reader-e19.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-tab=people
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-people.png
+          gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-person=zhangjuzheng
+          sleep 3
+          gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-person-dossier.png
           gtimeout 60 xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.damingatlas.app --daming-tab=atlas
           sleep 3
           gtimeout 60 xcrun simctl io "$DEVICE_UDID" screenshot artifacts/iphone16pro-atlas.png
