@@ -21,7 +21,6 @@ struct BeatReaderView: View {
     private var resumeBeatID: String? {
         initialBeatID
             ?? readingProgress.progress(for: episodeID)?.beatID
-            ?? readerBeats.first?.id
     }
 
     var body: some View {
