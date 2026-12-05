@@ -67,6 +67,7 @@ jobs:
       - name: Verify narrative data and native models
         working-directory: DamingAtlasNative
         run: |
+          mkdir -p build
           swiftc -O \
             -o build/decode-smoke \
             DamingAtlas/Models/ContentModels.swift \
