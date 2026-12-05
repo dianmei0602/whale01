@@ -139,8 +139,6 @@ final class VolcanoRealtimeService {
     /// 本地回答已经发出去，等它的第一句 TTS 开始再放声音
     private var awaitingSayHello = false
     private var sayHelloTimeout: Task<Void, Never>?
-    private var audioObservers: [NSObjectProtocol] = []
-
     var isSpeaking: Bool { phase == .speaking }
     var isActive: Bool {
         switch phase {
@@ -230,7 +228,6 @@ final class VolcanoRealtimeService {
         }
 
         reset()
-        startAudioObservers()
         phase = .connecting
         UIApplication.shared.isIdleTimerDisabled = true
 
@@ -326,7 +323,6 @@ final class VolcanoRealtimeService {
 
     func stop() {
         UIApplication.shared.isIdleTimerDisabled = false
-        stopAudioObservers()
         commandTask?.cancel()
         commandTask = nil
         commandMode = false
@@ -356,80 +352,36 @@ final class VolcanoRealtimeService {
 
     // MARK: - 系统音频中断与路由
 
-    private func startAudioObservers() {
-        guard audioObservers.isEmpty else { return }
-        let center = NotificationCenter.default
-        audioObservers.append(center.addObserver(
-            forName: AVAudioSession.interruptionNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            Task { @MainActor in self?.handleInterruption(note) }
-        })
-        audioObservers.append(center.addObserver(
-            forName: AVAudioSession.routeChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            Task { @MainActor in self?.handleRouteChange(note) }
-        })
-    }
-
-    private func stopAudioObservers() {
-        let center = NotificationCenter.default
-        for token in audioObservers {
-            center.removeObserver(token)
-        }
-        audioObservers.removeAll()
-    }
-
-    private func handleInterruption(_ note: Notification) {
-        guard let info = note.userInfo,
-              let raw = info[AVAudioSessionInterruptionTypeKey] as? UInt,
-              let type = AVAudioSession.InterruptionType(rawValue: raw) else {
-            return
-        }
-
-        switch type {
+    func handleInterruption(_ event: AudioInterruption) {
+        switch event {
         case .began:
             audio.stopPlayback()
             audio.suspendCapture()
             if phase == .speaking || phase == .thinking {
                 phase = .listening
             }
-        case .ended:
-            let optionsRaw = info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-            let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
-            guard options.contains(.shouldResume), isActive else { return }
+        case .ended(let shouldResume):
+            guard shouldResume, isActive else { return }
             Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 guard let self, self.isActive else { return }
                 try? self.audio.prepare()
                 await self.startCaptureWithRetry()
             }
-        @unknown default:
-            break
         }
     }
 
-    private func handleRouteChange(_ note: Notification) {
-        guard isActive,
-              let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-              let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else {
-            return
-        }
-
-        switch reason {
+    func handleRouteChange(_ event: AudioRouteChange) {
+        guard isActive else { return }
+        switch event {
         case .oldDeviceUnavailable:
-            // 蓝牙或耳机断开：切回扬声器，重新拿一次输入格式
-            try? AVAudioSession.sharedInstance().overrideOutputAudioPort(.speaker)
             audio.stopPlayback()
             audio.suspendCapture()
             restartCaptureSoon()
         case .newDeviceAvailable:
             audio.suspendCapture()
             restartCaptureSoon()
-        default:
+        case .other:
             break
         }
     }
@@ -869,7 +821,6 @@ final class VolcanoRealtimeService {
 
     private func fail(_ message: String) {
         UIApplication.shared.isIdleTimerDisabled = false
-        stopAudioObservers()
         commandTask?.cancel()
         commandTask = nil
         commandMode = false
@@ -920,16 +871,6 @@ private final class VolcanoAudioIO {
     func prepare() throws {
         guard !prepared else { return }
         pcmPlayer.onIdle = { [weak self] in self?.onPlaybackIdle?() }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(
-            .playAndRecord,
-            mode: .default,
-            options: [.defaultToSpeaker, .allowBluetooth]
-        )
-        try session.setActive(true)
-        if session.currentRoute.outputs.contains(where: { $0.portType == .builtInReceiver }) {
-            try? session.overrideOutputAudioPort(.speaker)
-        }
         prepared = true
     }
 
@@ -939,11 +880,7 @@ private final class VolcanoAudioIO {
         var inputFormat = input.inputFormat(forBus: 0)
 
         if inputFormat.sampleRate <= 0 || inputFormat.channelCount == 0 {
-            // 不要用猜的格式去 installTap：格式和硬件不一致会抛 ObjC 异常。
-            // 先重新激活一次会话再查，仍无效就交给上层延迟重试/报错。
-            let session = AVAudioSession.sharedInstance()
-            try? session.setActive(false)
-            try? session.setActive(true)
+            AudioSessionCoordinator.shared.reactivateVoice()
             inputFormat = input.inputFormat(forBus: 0)
         }
 
@@ -1008,7 +945,6 @@ private final class VolcanoAudioIO {
         if engine.isRunning {
             engine.stop()
         }
-        // 中断结束后需要重新 setCategory / setActive，prepare() 会重新走一遍
         prepared = false
     }
 
@@ -1016,7 +952,6 @@ private final class VolcanoAudioIO {
         suspendCapture()
         pcmPlayer.stop()
         prepared = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }
 

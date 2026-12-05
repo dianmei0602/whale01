@@ -27,17 +27,9 @@ struct LegacyVoiceCallView: View {
     @Environment(TodoStore.self) private var todos
     @Environment(DiaryStore.self) private var diary
 
-    @State private var recognizer = SpeechRecognizer()
+    @State private var session = VoiceSessionCoordinator()
     @State private var speaker = SpeechSpeaker()
-    @State private var phase: Phase = .listening
-    @State private var lastUser = ""
-    @State private var lastReply = ""
-    @State private var loop: Task<Void, Never>?
     @State private var showCaptions = true
-
-    private enum Phase: Equatable {
-        case listening, thinking, speaking, ended
-    }
 
     private var palette: VoicePalette { VoicePalette(colorScheme) }
 
@@ -77,50 +69,32 @@ struct LegacyVoiceCallView: View {
             .padding(.top, 3)
         }
         .task {
-            // 通话期间别让屏幕自己睡过去，否则麦克风会被系统收走
-            UIApplication.shared.isIdleTimerDisabled = true
-            // 通话里停顿 1.4 秒就收尾，比文字语音输入的 2.5 秒更跟手
-            recognizer.silenceInterval = 1.4
-            await startListening()
-        }
-        .onChange(of: speaker.isSpeaking) { _, speaking in
-            if speaking, phase == .thinking {
-                phase = .speaking
-            }
-        }
-        .onChange(of: recognizer.isRecording) { _, recording in
-            guard !recording, phase == .listening else { return }
-            let text = recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty {
-                if recognizer.errorMessage == nil {
-                    Task {
-                        try? await Task.sleep(nanoseconds: 500_000_000)
-                        if phase == .listening { await startListening() }
-                    }
-                }
-            } else {
-                lastUser = text
-                send(text)
-            }
+            guard session.state == .idle else { return }
+            let transport = LegacyVoiceTransport(
+                recognizer: SpeechRecognizer(),
+                speaker: speaker,
+                model: model,
+                settings: settings,
+                todos: todos,
+                diary: diary
+            )
+            await session.start(using: transport)
         }
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
-            loop?.cancel()
-            speaker.stop()
-            recognizer.stop()
+            Task { await session.hangUp() }
         }
     }
 
     // MARK: - 光球
 
     private var orb: some View {
-        VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
+        VoiceOrb(level: session.level, isActive: isListening)
             .frame(width: 190, height: 190)
-        .contentShape(Circle())
-        .onTapGesture(perform: tapOrb)
-        .accessibilityElement()
-        .accessibilityLabel(orbLabel)
-        .accessibilityAddTraits(.isButton)
+            .contentShape(Circle())
+            .onTapGesture(perform: tapOrb)
+            .accessibilityElement()
+            .accessibilityLabel(orbLabel)
+            .accessibilityAddTraits(.isButton)
     }
 
     // MARK: - 状态与字幕
@@ -128,7 +102,7 @@ struct LegacyVoiceCallView: View {
     private var statusView: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                if phase == .listening, recognizer.errorMessage == nil {
+                if isListening, failure == nil {
                     Circle()
                         .fill(GlassSoft.accent2)
                         .frame(width: 6, height: 6)
@@ -137,11 +111,11 @@ struct LegacyVoiceCallView: View {
 
                 Text(statusLine)
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(recognizer.errorMessage == nil ? palette.secondary : .orange)
+                    .foregroundStyle(failure == nil ? palette.secondary : .orange)
                     .multilineTextAlignment(.center)
             }
 
-            if recognizer.errorMessage != nil {
+            if failure != nil {
                 Button("去系统设置开启麦克风") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
@@ -157,8 +131,8 @@ struct LegacyVoiceCallView: View {
     private var captions: some View {
         if showCaptions {
             VStack(spacing: 9) {
-                if !lastUser.isEmpty {
-                    Text("你：\(lastUser)")
+                if !session.transcript.isEmpty {
+                    Text("你：\(session.transcript)")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.secondary)
                         .multilineTextAlignment(.center)
@@ -214,8 +188,8 @@ struct LegacyVoiceCallView: View {
     private var controls: some View {
         HStack(alignment: .top, spacing: 30) {
             VoiceCircleControl(
-                icon: phase == .listening ? "waveform" : "waveform.slash",
-                title: phase == .listening ? "说完了" : "打断"
+                icon: isListening ? "waveform" : "waveform.slash",
+                title: isListening ? "说完了" : "打断"
             ) {
                 tapOrb()
             }
@@ -244,25 +218,38 @@ struct LegacyVoiceCallView: View {
 
     // MARK: - 文案
 
-    private var statusLine: String {
-        if let error = recognizer.errorMessage, phase == .listening {
-            return error
+    private var isListening: Bool { session.state == .listening }
+
+    private var failure: VoiceFailure? {
+        if case .failed(let failure) = session.state {
+            return failure
         }
-        switch phase {
+        return nil
+    }
+
+    private var statusLine: String {
+        if let failure {
+            return failure.message
+        }
+        switch session.state {
+        case .idle: return "准备中…"
+        case .connecting: return "连接中…"
         case .listening: return "正在聆听"
         case .thinking: return "鲸鱼在想…"
         case .speaking: return "鲸鱼正在说"
+        case .reconnecting: return "正在重新连接…"
         case .ended: return "通话结束"
+        case .failed: return ""
         }
     }
 
     private var displayedReply: String {
         let streaming = model.streamingText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return streaming.isEmpty ? lastReply : streaming
+        return streaming.isEmpty ? session.reply : streaming
     }
 
     private var orbLabel: String {
-        switch phase {
+        switch session.state {
         case .listening: return "正在听，点一下把这句话发出去"
         case .speaking: return "它在说话，点一下打断"
         default: return "等待中"
@@ -272,66 +259,20 @@ struct LegacyVoiceCallView: View {
     // MARK: - 逻辑
 
     private func tapOrb() {
-        switch phase {
+        switch session.state {
         case .listening:
-            recognizer.stop()
-        case .speaking:
-            loop?.cancel()
-            speaker.stop()
-            Task { await startListening() }
-        case .thinking:
-            loop?.cancel()
-            speaker.stop()
-            Task { await startListening() }
-        case .ended:
+            session.finishListening()
+        case .thinking, .speaking:
+            session.interrupt()
+        default:
             break
         }
     }
 
-    private func startListening() async {
-        guard phase != .ended else { return }
-        phase = .listening
-        await recognizer.start()
-    }
-
-    private func send(_ text: String) {
-        phase = .thinking
-        loop?.cancel()
-        loop = Task { @MainActor in
-            let reply = await model.send(
-                text,
-                settings: settings,
-                todos: todos,
-                diary: diary,
-                speakReply: true,
-                speaker: speaker,
-                voiceCall: true,
-                autoConfirmWrites: true
-            )
-            guard !Task.isCancelled else { return }
-
-            lastReply = reply ?? model.messages.last?.text ?? ""
-            phase = .speaking
-            await waitForSpeech()
-            guard !Task.isCancelled else { return }
-            await startListening()
-        }
-    }
-
-    private func waitForSpeech() async {
-        var waited: Double = 0
-        while speaker.isSpeaking && waited < 60 {
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            waited += 0.3
-        }
-    }
-
     private func hangUp() {
-        UIApplication.shared.isIdleTimerDisabled = false
-        phase = .ended
-        loop?.cancel()
-        speaker.stop()
-        recognizer.stop()
-        dismiss()
+        Task {
+            await session.hangUp()
+            dismiss()
+        }
     }
 }

@@ -81,9 +81,7 @@ final class SpeechRecognizer {
         errorMessage = nil
 
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement)
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
+            try AudioSessionCoordinator.shared.activateVoice()
             sessionActive = true
 
             beginTask()
@@ -218,7 +216,7 @@ final class SpeechRecognizer {
         // 只有真正启动过录音会话才去停它；否则会把正在播的音乐一起掐掉
         if sessionActive {
             sessionActive = false
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            AudioSessionCoordinator.shared.deactivateVoice()
         }
     }
 

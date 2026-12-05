@@ -70,7 +70,7 @@ final class AudioPlayerService {
     private let systemPlayer = MPMusicPlayerController.systemMusicPlayer
 
     init() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        AudioSession.preparePlayback()
     }
 
     // MARK: - 导入的本地文件
