@@ -451,7 +451,7 @@ private struct ReaderEnding: View {
     }
 }
 
-private enum ReaderSheet: String, Identifiable {
+private enum ReaderSheet: Identifiable {
     case person(String)
     case event(String)
     case action
