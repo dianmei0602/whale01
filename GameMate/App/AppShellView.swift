@@ -68,7 +68,8 @@ struct AppShellView: View {
                 scenePhase: scenePhase,
                 settings: settings,
                 todos: todos,
-                diary: diary
+                diary: diary,
+                assistant: assistant
             )
         }
         .onChange(of: bridge.pending) { _, _ in

@@ -86,10 +86,12 @@ final class ScheduledTaskRunner {
         _ task: ScheduledTask,
         settings: SettingsStore,
         todos: TodoStore,
-        diary: DiaryStore
+        diary: DiaryStore,
+        assistant: AssistantViewModel? = nil,
+        ignoreCooldown: Bool = false
     ) async -> Bool {
         guard !isRunning else { return false }
-        if let retryAfter, Date() < retryAfter { return false }
+        if !ignoreCooldown, let retryAfter, Date() < retryAfter { return false }
 
         guard let apiKey = AssistantViewModel.currentAPIKey else {
             let message = "还没有配置 DeepSeek Key，定时任务暂时跑不了"
@@ -112,14 +114,20 @@ final class ScheduledTaskRunner {
             let text = try await execute(task, apiKey: apiKey, settings: settings, todos: todos, diary: diary)
             lastError = nil
             retryAfter = nil
+            let createdAt = Date()
             ScheduledTaskRunStore.shared.add(ScheduledTaskRun(
                 taskID: task.id,
                 prompt: task.prompt,
-                createdAt: Date(),
+                createdAt: createdAt,
                 text: text,
                 failed: false
             ))
-            await notifyIfNeeded(text)
+            assistant?.deliverScheduledTaskResult(
+                prompt: task.prompt,
+                text: text,
+                createdAt: createdAt
+            )
+            await notifyIfNeeded(prompt: task.prompt, text: text)
             return true
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? FriendlyError.text(error)
@@ -216,11 +224,11 @@ final class ScheduledTaskRunner {
         ["role": "tool", "tool_call_id": id, "content": content]
     }
 
-    private func notifyIfNeeded(_ text: String) async {
-        // 用户正在用 App 时结果会进设置里的「最近结果」，不用再弹横幅打断
-        guard UIApplication.shared.applicationState != .active else { return }
+    private func notifyIfNeeded(prompt: String, text: String) async {
+        // 前后台都投递本地通知（前台由 NotificationPresenter 展示轻横幅），点击直达结果页
         let content = UNMutableNotificationContent()
-        content.title = "鲸鱼 · 定时任务"
+        let shortPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        content.title = shortPrompt.isEmpty ? "鲸鱼 · 定时任务" : "鲸鱼 · \(String(shortPrompt.prefix(18)))"
         content.body = String(text.prefix(90))
         content.sound = .default
         let request = UNNotificationRequest(

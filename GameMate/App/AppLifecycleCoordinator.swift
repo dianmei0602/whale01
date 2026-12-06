@@ -10,11 +10,29 @@ protocol ScheduledTaskRunning: AnyObject {
         _ task: ScheduledTask,
         settings: SettingsStore,
         todos: TodoStore,
-        diary: DiaryStore
+        diary: DiaryStore,
+        assistant: AssistantViewModel?
     ) async -> Bool
 }
 
-extension ScheduledTaskRunner: ScheduledTaskRunning {}
+extension ScheduledTaskRunner: ScheduledTaskRunning {
+    func run(
+        _ task: ScheduledTask,
+        settings: SettingsStore,
+        todos: TodoStore,
+        diary: DiaryStore,
+        assistant: AssistantViewModel?
+    ) async -> Bool {
+        await run(
+            task,
+            settings: settings,
+            todos: todos,
+            diary: diary,
+            assistant: assistant,
+            ignoreCooldown: false
+        )
+    }
+}
 
 @MainActor
 protocol ScheduledTaskScheduling: AnyObject {
@@ -118,18 +136,19 @@ final class AppLifecycleCoordinator {
         await syncBriefs(settings, todos, diary)
         await taskStore.resyncNotifications()
         await deliverBrief(assistant, settings, todos, diary)
-        await runDueTasks(settings: settings, todos: todos, diary: diary)
+        await runDueTasks(settings: settings, todos: todos, diary: diary, assistant: assistant)
     }
 
     func runActiveLoop(
         scenePhase: ScenePhase,
         settings: SettingsStore,
         todos: TodoStore,
-        diary: DiaryStore
+        diary: DiaryStore,
+        assistant: AssistantViewModel? = nil
     ) async {
         guard scenePhase == .active else { return }
         while !Task.isCancelled {
-            await runDueTasks(settings: settings, todos: todos, diary: diary)
+            await runDueTasks(settings: settings, todos: todos, diary: diary, assistant: assistant)
             try? await Task.sleep(nanoseconds: 60_000_000_000)
         }
     }
@@ -137,7 +156,8 @@ final class AppLifecycleCoordinator {
     func runDueTasks(
         settings: SettingsStore,
         todos: TodoStore,
-        diary: DiaryStore
+        diary: DiaryStore,
+        assistant: AssistantViewModel? = nil
     ) async {
         guard !taskRunner.isRunning else { return }
         for task in taskStore.dueTasks(now: now()) {
@@ -145,7 +165,8 @@ final class AppLifecycleCoordinator {
                 task,
                 settings: settings,
                 todos: todos,
-                diary: diary
+                diary: diary,
+                assistant: assistant
             )
             guard finished else { break }
             taskStore.markRun(id: task.id, at: now())

@@ -85,6 +85,25 @@ final class AppLifecycleCoordinatorTests: XCTestCase {
         XCTAssertEqual(deliverCount, 2)
     }
 
+    func testDeliverScheduledTaskResultAppendsFormattedMessageToAssistant() {
+        let assistant = AssistantViewModel()
+        assistant.startNewConversation()
+        let before = assistant.messages.count
+
+        assistant.deliverScheduledTaskResult(
+            prompt: "推送 GitHub Trending",
+            text: "1. Infisical\n2. omlx"
+        )
+
+        XCTAssertEqual(assistant.messages.count, before + 1)
+        let last = assistant.messages.last
+        XCTAssertEqual(last?.role, .assistant)
+        XCTAssertEqual(last?.text, "【定时任务】推送 GitHub Trending\n\n1. Infisical\n2. omlx")
+
+        assistant.deliverScheduledTaskResult(prompt: "空内容", text: "   ")
+        XCTAssertEqual(assistant.messages.count, before + 1)
+    }
+
     private func makeStores() -> (
         settings: SettingsStore,
         todos: TodoStore,
@@ -118,7 +137,8 @@ private final class FakeScheduledTaskRunner: ScheduledTaskRunning {
         _ task: ScheduledTask,
         settings: SettingsStore,
         todos: TodoStore,
-        diary: DiaryStore
+        diary: DiaryStore,
+        assistant: AssistantViewModel?
     ) async -> Bool {
         attemptedTaskIDs.append(task.id)
         return results.isEmpty ? false : results.removeFirst()

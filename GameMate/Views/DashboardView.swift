@@ -22,6 +22,8 @@ struct DashboardView: View {
     @State private var weather = WeatherViewModel()
     @State private var watchQuotes: [StockQuote] = []
     @State private var scheduled = ScheduledTaskStore.shared
+    @State private var taskRuns = ScheduledTaskRunStore.shared
+    @State private var selectedTaskRun: ScheduledTaskRun?
     @State private var watchTrends: [String: [Double]] = [:]
     @State private var quoteError: String?
     @State private var lastWeatherRefreshAt: Date?
@@ -70,6 +72,9 @@ struct DashboardView: View {
                 }
             }
             }
+        }
+        .sheet(item: $selectedTaskRun) { run in
+            ScheduledTaskRunDetailView(run: run)
         }
         .task {
             await refreshAll()
@@ -156,15 +161,76 @@ struct DashboardView: View {
     @ViewBuilder
     private var proactiveCard: some View {
         let items = ProactiveMessages.items(settings: settings, tasks: scheduled.tasks)
-        if !items.isEmpty {
+        let latestRun = taskRuns.runs.first
+        if !items.isEmpty || latestRun != nil {
             let visible = Array(items.prefix(3))
+            let noteText: String = {
+                if taskRuns.unreadCount > 0 {
+                    return "\(taskRuns.unreadCount) 条新结果"
+                }
+                if let first = items.first {
+                    return "\(items.count) 条 · 最近 \(ProactiveMessages.timeText(first.nextRun))"
+                }
+                return "最近有执行记录"
+            }()
             SectionBox(
                 "主动消息",
-                note: "\(items.count) 条 · 最近 \(ProactiveMessages.timeText(items[0].nextRun))",
+                note: noteText,
                 actionTitle: "管理",
                 action: { navigation.send(.present(.proactive)) }
             ) {
                 VStack(spacing: 0) {
+                    if let latestRun {
+                        Button {
+                            taskRuns.markAllRead()
+                            selectedTaskRun = latestRun
+                        } label: {
+                            HStack(alignment: .top, spacing: Space.s) {
+                                Image(systemName: latestRun.failed ? "exclamationmark.triangle.fill" : "sparkles")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(latestRun.failed ? Theme.warning : Theme.accent)
+                                    .frame(width: 30, height: 30)
+                                    .background(Circle().fill((latestRun.failed ? Theme.warning : Theme.accent).opacity(0.12)))
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 6) {
+                                        Text(latestRun.prompt)
+                                            .font(.gmBody.weight(.semibold))
+                                            .foregroundStyle(Theme.textPrimary)
+                                            .lineLimit(1)
+                                        if taskRuns.unreadCount > 0 {
+                                            Text("新")
+                                                .font(.system(size: 10, weight: .bold))
+                                                .foregroundStyle(.white)
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 1)
+                                                .background(Capsule().fill(Theme.accent))
+                                        }
+                                    }
+                                    Text(latestRun.text)
+                                        .font(.caption)
+                                        .foregroundStyle(latestRun.failed ? Theme.warning : Theme.secondaryText)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                }
+
+                                Spacer(minLength: Space.xs)
+
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(Theme.tertiaryText)
+                                    .padding(.top, 4)
+                            }
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        if !visible.isEmpty {
+                            Divider().overlay(Theme.stroke)
+                        }
+                    }
+
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
                         HStack(spacing: Space.s) {
                             Image(systemName: item.kind.icon)

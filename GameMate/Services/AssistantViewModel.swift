@@ -320,6 +320,18 @@ final class AssistantViewModel {
         saveChat()
     }
 
+    /// 将自定义定时任务的执行结果投递到当前「鲸鱼」对话里，并同步进上下文以便用户直接追问
+    func deliverScheduledTaskResult(prompt: String, text: String, createdAt: Date = Date()) {
+        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedText.isEmpty else { return }
+        let title = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let header = title.isEmpty ? "【定时任务】" : "【定时任务】\(title)"
+        let combined = "\(header)\n\n\(trimmedText)"
+        messages.append(ChatMessage(role: .assistant, parts: [.text(combined)], date: createdAt))
+        history.append(["role": "assistant", "content": combined])
+        saveChat()
+    }
+
     /// 写操作卡上的「允许 / 取消」
     func confirmPendingAction(_ approved: Bool) {
         guard let continuation = confirmationContinuation else { return }
