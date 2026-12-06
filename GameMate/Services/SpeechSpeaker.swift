@@ -1,153 +1,94 @@
 import Foundation
-import AVFoundation
 import Observation
 
-/// 文本消息与文章朗读统一走系统本地朗读；实时语音通话由火山实时语音负责。
-/// 长回答按句合成、边合成边播，第一句不用等整段。
+/// 全部文本朗读统一走火山实时语音的 TTS，不再使用系统合成器或讯飞。
+/// 长文本按句切分，上一段播完后再让同一个火山会话念下一段。
 @MainActor
 @Observable
-final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
-    private let synthesizer = AVSpeechSynthesizer()
-    private var player: AVAudioPlayer?
-    private var synthesis: Task<Void, Never>?
-    private var pendingText = ""
-    private var playbackContinuation: CheckedContinuation<Bool, Never>?
-
-    private var streamTask: Task<Void, Never>?
-    private var streamQueue: [String] = []
+final class SpeechSpeaker {
+    private let engine = VolcanoRealtimeService()
+    private var sequenceTask: Task<Void, Never>?
+    private var watchdog: Task<Void, Never>?
+    private var chunks: [String] = []
     private var streamBuffer = ""
     private var streamOpen = false
-    private var streamUsesSystem = false
-    private var streamToken = 0
 
     private(set) var isSpeaking = false
-    /// 已请求朗读、但第一段音频还没开始
+    /// 已请求朗读、但火山第一段 TTS 还没开始
     private(set) var isPreparing = false
     private(set) var isPaused = false
     /// 当前在读的原文，用来判断长按的是不是同一条
     private(set) var currentText = ""
 
-    override init() {
-        super.init()
-        synthesizer.delegate = self
+    init() {
+        engine.onReadAloudStarted = { [weak self] in
+            self?.handleChunkStarted()
+        }
+        engine.onReadAloudFinished = { [weak self] in
+            self?.handleChunkFinished()
+        }
     }
 
     func speak(_ text: String) {
-        guard !text.isEmpty else { return }
+        let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return }
+
         stop()
         AudioSession.activatePlayback()
-        pendingText = text
-        currentText = text
+        currentText = normalized
+        chunks = Self.splitForSpeech(normalized)
+        isPreparing = true
 
-        speakWithSystem(text)
+        sequenceTask = Task { [weak self] in
+            guard let self else { return }
+            guard await self.prepareEngine() else {
+                self.finishWithFailure()
+                return
+            }
+            self.playNextChunk()
+        }
     }
 
-    // MARK: - 通话模式：边生成边按句朗读
+    // MARK: - 流式文本
 
-    /// 开始接收流式文本，第一句完整后就开始合成，不用等整段回答
     func beginStream() {
         stop()
         AudioSession.activatePlayback()
-        streamToken += 1
-        streamQueue.removeAll()
-        streamBuffer = ""
         streamOpen = true
+        streamBuffer = ""
         currentText = ""
-        isSpeaking = false
-
-        streamUsesSystem = true
     }
 
     func feedStream(_ chunk: String) {
-        guard streamOpen else { return }
-        if !chunk.isEmpty { isSpeaking = true }
+        guard streamOpen, !chunk.isEmpty else { return }
         currentText += chunk
         streamBuffer += chunk
-        guard !streamUsesSystem else { return }
-        drainCompleteSentences()
+        isSpeaking = true
     }
 
     func endStream() {
         guard streamOpen else { return }
         streamOpen = false
-
-        if streamUsesSystem {
-            let text = streamBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
-            streamBuffer = ""
-            streamUsesSystem = false
-            if text.isEmpty {
-                isSpeaking = false
-            } else {
-                speakWithSystem(text)
-            }
-            return
-        }
-
-        drainCompleteSentences(force: true)
-        if streamQueue.isEmpty && streamTask == nil {
+        let text = streamBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
+        streamBuffer = ""
+        if text.isEmpty {
             isSpeaking = false
+        } else {
+            speak(text)
         }
     }
 
-    private func drainCompleteSentences(force: Bool = false) {
-        while let index = streamBuffer.firstIndex(where: { "。！？!?；\n".contains($0) }) {
-            let end = streamBuffer.index(after: index)
-            let sentence = String(streamBuffer[..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
-            streamBuffer.removeSubrange(..<end)
-            if !sentence.isEmpty { streamQueue.append(sentence) }
-        }
-
-        if force {
-            let tail = streamBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
-            streamBuffer = ""
-            if !tail.isEmpty { streamQueue.append(tail) }
-        }
-    }
-
-    private func playAndWait(_ data: Data) async -> Bool {
-        while isPaused {
-            if Task.isCancelled { return false }
-            try? await Task.sleep(nanoseconds: 150_000_000)
-        }
-
-        do {
-            let player = try AVAudioPlayer(data: data)
-            player.delegate = self
-            self.player = player
-            guard player.play() else { return false }
-
-            return await withCheckedContinuation { continuation in
-                playbackContinuation = continuation
-            }
-        } catch {
-            return false
-        }
-    }
-
-    private func speakWithSystem(_ text: String) {
-        isSpeaking = true
-        isPreparing = false
-        isPaused = false
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "zh-CN")
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
-        synthesizer.speak(utterance)
-    }
+    // MARK: - 播放控制
 
     func stop() {
-        synthesis?.cancel()
-        synthesis = nil
-        streamTask?.cancel()
-        streamTask = nil
-        streamToken += 1
-        streamQueue.removeAll()
+        sequenceTask?.cancel()
+        sequenceTask = nil
+        watchdog?.cancel()
+        watchdog = nil
+        chunks.removeAll()
         streamBuffer = ""
         streamOpen = false
-        streamUsesSystem = false
-        player?.stop()
-        player = nil
-        synthesizer.stopSpeaking(at: .immediate)
-        resumePlayback(finished: false)
+        engine.stop()
         isSpeaking = false
         isPreparing = false
         isPaused = false
@@ -157,40 +98,117 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
     func pause() {
         guard isSpeaking, !isPaused else { return }
         isPaused = true
-        player?.pause()
-        synthesizer.pauseSpeaking(at: .immediate)
+        engine.pauseReadAloud()
     }
 
     func resume() {
         guard isPaused else { return }
         isPaused = false
-        if let player {
-            player.play()
-        } else if synthesizer.isPaused {
-            synthesizer.continueSpeaking()
+        engine.resumeReadAloud()
+    }
+
+    // MARK: - 火山会话
+
+    private func prepareEngine() async -> Bool {
+        switch engine.phase {
+        case .listening:
+            return true
+        case .failed:
+            return false
+        default:
+            break
+        }
+
+        await engine.start(mode: .readAloud)
+
+        for _ in 0..<150 {
+            if Task.isCancelled { return false }
+            switch engine.phase {
+            case .listening:
+                return true
+            case .failed:
+                return false
+            default:
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+        }
+        return false
+    }
+
+    private func playNextChunk() {
+        guard !chunks.isEmpty else {
+            finishSequence()
+            return
+        }
+
+        let chunk = chunks.removeFirst()
+        isPreparing = true
+        isSpeaking = false
+        engine.say(chunk)
+        startWatchdog(for: chunk)
+    }
+
+    private func handleChunkStarted() {
+        guard !currentText.isEmpty else { return }
+        isPreparing = false
+        isSpeaking = true
+    }
+
+    private func handleChunkFinished() {
+        watchdog?.cancel()
+        watchdog = nil
+        isSpeaking = false
+        isPreparing = false
+
+        if chunks.isEmpty {
+            finishSequence()
+        } else {
+            playNextChunk()
         }
     }
 
-    private func resumePlayback(finished: Bool) {
-        guard let continuation = playbackContinuation else { return }
-        playbackContinuation = nil
-        continuation.resume(returning: finished)
-    }
-
-    // MARK: - 播完收尾
-
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor in
-            self.player = nil
-            self.resumePlayback(finished: flag)
+    private func startWatchdog(for chunk: String) {
+        watchdog?.cancel()
+        let timeout = min(90, max(20, Double(chunk.count) * 0.45))
+        watchdog = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+            guard let self, !Task.isCancelled, !self.isPaused else { return }
+            self.finishWithFailure()
         }
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor in self.isSpeaking = false }
+    private func finishSequence() {
+        watchdog?.cancel()
+        watchdog = nil
+        sequenceTask?.cancel()
+        sequenceTask = nil
+        chunks.removeAll()
+        engine.stop()
+        isSpeaking = false
+        isPreparing = false
+        isPaused = false
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        Task { @MainActor in self.isSpeaking = false }
+    private func finishWithFailure() {
+        finishSequence()
+    }
+
+    private static func splitForSpeech(_ text: String) -> [String] {
+        let punctuation = Set("。！？!?；;\n")
+        var result: [String] = []
+        var current = ""
+
+        for character in text {
+            current.append(character)
+            if current.count >= 180 || punctuation.contains(character) {
+                let piece = current.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !piece.isEmpty { result.append(piece) }
+                current = ""
+            }
+        }
+
+        let tail = current.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tail.isEmpty { result.append(tail) }
+        return result
     }
 }

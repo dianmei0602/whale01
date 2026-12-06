@@ -350,10 +350,8 @@ struct AssistantView: View {
                 case .text(let selection):
                     TextSelectionSheet(text: selection.text)
                 case .voice:
-                    VoiceInputSheet(hint: "说完填进输入框，确认后再发送") { text in
-                        input = text
-                        inputFocused = false
-                        hideKeyboard()
+                    VoiceInputSheet(hint: "说完直接发送给鲸鱼") { text in
+                        send(text)
                     }
                 case .background:
                     ChatBackgroundSheet()

@@ -53,14 +53,10 @@ jobs:
             "$PREVIOUS_IPA_URL" \
             --output .ci/previous/GameMate.ipa
           unzip -q .ci/previous/GameMate.ipa \
-            'Payload/GameMate.app/IFlytekConfig.plist' \
             'Payload/GameMate.app/VolcanoConfig.plist' \
             -d .ci/previous/unpacked
-          cp .ci/previous/unpacked/Payload/GameMate.app/IFlytekConfig.plist \
-            GameMate/Resources/IFlytekConfig.plist
           cp .ci/previous/unpacked/Payload/GameMate.app/VolcanoConfig.plist \
             GameMate/Resources/VolcanoConfig.plist
-          plutil -lint GameMate/Resources/IFlytekConfig.plist
           plutil -lint GameMate/Resources/VolcanoConfig.plist
 
       - name: Build Release

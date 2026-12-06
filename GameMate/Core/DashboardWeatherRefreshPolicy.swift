@@ -7,7 +7,8 @@ enum DashboardWeatherRefreshAction: Equatable {
 }
 
 enum DashboardWeatherRefreshPolicy {
-    static let defaultCooldown: TimeInterval = 180
+    /// 天气不需要每次冷启动都重新定位，保留 15 分钟缓存窗口。
+    static let defaultCooldown: TimeInterval = 15 * 60
 
     static func action(
         isAppActive: Bool,

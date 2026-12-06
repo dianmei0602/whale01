@@ -76,6 +76,7 @@ final class VolcanoRealtimeService {
     enum Mode: Equatable {
         case dialogue
         case dictation
+        case readAloud
     }
 
     enum Phase: Equatable {
@@ -124,6 +125,9 @@ final class VolcanoRealtimeService {
 
     /// 语音里下的指令交给本地工具链处理，返回要念给用户的回答
     var onVoiceQuery: (@MainActor (String, VoiceContext) async -> String?)?
+    /// 全局朗读使用：火山这一句 TTS 已经开始播放/已经播完
+    var onReadAloudStarted: (@MainActor () -> Void)?
+    var onReadAloudFinished: (@MainActor () -> Void)?
 
     private let audio = VolcanoAudioIO()
     private var socket: URLSessionWebSocketTask?
@@ -240,9 +244,11 @@ final class VolcanoRealtimeService {
         phase = .connecting
         UIApplication.shared.isIdleTimerDisabled = true
 
-        guard await requestMicrophone() else {
-            fail("没有麦克风权限，请到系统设置里开启")
-            return
+        if mode != .readAloud {
+            guard await requestMicrophone() else {
+                fail("没有麦克风权限，请到系统设置里开启")
+                return
+            }
         }
 
         do {
@@ -494,8 +500,10 @@ final class VolcanoRealtimeService {
             connectTimeout?.cancel()
             connectTimeout = nil
             phase = .listening
-            Task { [weak self] in
-                await self?.startCaptureWithRetry()
+            if mode != .readAloud {
+                Task { [weak self] in
+                    await self?.startCaptureWithRetry()
+                }
             }
 
         case 450: // 用户开口，先停掉本地播报
@@ -569,6 +577,7 @@ final class VolcanoRealtimeService {
                 commandMode = false
                 suppressAudio = false
                 sentenceAudio.removeAll()
+                onReadAloudStarted?()
             }
             guard !commandMode else { return }
             suppressAudio = false
@@ -666,6 +675,14 @@ final class VolcanoRealtimeService {
         speak(text)
     }
 
+    func pauseReadAloud() {
+        audio.pausePlayback()
+    }
+
+    func resumeReadAloud() {
+        audio.resumePlayback()
+    }
+
     /// 用火山自己的 TTS 念本地生成的回答
     private func speak(_ text: String) {
         guard sessionStarted, !text.isEmpty else { return }
@@ -759,6 +776,9 @@ final class VolcanoRealtimeService {
             guard let self, !Task.isCancelled, !self.audio.isPlaying else { return }
             if case .speaking = self.phase {
                 self.phase = .listening
+            }
+            if self.mode == .readAloud {
+                self.onReadAloudFinished?()
             }
         }
     }

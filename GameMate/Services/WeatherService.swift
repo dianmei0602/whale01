@@ -220,6 +220,29 @@ final class WeatherViewModel {
     var lastUpdated: Date?
 
     private var lastPlace: Place?
+    private static let lastPlaceKey = "weather.lastPlace.v1"
+
+    init() {
+        lastPlace = Self.loadLastPlace()
+    }
+
+    /// 冷启动先把上次的坐标和缓存天气放出来，网络刷新由外层冷却策略决定。
+    func restoreCachedPlace(_ preferredPlace: Place? = nil) {
+        let target = preferredPlace?.isSet == true ? preferredPlace : lastPlace
+        guard let target, target.isSet else { return }
+
+        lastPlace = target
+        if let cached = FeedCache.load(
+            WeatherSnapshot.self,
+            key: "weather.\(target.latitude),\(target.longitude)"
+        ) {
+            snapshot = cached.value
+            placeName = target.name
+            lastUpdated = cached.savedAt
+            isLoading = false
+            errorMessage = nil
+        }
+    }
 
     func prepareForLocationLookup() {
         guard snapshot == nil else { return }
@@ -245,12 +268,14 @@ final class WeatherViewModel {
             return
         }
         lastPlace = place
+        Self.saveLastPlace(place)
         await load(latitude: place.latitude, longitude: place.longitude, placeName: place.name)
     }
 
     func load(latitude: Double, longitude: Double, placeName: String) async {
         // 记住这次的坐标，刷新按钮才会刷新当前显示的这份数据（比如定位结果）
         lastPlace = Place(name: placeName, latitude: latitude, longitude: longitude)
+        Self.saveLastPlace(lastPlace)
 
         // CI 截图用：`-mockWeather` 时不发请求，直接给一份固定数据
         if Self.usesMockData {
@@ -295,6 +320,21 @@ final class WeatherViewModel {
 
     private static var usesMockData: Bool {
         ProcessInfo.processInfo.arguments.contains("-mockWeather")
+    }
+
+    private static func saveLastPlace(_ place: Place?) {
+        guard let place, place.isSet,
+              let data = try? JSONEncoder().encode(place) else { return }
+        UserDefaults.standard.set(data, forKey: lastPlaceKey)
+    }
+
+    private static func loadLastPlace() -> Place? {
+        guard let data = UserDefaults.standard.data(forKey: lastPlaceKey),
+              let place = try? JSONDecoder().decode(Place.self, from: data),
+              place.isSet else {
+            return nil
+        }
+        return place
     }
 
     private static var mockSnapshot: WeatherSnapshot {

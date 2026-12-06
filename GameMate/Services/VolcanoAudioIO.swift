@@ -86,6 +86,14 @@ final class VolcanoAudioIO {
         pcmPlayer.stop()
     }
 
+    func pausePlayback() {
+        pcmPlayer.pause()
+    }
+
+    func resumePlayback() {
+        pcmPlayer.resume()
+    }
+
     func suspendCapture() {
         if capturing {
             engine.inputNode.removeTap(onBus: 0)
@@ -110,6 +118,7 @@ final class VolcanoAudioIO {
 private final class VolcanoPCMPlayer: NSObject, AVAudioPlayerDelegate {
     private var player: AVAudioPlayer?
     private var queue: [Data] = []
+    private var manuallyPaused = false
     var onIdle: (() -> Void)?
 
     var isPlaying: Bool { player != nil || !queue.isEmpty }
@@ -124,6 +133,17 @@ private final class VolcanoPCMPlayer: NSObject, AVAudioPlayerDelegate {
         queue.removeAll()
         player?.stop()
         player = nil
+        manuallyPaused = false
+    }
+
+    func pause() {
+        manuallyPaused = true
+        player?.pause()
+    }
+
+    func resume() {
+        manuallyPaused = false
+        player?.play()
     }
 
     private func playNextIfIdle() {
@@ -138,6 +158,9 @@ private final class VolcanoPCMPlayer: NSObject, AVAudioPlayerDelegate {
         player.volume = 1.0
         self.player = player
         player.play()
+        if manuallyPaused {
+            player.pause()
+        }
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {

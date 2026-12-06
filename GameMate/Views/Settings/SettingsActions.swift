@@ -5,12 +5,6 @@ struct AssistantKeyTestOutcome {
     let message: String
 }
 
-struct IFlytekSettingsState {
-    let appID: String
-    let voice: String
-    let isSaved: Bool
-}
-
 struct VolcanoSettingsState {
     let appID: String
     let isSaved: Bool
@@ -66,49 +60,6 @@ enum SettingsActions {
                 message: (error as? DeepSeekError)?.errorDescription ?? FriendlyError.text(error)
             )
         }
-    }
-
-    static func loadIFlytek() -> IFlytekSettingsState {
-        let saved = IFlytekCredentials.load()
-        return IFlytekSettingsState(
-            appID: KeychainStore.read("iflytek.appid") ?? saved?.appID ?? "",
-            voice: KeychainStore.read("iflytek.voice") ?? saved?.voice ?? "x4_yezi",
-            isSaved: saved != nil
-        )
-    }
-
-    static func saveIFlytek(
-        appID draftAppID: String,
-        apiKey draftAPIKey: String,
-        apiSecret draftAPISecret: String,
-        voice draftVoice: String
-    ) -> Bool {
-        let appID = draftAppID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !appID.isEmpty else { return false }
-        KeychainStore.save(appID, for: "iflytek.appid")
-
-        let apiKey = draftAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !apiKey.isEmpty {
-            KeychainStore.save(apiKey, for: "iflytek.apikey")
-        }
-
-        let apiSecret = draftAPISecret.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !apiSecret.isEmpty {
-            KeychainStore.save(apiSecret, for: "iflytek.apisecret")
-        }
-
-        let voice = draftVoice.trimmingCharacters(in: .whitespacesAndNewlines)
-        KeychainStore.save(voice.isEmpty ? "x4_yezi" : voice, for: "iflytek.voice")
-        return IFlytekCredentials.load() != nil
-    }
-
-    static func clearIFlytek() {
-        [
-            "iflytek.appid",
-            "iflytek.apikey",
-            "iflytek.apisecret",
-            "iflytek.voice"
-        ].forEach(KeychainStore.delete)
     }
 
     static func loadVolcano() -> VolcanoSettingsState {

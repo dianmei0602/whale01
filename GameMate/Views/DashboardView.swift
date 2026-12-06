@@ -78,7 +78,9 @@ struct DashboardView: View {
             ScheduledTaskRunDetailView(run: run)
         }
         .task {
-            await refreshAll()
+            weather.restoreCachedPlace(settings.useCurrentLocation ? nil : settings.place)
+            lastWeatherRefreshAt = weather.lastUpdated
+            await refreshInitial()
         }
         .onChange(of: navigation.selectedTab) { _, tab in
             guard tab == .home else { return }
@@ -529,6 +531,13 @@ struct DashboardView: View {
         _ = await quotesTask.value
     }
 
+    private func refreshInitial() async {
+        let weatherTask = Task { await refreshWeatherForVisibleSurface(force: false) }
+        let quotesTask = Task { await loadWatchQuotes() }
+        _ = await weatherTask.value
+        _ = await quotesTask.value
+    }
+
     private var weatherLocationName: String {
         if !weather.placeName.isEmpty {
             return weather.placeName
@@ -573,6 +582,9 @@ struct DashboardView: View {
 
     private func refreshWeatherForVisibleSurface(force: Bool) async {
         let now = Date()
+        if lastWeatherRefreshAt == nil {
+            lastWeatherRefreshAt = weather.lastUpdated
+        }
         let action = DashboardWeatherRefreshPolicy.action(
             isAppActive: scenePhase == .active,
             isHomeSelected: navigation.selectedTab == .home,
