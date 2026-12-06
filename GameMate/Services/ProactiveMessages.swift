@@ -27,6 +27,55 @@ struct ProactiveMessage: Identifiable {
     let kind: Kind
 }
 
+/// 预设的常用定时任务模板，一键添加后与自定义定时任务走同一套执行与展示闭环。
+struct ScheduledTaskTemplate: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let subtitle: String
+    let icon: String
+    let prompt: String
+    let hour: Int
+    let minute: Int
+    let weekdays: [Int]?
+
+    func isAdded(in tasks: [ScheduledTask]) -> Bool {
+        tasks.contains { $0.prompt == prompt }
+    }
+
+    static let presets: [ScheduledTaskTemplate] = [
+        ScheduledTaskTemplate(
+            id: "morning-brief",
+            title: "早间简报",
+            subtitle: "每天 08:30 · 天气、待办与早间热点",
+            icon: "sunrise.fill",
+            prompt: "生成今天的早间简报：结合当前天气、今天待办安排和重点新闻热点，简明扼要给出今日行动建议",
+            hour: 8,
+            minute: 30,
+            weekdays: nil
+        ),
+        ScheduledTaskTemplate(
+            id: "evening-review",
+            title: "晚间回顾",
+            subtitle: "每天 21:30 · 待办复盘与日记回顾",
+            icon: "moon.stars.fill",
+            prompt: "做一份今晚的晚间回顾：总结今天完成的待办与未完成事项，回顾近期日记状态，并给出明天优先做的 1-2 件事",
+            hour: 21,
+            minute: 30,
+            weekdays: nil
+        ),
+        ScheduledTaskTemplate(
+            id: "github-trending",
+            title: "GitHub 热门开源",
+            subtitle: "每天 09:00 · 每日热门开源速览",
+            icon: "sparkles",
+            prompt: "推送今天 GitHub Trending 上比较火的开源项目，挑 5-8 个，说清项目名、语言、星数和一句话简介",
+            hour: 9,
+            minute: 0,
+            weekdays: nil
+        )
+    ]
+}
+
 @MainActor
 enum ProactiveMessages {
     static func items(
@@ -35,28 +84,6 @@ enum ProactiveMessages {
         now: Date = Date()
     ) -> [ProactiveMessage] {
         var result: [ProactiveMessage] = []
-
-        if settings.morningBrief,
-           let next = nextRun(hour: settings.morningMinutes / 60, minute: settings.morningMinutes % 60, weekdays: nil, after: now) {
-            result.append(ProactiveMessage(
-                id: "brief-morning",
-                title: "早间简报",
-                detail: "待办与今天的安排",
-                nextRun: next,
-                kind: .brief
-            ))
-        }
-
-        if settings.eveningBrief,
-           let next = nextRun(hour: settings.eveningMinutes / 60, minute: settings.eveningMinutes % 60, weekdays: nil, after: now) {
-            result.append(ProactiveMessage(
-                id: "brief-evening",
-                title: "晚间回顾",
-                detail: "完成情况与日记提醒",
-                nextRun: next,
-                kind: .brief
-            ))
-        }
 
         for task in tasks {
             guard let next = nextRun(
@@ -68,7 +95,7 @@ enum ProactiveMessages {
             result.append(ProactiveMessage(
                 id: "task-\(task.id.uuidString)",
                 title: shortened(task.prompt),
-                detail: "自定义定时任务",
+                detail: "定时任务",
                 nextRun: next,
                 kind: .task
             ))

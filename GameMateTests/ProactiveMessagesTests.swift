@@ -46,7 +46,7 @@ final class ProactiveMessagesTests: XCTestCase {
     }
 
     func testOverlapDetectsSameWindow() {
-        var settings = SettingsStore()
+        let settings = SettingsStore()
         settings.morningBrief = true
         settings.eveningBrief = true
 
@@ -58,5 +58,37 @@ final class ProactiveMessagesTests: XCTestCase {
             ProactiveMessages.overlappingBriefs(settings: settings, tasks: tasks),
             ["早间", "晚间"]
         )
+    }
+
+    func testItemsExcludeLegacyBriefsAndIncludeScheduledTasks() {
+        let settings = SettingsStore()
+        settings.morningBrief = true
+        settings.eveningBrief = true
+
+        let task = ScheduledTask(prompt: "早间简报", hour: 8, minute: 30, weekdays: nil)
+        let items = ProactiveMessages.items(
+            settings: settings,
+            tasks: [task],
+            now: date(2026, 12, 1, 7, 0)
+        )
+
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items.first?.kind, .task)
+        XCTAssertEqual(items.first?.title, "早间简报")
+    }
+
+    func testTemplatesDetectAddedStateByPrompt() {
+        guard let morning = ScheduledTaskTemplate.presets.first(where: { $0.id == "morning-brief" }) else {
+            return XCTFail("Missing morning-brief preset")
+        }
+        XCTAssertFalse(morning.isAdded(in: []))
+
+        let task = ScheduledTask(
+            prompt: morning.prompt,
+            hour: morning.hour,
+            minute: morning.minute,
+            weekdays: morning.weekdays
+        )
+        XCTAssertTrue(morning.isAdded(in: [task]))
     }
 }

@@ -79,14 +79,6 @@ private struct SettingsProactiveSection: View {
     }
 
     private var proactiveSummary: String {
-        var parts: [String] = []
-        if settings.morningBrief { parts.append("早 \(clock(settings.morningMinutes))") }
-        if settings.eveningBrief { parts.append("晚 \(clock(settings.eveningMinutes))") }
-        if !scheduled.tasks.isEmpty { parts.append("\(scheduled.tasks.count) 个任务") }
-        return parts.isEmpty ? "未开启" : parts.joined(separator: " · ")
-    }
-
-    private func clock(_ minutes: Int) -> String {
-        String(format: "%d:%02d", minutes / 60, minutes % 60)
+        scheduled.tasks.isEmpty ? "未开启" : "\(scheduled.tasks.count) 个定时任务"
     }
 }

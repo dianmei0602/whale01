@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 早间简报、晚间回顾和自定义定时任务的统一入口。
+/// 定时任务与最近执行结果的统一入口。
 struct ProactiveCenterView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -36,16 +36,9 @@ struct ProactiveCenterContent: View {
     var body: some View {
         List {
             resultSection
-
-            editLockSection
-
-            Group {
-                briefSection
-                overlapSection
-            }
-            .disabled(!editing)
-
             taskSection
+            templateSection
+            editLockSection
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -68,64 +61,22 @@ struct ProactiveCenterContent: View {
         Section {
             Toggle(isOn: $editing) {
                 Label(
-                    editing ? "编辑模式已开启" : "设置已锁定",
+                    editing ? "编辑模式已开启" : "删除保护已开启",
                     systemImage: editing ? "lock.open.fill" : "lock.fill"
                 )
             }
             .tint(Theme.accent)
         } footer: {
             Text(editing
-                 ? "可以调整简报开关与时间、删除任务或清空结果。"
-                 : "查看结果与立即运行随时可用；开启编辑可修改时间或删除任务。")
-        }
-    }
-
-    private var briefSection: some View {
-        Section("固定简报") {
-            Toggle("早间简报", isOn: briefBinding(\.morningBrief))
-            if settings.morningBrief {
-                DatePicker("时间", selection: timeBinding(\.morningMinutes), displayedComponents: .hourAndMinute)
-            }
-
-            Toggle("晚间回顾", isOn: briefBinding(\.eveningBrief))
-            if settings.eveningBrief {
-                DatePicker("时间", selection: timeBinding(\.eveningMinutes), displayedComponents: .hourAndMinute)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var overlapSection: some View {
-        let overlaps = ProactiveMessages.overlappingBriefs(settings: settings, tasks: scheduled.tasks)
-        if !overlaps.isEmpty {
-            Section {
-                Label(
-                    "\(overlaps.joined(separator: "、"))简报和自定义任务时间重叠，可能一次收到两条。",
-                    systemImage: "exclamationmark.triangle"
-                )
-                .font(.footnote)
-                .foregroundStyle(Theme.warning)
-
-                if settings.morningBrief, overlaps.contains("早间") {
-                    Button("关闭早间简报") {
-                        settings.morningBrief = false
-                        syncBriefs()
-                    }
-                }
-                if settings.eveningBrief, overlaps.contains("晚间") {
-                    Button("关闭晚间回顾") {
-                        settings.eveningBrief = false
-                        syncBriefs()
-                    }
-                }
-            }
+                 ? "现在可以删除定时任务或清空最近结果。"
+                 : "查看结果、立即运行与添加模板随时可用；开启编辑可删除任务或清空历史。")
         }
     }
 
     private var taskSection: some View {
         Section("自定义任务") {
             if scheduled.tasks.isEmpty {
-                Text("还没有定时任务。在「鲸鱼」里说「每天早上八点推荐新闻」就能创建。")
+                Text("还没有定时任务。可以直接从下方「快捷模板」一键添加，或在「鲸鱼」里说「每天早上八点推荐新闻」。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
@@ -182,6 +133,50 @@ struct ProactiveCenterContent: View {
         }
     }
 
+    private var templateSection: some View {
+        Section("快捷模板") {
+            ForEach(ScheduledTaskTemplate.presets) { template in
+                let added = template.isAdded(in: scheduled.tasks)
+                HStack(spacing: Space.s) {
+                    Image(systemName: template.icon)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Theme.accent.opacity(0.10)))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(template.title)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Theme.textPrimary)
+                        Text(template.subtitle)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer(minLength: Space.xs)
+
+                    if added {
+                        Text("已添加")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Theme.tertiaryText)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Theme.stroke.opacity(0.45)))
+                    } else {
+                        Button("添加") {
+                            addTemplate(template)
+                        }
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .tint(Theme.accent)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
     private var resultSection: some View {
         Section("最近结果") {
             if runs.runs.isEmpty {
@@ -235,6 +230,19 @@ struct ProactiveCenterContent: View {
         }
     }
 
+    private func addTemplate(_ template: ScheduledTaskTemplate) {
+        _ = scheduled.add(
+            prompt: template.prompt,
+            hour: template.hour,
+            minute: template.minute,
+            weekdays: template.weekdays
+        )
+        Task {
+            _ = await DailyBriefs.requestAuthorizationIfNeeded()
+            await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
+        }
+    }
+
     private func runNow(_ task: ScheduledTask) {
         guard !runner.isRunning else { return }
         runningTaskID = task.id
@@ -265,44 +273,6 @@ struct ProactiveCenterContent: View {
             return schedule
         }
         return "\(schedule) · 下次 \(ProactiveMessages.timeText(next))"
-    }
-
-    private func briefBinding(_ keyPath: ReferenceWritableKeyPath<SettingsStore, Bool>) -> Binding<Bool> {
-        Binding(
-            get: { settings[keyPath: keyPath] },
-            set: { value in
-                settings[keyPath: keyPath] = value
-                Task {
-                    if value {
-                        _ = await DailyBriefs.requestAuthorizationIfNeeded()
-                    }
-                    await DailyBriefs.sync(todos: todos, diary: diary, settings: settings)
-                }
-            }
-        )
-    }
-
-    private func timeBinding(_ keyPath: ReferenceWritableKeyPath<SettingsStore, Int>) -> Binding<Date> {
-        Binding(
-            get: {
-                let minutes = settings[keyPath: keyPath]
-                return Calendar.current.date(
-                    bySettingHour: minutes / 60,
-                    minute: minutes % 60,
-                    second: 0,
-                    of: Date()
-                ) ?? Date()
-            },
-            set: { date in
-                let components = Calendar.current.dateComponents([.hour, .minute], from: date)
-                settings[keyPath: keyPath] = (components.hour ?? 8) * 60 + (components.minute ?? 0)
-                syncBriefs()
-            }
-        )
-    }
-
-    private func syncBriefs() {
-        Task { await DailyBriefs.sync(todos: todos, diary: diary, settings: settings) }
     }
 }
 
