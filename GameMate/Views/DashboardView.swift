@@ -27,8 +27,8 @@ struct DashboardView: View {
     @State private var watchTrends: [String: [Double]] = [:]
     @State private var quoteError: String?
     @State private var lastWeatherRefreshAt: Date?
-    @State private var sheet: SheetTarget?
-    @State private var passageOffset = 0 = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
+    @State private var sheet: SheetTarget? = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
+    @State private var passageOffset = 0
 
     var body: some View {
         NavigationStack {
