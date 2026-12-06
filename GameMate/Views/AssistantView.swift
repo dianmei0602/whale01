@@ -125,7 +125,7 @@ struct AssistantView: View {
                                 AssistantEmptyState(
                                     hasKey: hasKey,
                                     suggestions: hints,
-                                    onVoiceTap: startCall,
+                                    onVoiceTap: openVoiceInput,
                                     onStartCall: startCall,
                                     onSelectSuggestion: { text in send(text) }
                                 )
@@ -337,7 +337,7 @@ struct AssistantView: View {
                     onStop: stopGenerating,
                     onSubmit: submitInput,
                     onVoiceTap: startCall,
-                    onVoiceLongPress: startCall,
+                    onDictationTap: openVoiceInput,
                     onOpenCapabilities: openCapabilities,
                     onQuickPrompt: { prompt in
                         send(prompt)
@@ -350,8 +350,10 @@ struct AssistantView: View {
                 case .text(let selection):
                     TextSelectionSheet(text: selection.text)
                 case .voice:
-                    VoiceInputSheet(hint: "说出你的问题，说完自动发送") { text in
-                        send(text)
+                    VoiceInputSheet(hint: "说完填进输入框，确认后再发送") { text in
+                        input = text
+                        inputFocused = false
+                        hideKeyboard()
                     }
                 case .background:
                     ChatBackgroundSheet()
@@ -402,7 +404,12 @@ struct AssistantView: View {
         }
 
         .onChange(of: sheet?.id) { _, id in
-            if id == nil { hasKey = model.hasAPIKey }
+            if id == nil {
+                hasKey = model.hasAPIKey
+            } else {
+                inputFocused = false
+                hideKeyboard()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .assistantKeyChanged)) { _ in
             hasKey = model.hasAPIKey
@@ -467,6 +474,8 @@ struct AssistantView: View {
             navigation.send(.present(.settings))
             return
         }
+        inputFocused = false
+        hideKeyboard()
         speaker.stop()
         navigation.requestCall()
     }
@@ -506,6 +515,8 @@ struct AssistantView: View {
 
     private func openVoiceInput() {
         guard hasKey else { return }
+        inputFocused = false
+        hideKeyboard()
         speaker.stop()
         sheet = .voice
     }
@@ -585,7 +596,7 @@ struct AssistantView: View {
         }
     }
 
-    /// 回车或键盘上的发送：把输入框里的文字交出去（保留键盘焦点方便连续追问，下拉列表可交互收起）
+    /// 回车或键盘上的发送：把输入框里的文字交出去并收起键盘
     private func submitInput() {
         guard canSend else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -596,6 +607,8 @@ struct AssistantView: View {
 
     private func send(_ text: String) {
         guard !isSending else { return }
+        inputFocused = false
+        hideKeyboard()
         isSending = true
         sendTask?.cancel()
         sendTask = Task { @MainActor in

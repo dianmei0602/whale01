@@ -15,7 +15,7 @@ struct AssistantComposer: View {
     let onStop: () -> Void
     let onSubmit: () -> Void
     let onVoiceTap: () -> Void
-    let onVoiceLongPress: () -> Void
+    let onDictationTap: () -> Void
     let onOpenCapabilities: () -> Void
     var onQuickPrompt: ((String) -> Void)? = nil
 
@@ -88,11 +88,6 @@ struct AssistantComposer: View {
                             guard hasKey else { return }
                             onVoiceTap()
                         }
-                        .onLongPressGesture(minimumDuration: 0.55) {
-                            guard hasKey else { return }
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            onVoiceLongPress()
-                        }
                         .accessibilityAddTraits(.isButton)
                         .accessibilityLabel("开启火山实时语音对话")
                         .padding(.leading, 4)
@@ -119,6 +114,21 @@ struct AssistantComposer: View {
                         .frame(height: inputHeight)
                     }
                     .padding(.leading, Space.m)
+                    .padding(.trailing, 40)
+                    .overlay(alignment: .bottomTrailing) {
+                        Button(action: onDictationTap) {
+                            Image(systemName: "mic.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(hasKey ? Theme.accent : Theme.tertiaryText)
+                                .frame(width: 36, height: 36)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!hasKey)
+                        .padding(.trailing, 4)
+                        .padding(.bottom, 2)
+                        .accessibilityLabel("火山语音转文字")
+                    }
                 }
                 .background {
                     Color.clear

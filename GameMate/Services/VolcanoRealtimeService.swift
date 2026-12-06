@@ -73,6 +73,11 @@ enum VolcanoConfig {
 @MainActor
 @Observable
 final class VolcanoRealtimeService {
+    enum Mode: Equatable {
+        case dialogue
+        case dictation
+    }
+
     enum Phase: Equatable {
         case idle
         case connecting
@@ -95,9 +100,12 @@ final class VolcanoRealtimeService {
     private(set) var lastUtterance = ""
     /// 这句是否已经交给本地工具链处理过
     private(set) var lastWasCommand = false
+    /// 转写模式下，服务端已经完成这一句话的 ASR
+    private(set) var dictationFinished = false
     /// 最近几轮已完成的语音对话，供本地工具链理解「刚才」「这段」
     private(set) var recentTurns: [VoiceTurn] = []
     private var pendingTurnUser = ""
+    private var mode: Mode = .dialogue
 
     var voiceContext: VoiceContext {
         VoiceContext(
@@ -215,7 +223,8 @@ final class VolcanoRealtimeService {
         return "\(prefix)：\(FriendlyError.text(error))"
     }
 
-    func start() async {
+    func start(mode: Mode = .dialogue) async {
+        self.mode = mode
         guard VolcanoConfig.isConfigured,
               let appID = VolcanoConfig.appID,
               let token = VolcanoConfig.accessToken else {
@@ -523,6 +532,11 @@ final class VolcanoRealtimeService {
                 lastWasCommand = false
                 pendingTurnUser = text
             }
+            if mode == .dictation {
+                dictationFinished = !text.isEmpty
+                phase = .ended
+                return
+            }
             if !text.isEmpty, onVoiceQuery != nil, VoiceCommandRouter.shouldRoute(text) {
                 runVoiceCommand(text)
             } else if replyText.isEmpty {
@@ -530,6 +544,7 @@ final class VolcanoRealtimeService {
             }
 
         case 553: // 文本问题确认
+            guard mode != .dictation else { return }
             replyText = ""
             phase = .thinking
 
@@ -537,7 +552,7 @@ final class VolcanoRealtimeService {
             commitVoiceTurn()
 
         case 550: // 回复文本
-            guard !commandMode, !userInterrupted else { return }
+            guard mode != .dictation, !commandMode, !userInterrupted else { return }
             if let object = VolcanoProtocol.json(frame.payload),
                let text = object["content"] as? String {
                 suppressAudio = false
@@ -546,7 +561,7 @@ final class VolcanoRealtimeService {
             }
 
         case 350: // 一句 TTS 开始
-            guard !userInterrupted else { return }
+            guard mode != .dictation, !userInterrupted else { return }
             if awaitingSayHello {
                 awaitingSayHello = false
                 sayHelloTimeout?.cancel()
@@ -561,15 +576,16 @@ final class VolcanoRealtimeService {
             phase = .speaking
 
         case 352: // TTS 音频
-            if !suppressAudio, !commandMode, !userInterrupted, !frame.payload.isEmpty {
+            if mode != .dictation, !suppressAudio, !commandMode, !userInterrupted, !frame.payload.isEmpty {
                 sentenceAudio.append(frame.payload)
                 phase = .speaking
             }
 
         case 351: // 一句 TTS 结束，整句交给播放器，避免 20ms 一断
-            if !commandMode, !userInterrupted { flushSentenceAudio() }
+            if mode != .dictation, !commandMode, !userInterrupted { flushSentenceAudio() }
 
         case 359: // 这一轮结束
+            guard mode != .dictation else { return }
             commitVoiceTurn()
             userInterrupted = false
             interruptTimeout?.cancel()
@@ -756,6 +772,7 @@ final class VolcanoRealtimeService {
         userInterrupted = false
         lastUtterance = ""
         lastWasCommand = false
+        dictationFinished = false
         recentTurns.removeAll()
         pendingTurnUser = ""
         interruptTimeout?.cancel()

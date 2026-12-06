@@ -8,24 +8,44 @@ struct VoiceInputSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
-    @State private var recognizer = SpeechRecognizer()
+    @State private var service = VolcanoRealtimeService()
+    @State private var navigation = AppNavigationModel.shared
     @State private var hasStarted = false
     @State private var delivered = false
 
     private var palette: VoicePalette { VoicePalette(colorScheme) }
 
     private var transcript: String {
-        recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        let final = service.lastUtterance.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !final.isEmpty { return final }
+        return service.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isRecording: Bool {
+        switch service.phase {
+        case .connecting, .listening:
+            return true
+        default:
+            return false
+        }
     }
 
     private var needsPermission: Bool {
-        guard let error = recognizer.errorMessage else { return false }
+        guard let error = service.errorMessage else { return false }
         return error.contains("权限")
     }
 
+    private var needsConfiguration: Bool {
+        guard let error = service.errorMessage else { return false }
+        return error.contains("还没有配置火山")
+    }
+
     private var statusText: String {
-        if let error = recognizer.errorMessage { return error }
-        if recognizer.isRecording {
+        if let error = service.errorMessage { return error }
+        if service.phase == .connecting {
+            return "正在连接火山语音"
+        }
+        if isRecording {
             return transcript.isEmpty ? "正在聆听" : "说完会自动结束"
         }
         return transcript.isEmpty ? "没听到内容，再说一次" : "已停止"
@@ -36,8 +56,8 @@ struct VoiceInputSheet: View {
             VoiceAuraBackground()
 
             VStack(spacing: 0) {
-                VoiceTopBar(title: "鲸鱼", subtitle: "语音输入") {
-                    recognizer.stop()
+                VoiceTopBar(title: "鲸鱼", subtitle: "火山语音输入") {
+                    service.stop()
                     dismiss()
                 }
 
@@ -47,18 +67,18 @@ struct VoiceInputSheet: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 14)
 
-                VoiceOrb(level: recognizer.level, isActive: recognizer.isRecording)
+                VoiceOrb(level: service.level, isActive: isRecording)
                     .frame(width: 156, height: 156)
                 .contentShape(Circle())
                 .onTapGesture { finishNow() }
                 .accessibilityElement()
-                .accessibilityLabel(recognizer.isRecording ? "正在听，点一下结束" : "点一下开始说话")
+                .accessibilityLabel(isRecording ? "正在听，点一下结束" : "点一下开始说话")
                 .accessibilityAddTraits(.isButton)
                 .padding(.top, 22)
 
                 Text(statusText)
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(recognizer.errorMessage == nil ? palette.secondary : .orange)
+                    .foregroundStyle(service.errorMessage == nil ? palette.secondary : .orange)
                     .multilineTextAlignment(.center)
                     .padding(.top, 20)
 
@@ -89,14 +109,15 @@ struct VoiceInputSheet: View {
         .task {
             guard !hasStarted else { return }
             hasStarted = true
-            await recognizer.start()
+            hideKeyboard()
+            await service.start(mode: .dictation)
         }
-        .onChange(of: recognizer.isRecording) { _, recording in
-            guard hasStarted, !recording else { return }
+        .onChange(of: service.dictationFinished) { _, finished in
+            guard hasStarted, finished else { return }
             deliver(transcript)
         }
         .onDisappear {
-            recognizer.stop()
+            service.stop()
         }
     }
 
@@ -104,7 +125,7 @@ struct VoiceInputSheet: View {
     private var bottomBar: some View {
         HStack(spacing: 12) {
             Button("取消") {
-                recognizer.stop()
+                service.stop()
                 dismiss()
             }
             .font(.system(size: 15, weight: .semibold))
@@ -126,9 +147,22 @@ struct VoiceInputSheet: View {
                 .padding(.vertical, 14)
                 .background(Capsule().fill(Theme.accentFill))
                 .buttonStyle(.plain)
-            } else if !recognizer.isRecording && transcript.isEmpty {
+            } else if needsConfiguration {
+                Button("去配置火山") {
+                    service.stop()
+                    navigation.send(.present(.settings))
+                    dismiss()
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.onAccent)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Capsule().fill(Theme.accentFill))
+                .buttonStyle(.plain)
+            } else if !isRecording && transcript.isEmpty {
                 Button("重说") {
-                    Task { await recognizer.start() }
+                    hasStarted = true
+                    Task { await service.start(mode: .dictation) }
                 }
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.onAccent)
@@ -137,7 +171,7 @@ struct VoiceInputSheet: View {
                 .background(Capsule().fill(Theme.accentFill))
                 .buttonStyle(.plain)
             } else {
-                Button(recognizer.isRecording ? "说完了" : "用这段文字") {
+                Button(isRecording ? "说完了" : "用这段文字") {
                     finishNow()
                 }
                 .font(.system(size: 15, weight: .semibold))
@@ -155,9 +189,7 @@ struct VoiceInputSheet: View {
     /// 轻点光球或点「说完了」：立刻收尾并把文字交回去
     private func finishNow() {
         let text = transcript
-        if recognizer.isRecording {
-            recognizer.stop()
-        }
+        service.stop()
         deliver(text)
     }
 
