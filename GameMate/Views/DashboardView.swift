@@ -27,7 +27,8 @@ struct DashboardView: View {
     @State private var watchTrends: [String: [Double]] = [:]
     @State private var quoteError: String?
     @State private var lastWeatherRefreshAt: Date?
-    @State private var sheet: SheetTarget? = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
+    @State private var sheet: SheetTarget?
+    @State private var passageOffset = 0 = ProcessInfo.processInfo.arguments.contains("-openPlayer") ? .player : nil
 
     var body: some View {
         NavigationStack {
@@ -141,7 +142,7 @@ struct DashboardView: View {
     private var header: some View {
         PageHeader(title: greetingTitle, subtitle: Format.todayTitle()) {
             HStack(spacing: Space.s) {
-                if VolcanoConfig.isConfigured || AssistantViewModel.currentAPIKey != nil {
+                if VolcanoConfig.isConfigured {
                     HeaderIconButton(systemName: "phone.fill") {
                         navigation.requestCall()
                     }
@@ -351,16 +352,16 @@ struct DashboardView: View {
             }
             .padding(Space.l)
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: GlassSoft.rCard, style: .continuous)
                     .fill(weatherSurface)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: GlassSoft.rCard, style: .continuous)
                     .strokeBorder(Theme.stroke, lineWidth: 1)
             )
             .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableCardStyle())
     }
 
 
@@ -444,11 +445,11 @@ struct DashboardView: View {
         }
         .padding(Space.l)
         .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: GlassSoft.rCard, style: .continuous)
                 .fill(stockSurface)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: GlassSoft.rCard, style: .continuous)
                 .strokeBorder(Theme.stroke, lineWidth: 1)
         )
         .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
@@ -488,15 +489,29 @@ struct DashboardView: View {
     // MARK: - 醍醐灌顶
 
     private var dailySection: some View {
-        // 每天两段：中午和午夜各换一次，标题里的「下次」跟着一起更新
+        // 每天两段：中午和午夜各换一次，同时支持卡片内一键「换一篇」
         TimelineView(.periodic(from: .now, by: 60)) { context in
+            let all = DailyPassages.all
+            let baseIndex = DailyPassages.index(now: context.date)
+            let currentPassage: DailyPassage = all.isEmpty
+                ? DailyPassages.passage(now: context.date)
+                : all[(baseIndex + passageOffset) % all.count]
+
             SectionBox(
                 "醍醐灌顶",
                 note: "每天两段 · 下次 \(clockText(DailyPassages.nextChange(now: context.date)))",
                 actionTitle: "文库",
                 action: { sheet = .library }
             ) {
-                QuotePassageView(passage: DailyPassages.passage(now: context.date))
+                QuotePassageView(
+                    passage: currentPassage,
+                    compactCard: true,
+                    onSwap: all.count > 1 ? {
+                        GMMotion.run(GMMotion.snappy, reduceMotion: reduceMotion) {
+                            passageOffset += 1
+                        }
+                    } : nil
+                )
             }
         }
     }

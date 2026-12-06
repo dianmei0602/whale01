@@ -38,9 +38,9 @@ struct AssistantMessageRow: View {
     let onDelete: (ChatMessage) -> Void
     let onOpenSource: (URL) -> Void
 
-    /// 小屏也留出气泡与右侧空白，别让长消息顶出屏幕
+    /// 两侧预留舒适呼吸空间：气泡最大宽度收敛，视觉更像阅读卡片
     private var bubbleMaxWidth: CGFloat {
-        min(320, UIScreen.main.bounds.width - 88)
+        min(300, UIScreen.main.bounds.width - 96)
     }
 
     var body: some View {
@@ -119,9 +119,9 @@ struct AssistantMessageRow: View {
         HStack(alignment: .top, spacing: 0) {
             if message.role == .assistant {
                 bubbleBody
-                Spacer(minLength: 48)
+                Spacer(minLength: 56)
             } else {
-                Spacer(minLength: 48)
+                Spacer(minLength: 56)
                 bubbleBody
             }
         }
@@ -137,8 +137,8 @@ struct AssistantMessageRow: View {
                 maxWidth: bubbleMaxWidth
             )
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, Space.s + 4)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(

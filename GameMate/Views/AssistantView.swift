@@ -125,7 +125,7 @@ struct AssistantView: View {
                                 AssistantEmptyState(
                                     hasKey: hasKey,
                                     suggestions: hints,
-                                    onVoiceTap: openVoiceInput,
+                                    onVoiceTap: startCall,
                                     onStartCall: startCall,
                                     onSelectSuggestion: { text in send(text) }
                                 )
@@ -336,9 +336,12 @@ struct AssistantView: View {
                     },
                     onStop: stopGenerating,
                     onSubmit: submitInput,
-                    onVoiceTap: openVoiceInput,
+                    onVoiceTap: startCall,
                     onVoiceLongPress: startCall,
-                    onOpenCapabilities: openCapabilities
+                    onOpenCapabilities: openCapabilities,
+                    onQuickPrompt: { prompt in
+                        send(prompt)
+                    }
                 )
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -460,7 +463,7 @@ struct AssistantView: View {
     }
 
     private func startCall() {
-        guard hasKey || VolcanoConfig.isConfigured else {
+        guard VolcanoConfig.isConfigured else {
             navigation.send(.present(.settings))
             return
         }

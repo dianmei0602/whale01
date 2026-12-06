@@ -22,8 +22,8 @@ extension Font {
 /// 全局动效 token。页面里不要再写裸的 `.easeOut(duration: 0.2)` / `.snappy`：
 /// 统一从这里取，Reduce Motion 也只需要在这一层判断。
 enum GMMotion {
-    /// 按压反馈，尽量短，避免连点拖泥带水
-    static let press = Animation.easeOut(duration: 0.12)
+    /// 按压反馈：轻快弹簧回弹，统一所有卡片与按钮手感
+    static let press = Animation.spring(response: 0.22, dampingFraction: 0.74)
     /// 小范围状态切换
     static let quick = Animation.easeOut(duration: 0.15)
     /// 常规界面变化
@@ -209,7 +209,7 @@ struct PressableCardStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.985 : 1))
+                .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.975 : 1))
                 .brightness(configuration.isPressed ? -0.02 : 0)
                 .animation(
                     reduceMotion ? nil : GMMotion.press,

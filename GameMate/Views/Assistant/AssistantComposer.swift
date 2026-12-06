@@ -17,6 +17,16 @@ struct AssistantComposer: View {
     let onVoiceTap: () -> Void
     let onVoiceLongPress: () -> Void
     let onOpenCapabilities: () -> Void
+    var onQuickPrompt: ((String) -> Void)? = nil
+
+    private static let quickPrompts: [(title: String, prompt: String)] = [
+        ("总结今日安排", "帮我总结一下今天的待办、日程和天气安排"),
+        ("今天天气", "查一下今天和明天的天气，顺便给个穿衣建议"),
+        ("看自选股", "看看我自选股今天的最新行情和涨跌"),
+        ("聊今日一读", "结合今天「醍醐灌顶」的每日一读，和我聊聊它的启发"),
+        ("设早间提醒", "帮我设一个明天早上 8:30 的提醒，提醒我查看今日安排"),
+        ("今日热榜", "帮我看看今天游戏、AI 科技和全网最值得关注的热点")
+    ]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,6 +45,32 @@ struct AssistantComposer: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Space.s)
                     .padding(.top, Space.s)
+            }
+
+            if hasKey, !isThinking, let onQuickPrompt {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Space.s) {
+                        ForEach(Self.quickPrompts, id: \.title) { item in
+                            Button {
+                                onQuickPrompt(item.prompt)
+                            } label: {
+                                Text(item.title)
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundStyle(Theme.secondaryText)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        Capsule()
+                                            .fill(Theme.cardHigh)
+                                            .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
+                                    )
+                            }
+                            .buttonStyle(PressableCardStyle())
+                        }
+                    }
+                    .padding(.horizontal, Space.l)
+                    .padding(.vertical, 7)
+                }
             }
 
             Rectangle()
@@ -58,7 +94,7 @@ struct AssistantComposer: View {
                             onVoiceLongPress()
                         }
                         .accessibilityAddTraits(.isButton)
-                        .accessibilityLabel("语音输入，长按实时对话")
+                        .accessibilityLabel("开启火山实时语音对话")
                         .padding(.leading, 4)
                         .padding(.bottom, 4)
 

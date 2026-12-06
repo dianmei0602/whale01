@@ -25,15 +25,29 @@ struct RealtimeCallScreen: View {
                 VoiceAuraBackground()
 
                 VStack(spacing: 0) {
-                    VoiceTopBar(title: "鲸鱼", subtitle: "实时对话", onClose: onEnd)
+                    HStack {
+                        Color.clear.frame(width: 36, height: 36)
+                        Spacer(minLength: 0)
+                        statusPill
+                        Spacer(minLength: 0)
+                        Button(action: onEnd) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(palette.secondary)
+                                .frame(width: 36, height: 36)
+                                .background(Circle().fill(palette.glass))
+                                .overlay(Circle().strokeBorder(palette.stroke, lineWidth: 1))
+                        }
+                        .buttonStyle(PressableCardStyle())
+                        .accessibilityLabel("关闭语音")
+                    }
+                    .padding(.top, 8)
+
+                    Spacer(minLength: 18)
 
                     orb(size: orbSize)
-                        .padding(.top, 24)
 
-                statusView
-                    .padding(.top, 16)
-
-                captions
+                    captions
 
                 if session.canRetryCommand {
                     retryCommandChip
@@ -74,11 +88,7 @@ struct RealtimeCallScreen: View {
                     controls
                 }
 
-                    Text(isIdle ? "点开始，然后直接说话" : "轻点光球可以打断")
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.faint)
-                        .padding(.top, 18)
-                        .padding(.bottom, 4)
+                    Spacer().frame(height: 14)
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 3)
@@ -136,26 +146,28 @@ struct RealtimeCallScreen: View {
     @ViewBuilder
     private var captions: some View {
         if showCaptions {
-            VStack(spacing: 9) {
-                if !session.transcript.isEmpty {
-                    Text("你：\(session.transcript)")
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.secondary)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                }
+            VStack(spacing: 8) {
+                let mainCaption: String = {
+                    if !session.reply.isEmpty { return "“\(session.reply)”" }
+                    if !session.transcript.isEmpty { return "“\(session.transcript)”" }
+                    return isIdle ? "“点击开始，直接和鲸鱼聊”" : "“我在听，直接说就行”"
+                }()
 
-                if !session.reply.isEmpty {
-                    Text(session.reply)
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(palette.primary.opacity(0.92))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                }
+                Text(mainCaption)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(palette.primary.opacity(0.95))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+
+                Text(isIdle ? "火山端到端实时语音" : "实时双工语音 · 随时可打断")
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.secondary)
+                    .multilineTextAlignment(.center)
             }
-            .frame(maxWidth: 340)
-            .padding(.top, 26)
+            .frame(maxWidth: 320)
+            .padding(.top, 28)
             .gmAnimation(GMMotion.standard, value: session.reply)
+            .gmAnimation(GMMotion.standard, value: session.transcript)
         }
     }
 
@@ -201,20 +213,24 @@ struct RealtimeCallScreen: View {
         .accessibilityLabel("让 App 重新执行刚才那句")
     }
 
-    private var statusView: some View {
-        HStack(spacing: 8) {
+    private var statusPill: some View {
+        HStack(spacing: 7) {
             if session.state == .listening, !session.isMuted {
                 Circle()
                     .fill(GlassSoft.accent2)
                     .frame(width: 6, height: 6)
-                    .shadow(color: GlassSoft.accent2.opacity(0.8), radius: 5)
+                    .shadow(color: GlassSoft.accent2.opacity(0.85), radius: 5)
             }
 
             Text(statusLine)
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(statusColor)
-                .multilineTextAlignment(.center)
+                .lineLimit(1)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Capsule().fill(palette.glass))
+        .overlay(Capsule().strokeBorder(palette.stroke, lineWidth: 1))
     }
 
     // MARK: - 失败
@@ -251,32 +267,36 @@ struct RealtimeCallScreen: View {
     // MARK: - 底部控制
 
     private var controls: some View {
-        HStack(alignment: .top, spacing: 30) {
+        HStack(alignment: .center, spacing: 26) {
+            VoiceCircleControl(
+                icon: session.isSpeaking ? "hand.raised.fill" : (showCaptions ? "captions.bubble.fill" : "captions.bubble"),
+                title: session.isSpeaking ? "打断" : "字幕"
+            ) {
+                if session.isSpeaking {
+                    session.interrupt()
+                } else {
+                    GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
+                        showCaptions.toggle()
+                    }
+                }
+            }
+
+            VoiceCircleControl(
+                icon: "phone.down.fill",
+                title: "挂断",
+                size: 66,
+                fill: GlassSoft.up,
+                iconColor: Theme.onBright,
+                action: onEnd
+            )
+            .accessibilityLabel("结束通话")
+
             VoiceCircleControl(
                 icon: session.isMuted ? "mic.slash.fill" : "mic.fill",
                 title: session.isMuted ? "已静音" : "静音"
             ) {
                 session.toggleMute()
             }
-
-            VoiceCircleControl(
-                icon: showCaptions ? "captions.bubble.fill" : "captions.bubble",
-                title: "字幕"
-            ) {
-                GMMotion.run(GMMotion.standard, reduceMotion: reduceMotion) {
-                    showCaptions.toggle()
-                }
-            }
-
-            VoiceCircleControl(
-                icon: "phone.down.fill",
-                title: "结束",
-                size: 64,
-                fill: GlassSoft.up,
-                iconColor: Theme.onBright,
-                action: onEnd
-            )
-            .accessibilityLabel("结束通话")
         }
         .padding(.top, 6)
     }
@@ -327,7 +347,7 @@ struct VolcanoCallView: View {
     @State private var service = VolcanoRealtimeService()
     @State private var speaker = SpeechSpeaker()
 
-    let onFallback: () -> Void
+    var onFallback: (() -> Void)? = nil
 
     var body: some View {
         RealtimeCallScreen(
@@ -338,10 +358,12 @@ struct VolcanoCallView: View {
                     dismiss()
                 }
             },
-            onFallback: {
-                Task { @MainActor in
-                    await session.hangUp()
-                    onFallback()
+            onFallback: onFallback.map { fallback in
+                {
+                    Task { @MainActor in
+                        await session.hangUp()
+                        fallback()
+                    }
                 }
             }
         )

@@ -13,7 +13,6 @@ struct SettingsView: View {
                 SettingsProactiveSection()
                 SettingsAppearanceSection()
                 SettingsAssistantSection(draft: $assistantDraft)
-                SettingsIFlytekSection()
                 SettingsVolcanoSection()
                 SettingsLocationSection()
                 SettingsDataSection()

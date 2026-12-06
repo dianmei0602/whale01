@@ -2,7 +2,7 @@ import Foundation
 import AVFoundation
 import Observation
 
-/// 有讯飞密钥就用讯飞在线合成（默认发音人 x4_yezi），没有就退回系统朗读。
+/// 文本消息与文章朗读统一走系统本地朗读；实时语音通话由火山实时语音负责。
 /// 长回答按句合成、边合成边播，第一句不用等整段。
 @MainActor
 @Observable
@@ -39,55 +39,7 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
         pendingText = text
         currentText = text
 
-        guard let credentials = IFlytekCredentials.load() else {
-            speakWithSystem(text)
-            return
-        }
-
-        isSpeaking = true
-        isPreparing = true
-        isPaused = false
-        synthesis = Task { [weak self] in
-            guard let self else { return }
-            var playedAny = false
-
-            for chunk in IFlytekTTS.chunks(of: text) {
-                if Task.isCancelled { return }
-                do {
-                    let audio = try await IFlytekTTS.synthesize(chunk, credentials: credentials)
-                    if Task.isCancelled { return }
-                    self.isPreparing = false
-                    let finished = await self.playAndWait(audio)
-                    playedAny = true
-                    if !finished {
-                        self.isSpeaking = false
-                        self.isPreparing = false
-                        self.isPaused = false
-                        return
-                    }
-                    if Task.isCancelled { return }
-                } catch {
-                    if Task.isCancelled { return }
-                    // 第一句就失败：整段退回系统朗读，别让用户什么都听不到
-                    if !playedAny {
-                        self.isSpeaking = false
-                        self.isPreparing = false
-                        self.speakWithSystem(text)
-                    } else {
-                        self.isSpeaking = false
-                        self.isPreparing = false
-                        self.isPaused = false
-                    }
-                    return
-                }
-            }
-
-            if !Task.isCancelled {
-                self.isSpeaking = false
-                self.isPreparing = false
-                self.isPaused = false
-            }
-        }
+        speakWithSystem(text)
     }
 
     // MARK: - 通话模式：边生成边按句朗读
@@ -103,12 +55,7 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
         currentText = ""
         isSpeaking = false
 
-        guard let credentials = IFlytekCredentials.load() else {
-            streamUsesSystem = true
-            return
-        }
-        streamUsesSystem = false
-        startStreamWorker(credentials, token: streamToken)
+        streamUsesSystem = true
     }
 
     func feedStream(_ chunk: String) {
@@ -154,37 +101,6 @@ final class SpeechSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerD
             let tail = streamBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
             streamBuffer = ""
             if !tail.isEmpty { streamQueue.append(tail) }
-        }
-    }
-
-    private func startStreamWorker(_ credentials: IFlytekCredentials, token: Int) {
-        streamTask?.cancel()
-        streamTask = Task { [weak self] in
-            guard let self else { return }
-
-            while !Task.isCancelled {
-                if self.streamQueue.isEmpty {
-                    if !self.streamOpen { break }
-                    try? await Task.sleep(nanoseconds: 60_000_000)
-                    continue
-                }
-
-                let sentence = self.streamQueue.removeFirst()
-                do {
-                    let audio = try await IFlytekTTS.synthesize(sentence, credentials: credentials)
-                    if Task.isCancelled { break }
-                    let finished = await self.playAndWait(audio)
-                    if !finished { break }
-                } catch {
-                    break
-                }
-            }
-
-            guard token == self.streamToken else { return }
-            if !Task.isCancelled {
-                self.isSpeaking = false
-            }
-            self.streamTask = nil
         }
     }
 

@@ -65,7 +65,7 @@ struct SettingsDataSection: View {
                     .font(.caption2)
                     .foregroundStyle(Theme.tertiaryText)
 
-                Text("对话会发给 DeepSeek，联网搜索会发给 Tavily，朗读文字会发给讯飞。其余数据只留在本机。")
+                Text("对话会发给 DeepSeek，联网搜索会发给 Tavily，实时语音通话会发给火山实时语音。其余数据只留在本机。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 

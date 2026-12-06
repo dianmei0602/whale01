@@ -227,7 +227,7 @@ struct DiscoverView: View {
             }
             // 单列卡片瀑布流：第一条做头条大卡，其余全宽卡片依次展开
             LazyVStack(spacing: Space.m) {
-                ForEach(Array(vm.items.enumerated()), id: \.element.id) { index, item in
+                ForEach(Array(vm.items.prefix(15).enumerated()), id: \.element.id) { index, item in
                     NewsCard(item: item, store: translations, featured: index == 0, tint: cardTint(index)) { url in
                         sheet = .reading(ReadingLink(url))
                     }
@@ -254,7 +254,7 @@ struct DiscoverView: View {
             infoLine(icon: "globe.asia.australia.fill", text: "App Store \(regionName) · 游戏类畅销榜")
 
             LazyVStack(spacing: Space.s) {
-                ForEach(Array(vm.items.enumerated()), id: \.element.id) { index, item in
+                ForEach(Array(vm.items.prefix(15).enumerated()), id: \.element.id) { index, item in
                     Button {
                         sheet = .app(item)
                     } label: {
@@ -314,7 +314,7 @@ struct DiscoverView: View {
                 offlineNote(error)
             }
             LazyVStack(spacing: Space.m) {
-                ForEach(Array(steam.items.enumerated()), id: \.element.id) { index, item in
+                ForEach(Array(steam.items.prefix(15).enumerated()), id: \.element.id) { index, item in
                     Button {
                         if let url = URL(string: "https://store.steampowered.com/app/\(item.id)") {
                             sheet = .reading(ReadingLink(url))
@@ -390,7 +390,7 @@ struct DiscoverView: View {
                 offlineNote(error)
             }
             LazyVStack(spacing: Space.s) {
-                ForEach(Array(vm.topics.enumerated()), id: \.element.id) { index, topic in
+                ForEach(Array(vm.topics.prefix(15).enumerated()), id: \.element.id) { index, topic in
                     Button {
                         if let link = topic.link { sheet = .reading(ReadingLink(link)) }
                     } label: {

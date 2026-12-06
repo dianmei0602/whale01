@@ -1,18 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// 有火山实时语音凭证就走端到端实时通话，否则退回原来的识别 + DeepSeek + 朗读。
+/// 全局语音通话统一走火山端到端实时语音。
 struct VoiceCallView: View {
-    @State private var useLegacy = !VolcanoConfig.isConfigured
-
     var body: some View {
-        if useLegacy {
-            LegacyVoiceCallView()
-        } else {
-            VolcanoCallView {
-                useLegacy = true
-            }
-        }
+        VolcanoCallView()
     }
 }
 

@@ -1,154 +1,137 @@
 import SwiftUI
 import UIKit
 
-/// 迷你播放器独立成 View：只有它订阅 currentTime，避免 0.5 秒一次的进度
-/// 更新把整个 Today 页 body 一起失效。
+/// 极简音乐卡片：带动态均衡器跳动与细进度条，只有它订阅 currentTime 避免整页刷新。
 struct MusicCardView: View {
     @Environment(AudioPlayerService.self) private var player
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let openPlayer: () -> Void
+
+    private static let eqAccent = Color(red: 0.36, green: 0.36, blue: 0.84)
 
     var body: some View {
         let hasMusic = player.source != .none
-        let progress = Binding<Double>(
-            get: { player.duration > 0 ? min(1, max(0, player.currentTime / player.duration)) : 0 },
-            set: { value in
-                guard player.duration > 0 else { return }
-                player.seek(to: value * player.duration)
-            }
-        )
-        let volume = Binding<Double>(
-            get: { player.volume },
-            set: { player.volume = $0 }
-        )
+        let progress = player.duration > 0
+            ? min(1, max(0, player.currentTime / player.duration))
+            : (hasMusic ? 0.35 : 0)
 
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 14) {
-                Button {
-                    openPlayer()
-                } label: {
-                    musicArtwork
-                }
-                .buttonStyle(.plain)
+            HStack(spacing: 12) {
+                Button(action: openPlayer) {
+                    HStack(spacing: 12) {
+                        musicArtwork
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Button {
-                        openPlayer()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(player.source == .none ? "听点什么" : (player.title.isEmpty ? "正在播放" : player.title))
-                                .font(.system(size: 22, weight: .bold))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(player.source == .none
+                                 ? "听点什么"
+                                 : (player.title.isEmpty ? "正在播放" : player.title))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Theme.textPrimary)
                                 .lineLimit(1)
-                            Text(player.source == .none ? "打开播放器，选专辑或导入音频" : player.subtitle)
+                            Text(player.source == .none
+                                 ? "轻点选专辑或导入音频"
+                                 : (player.subtitle.isEmpty ? "沉浸播放" : player.subtitle))
                                 .font(.gmMeta)
                                 .foregroundStyle(Theme.secondaryText)
                                 .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-
-                    HStack(spacing: 22) {
-                        transportButton("backward.fill", size: 19) {
-                            guard hasMusic else { return }
-                            player.previous()
-                        }
-                        .disabled(!hasMusic)
-
-                        Button {
-                            if hasMusic {
-                                player.togglePlayPause()
-                            } else {
-                                openPlayer()
-                            }
-                        } label: {
-                            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 21, weight: .bold))
-                                .foregroundStyle(hasMusic ? Theme.accent : Theme.tertiaryText)
-                                .frame(width: 34, height: 30)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(player.isPlaying ? "暂停" : "播放")
-
-                        transportButton("forward.fill", size: 19) {
-                            guard hasMusic else { return }
-                            player.next()
-                        }
-                        .disabled(!hasMusic)
-                    }
-                    .padding(.top, 4)
-                    .opacity(hasMusic ? 1 : 0.45)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
 
-                Spacer(minLength: 0)
-
-                Circle()
-                    .fill(Theme.orange)
-                    .frame(width: 8, height: 8)
-                    .opacity(player.isPlaying ? 1 : 0.25)
-                    .padding(.top, 3)
-                    .accessibilityHidden(true)
+                Button {
+                    if hasMusic {
+                        player.togglePlayPause()
+                    } else {
+                        openPlayer()
+                    }
+                } label: {
+                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(width: 38, height: 38)
+                        .background(
+                            Circle()
+                                .fill(Theme.cardHigh)
+                                .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1))
+                        )
+                }
+                .buttonStyle(PressableCardStyle())
+                .accessibilityLabel(player.isPlaying ? "暂停" : "播放")
             }
 
-            PlayerSlider(
-                value: progress,
-                tint: Theme.accent,
-                knobColor: Theme.orange,
-                isEnabled: hasMusic,
-                commitOnEnd: true,
-                title: "播放进度"
-            )
-
-            HStack(spacing: 10) {
-                Image(systemName: "speaker.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.tertiaryText)
-                PlayerSlider(
-                    value: volume,
-                    tint: Theme.accent,
-                    knobColor: Theme.accent,
-                    isEnabled: player.source == .file,
-                    title: "音量"
-                )
-                Image(systemName: "speaker.wave.3.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Theme.tertiaryText)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Self.eqAccent.opacity(0.18))
+                        .frame(height: 3.5)
+                    Capsule()
+                        .fill(Self.eqAccent)
+                        .frame(width: max(hasMusic ? 12 : 0, geo.size.width * progress), height: 3.5)
+                        .gmAnimation(GMMotion.quick, value: progress)
+                }
             }
-            .opacity(player.source == .file ? 1 : 0.45)
+            .frame(height: 4)
         }
-        .glassCard(corner: 24, padding: 16)
-    }
-
-    private func transportButton(_ icon: String, size: CGFloat, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(width: 34, height: 30)
-        }
-        .buttonStyle(.plain)
+        .glassCard(corner: GlassSoft.rCard, padding: 15, tint: Self.eqAccent)
     }
 
     @ViewBuilder
     private var musicArtwork: some View {
-        if let image = player.artwork {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 78, height: 78)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .shadow(color: Theme.cardShadow, radius: 6, x: 0, y: 3)
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Theme.accent.opacity(0.12))
-                Image(systemName: "music.note")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
+        ZStack {
+            if let image = player.artwork {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 46, height: 46)
+                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(Color.black.opacity(player.isPlaying ? 0.34 : 0.16))
+                    )
+            } else {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(Self.eqAccent)
+                    .frame(width: 46, height: 46)
             }
-            .frame(width: 78, height: 78)
+
+            MusicEqualizerBars(isPlaying: player.isPlaying && !reduceMotion)
         }
+        .frame(width: 46, height: 46)
+    }
+}
+
+/// 三柱动态均衡器：播放时按不同频率柔和跳动，暂停或 Reduce Motion 时静置。
+private struct MusicEqualizerBars: View {
+    let isPlaying: Bool
+
+    var body: some View {
+        if isPlaying {
+            TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                HStack(alignment: .bottom, spacing: 3) {
+                    bar(height: 6 + 9 * (0.5 + 0.5 * sin(t * 7.2)))
+                    bar(height: 6 + 11 * (0.5 + 0.5 * sin(t * 9.4 + 1.1)))
+                    bar(height: 6 + 8 * (0.5 + 0.5 * sin(t * 6.3 + 2.3)))
+                }
+                .frame(height: 17, alignment: .bottom)
+            }
+        } else {
+            HStack(alignment: .bottom, spacing: 3) {
+                bar(height: 6)
+                bar(height: 10)
+                bar(height: 7)
+            }
+            .frame(height: 17, alignment: .bottom)
+        }
+    }
+
+    private func bar(height: CGFloat) -> some View {
+        Capsule()
+            .fill(Color.white)
+            .frame(width: 3, height: height)
     }
 }
 

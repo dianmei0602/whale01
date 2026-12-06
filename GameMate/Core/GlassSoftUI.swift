@@ -144,7 +144,7 @@ enum GlassSoft {
     static let rSmall: CGFloat = 12
     static let rMedium: CGFloat = 16
     static let rLarge: CGFloat = 20
-    static let rCard: CGFloat = 26
+    static let rCard: CGFloat = 20
     static let rSheet: CGFloat = 30
     static let rBar: CGFloat = 34
 }
